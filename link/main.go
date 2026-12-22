@@ -33,6 +33,7 @@ type server struct {
 	token  string // API-токен админа Drasl
 	secret []byte // из него и UUID получаются пароли аккаунтов
 	ely    string
+	invite bool // пускать новых только по приглашению
 
 	mu     sync.Mutex
 	issued map[string]time.Time // выданные serverId и срок их жизни
@@ -47,6 +48,7 @@ func main() {
 		token:  os.Getenv("DRASL_TOKEN"),
 		secret: []byte(os.Getenv("LINK_SECRET")),
 		ely:    "https://account.ely.by/api/authlib-injector",
+		invite: os.Getenv("REQUIRE_INVITE") == "yes",
 		issued: map[string]time.Time{},
 	}
 	if s.drasl == "" || s.token == "" || len(s.secret) < 32 {
@@ -60,7 +62,7 @@ func main() {
 	if listen == "" {
 		listen = "127.0.0.1:25590"
 	}
-	log.Println("ready on", listen)
+	log.Printf("ready on %s, invites required: %v", listen, s.invite)
 	srv := &http.Server{Addr: listen, Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
@@ -160,17 +162,20 @@ func (s *server) link(username, serverID, invite string) ([]byte, error) {
 		if !nameRe.MatchString(name) {
 			return nil, userError{text: "Your Ely.by nickname doesn't work in Minecraft. Use 1-16 letters, digits or _."}
 		}
-		if invite == "" {
+		if s.invite && invite == "" {
 			return nil, userError{"The camp is invite-only. Enter the invite code you got.", true}
 		}
-		code, err = s.api("POST", "/users", map[string]any{
+		user := map[string]any{
 			"username":       account,
 			"password":       password,
 			"playerName":     name,
 			"chosenUuid":     uuid, // тот же UUID - те же вещи и прогресс
 			"fallbackPlayer": uuid, // скин берётся с Ely.by
-			"inviteCode":     inviteCode(invite),
-		}, nil)
+		}
+		if s.invite {
+			user["inviteCode"] = inviteCode(invite)
+		}
+		code, err = s.api("POST", "/users", user, nil)
 		var ae apiError
 		if code == http.StatusBadRequest && errors.As(err, &ae) {
 			switch {

@@ -45,7 +45,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		send(404, map[string]any{"message": "Player not found."})
 	case p == "/drasl/api/v3/users" && r.Method == "POST":
-		if b["inviteCode"] != "GOOD" {
+		if c, ok := b["inviteCode"]; ok && c != "GOOD" {
 			send(400, map[string]any{"message": "Invite not found."})
 			return
 		}
@@ -78,7 +78,7 @@ func TestLink(t *testing.T) {
 	f := &fake{joined: map[string]string{}, users: map[string]map[string]any{}}
 	ext := httptest.NewServer(f)
 	defer ext.Close()
-	s := &server{drasl: ext.URL, ely: ext.URL, token: "ADMIN", secret: []byte(strings.Repeat("s", 32)), issued: map[string]time.Time{}}
+	s := &server{drasl: ext.URL, ely: ext.URL, token: "ADMIN", invite: true, secret: []byte(strings.Repeat("s", 32)), issued: map[string]time.Time{}}
 	srv := httptest.NewServer(s.routes())
 	defer srv.Close()
 
@@ -151,6 +151,11 @@ func TestLink(t *testing.T) {
 	u["locked"], u["username"] = false, "someone"
 	if c, _ := try("alex", ""); c != 403 {
 		t.Error("foreign camp account", c)
+	}
+	delete(f.users, uuid)
+	s.invite = false
+	if c, _ := try("alex", ""); c != 200 || f.created != 2 {
+		t.Error("invites off", c, f.created)
 	}
 	s.token = "WRONG"
 	if c, b := try("alex", ""); c != 502 || strings.Contains(b, "token") {
