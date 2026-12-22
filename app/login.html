@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LANCamp</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+         background: #10151f; color: #f1ede4; font: 16px/1.5 system-ui, sans-serif; }
+  main { width: 100%; max-width: 360px; }
+  h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; }
+  p { margin: 0 0 24px; color: #b3bac8; }
+  label { display: block; margin: 0 0 6px; font-weight: 600; }
+  input { width: 100%; height: 48px; margin: 0 0 18px; padding: 0 14px; border: 1px solid #56627a;
+          border-radius: 8px; background: #1a2130; color: inherit; font: inherit; }
+  button { width: 100%; height: 48px; border: 0; border-radius: 8px; background: #f2a649;
+           color: #1b1206; font: inherit; font-weight: 700; cursor: pointer; }
+  button:hover { background: #ffb65c; }
+  :focus-visible { outline: 3px solid #ffd79a; outline-offset: 2px; }
+  .error { margin: 0 0 18px; padding: 12px 14px; border-radius: 8px; background: #46201f; color: #ffd9d4; }
+</style>
+</head>
+<body>
+<main>
+{{if .Name}}
+  <h1>You're in, {{.Name}}</h1>
+  <p>{{if .Playing}}The game is opening. You can close this tab.{{else}}LANCamp is ready. Go back to the site and press PLAY. You can close this tab.{{end}}</p>
+{{else}}
+  <h1>Sign in to LANCamp</h1>
+  <p>Once on this computer. Your password goes only to the camp and is not saved here.</p>
+  {{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
+  <form method="post">
+    <label for="u">Nickname</label>
+    <input id="u" name="username" value="{{.User}}" autocomplete="username" autocapitalize="none" spellcheck="false" required {{if not .User}}autofocus{{end}}>
+    <label for="p">Password</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" required {{if .User}}autofocus{{end}}>
+    <button>Sign in</button>
+  </form>
+{{end}}
+</main>
+</body>
+</html>

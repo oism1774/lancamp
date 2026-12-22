@@ -1,0 +1,8 @@
+/app/dist/
+/app/lancamp
+/link/lancamp-link
+*.exe
+*.deb
+*.env
+*.pem
+accounts.json
