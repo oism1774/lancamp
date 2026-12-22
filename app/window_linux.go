@@ -68,10 +68,10 @@ func openWindow(link, _ string, quit <-chan struct{}) bool {
 	w := windowNew(0)
 	setTitle(w, "LANCamp")
 	setIcon(w, "lancamp")
-	setSize(w, 420, 580)
+	setSize(w, 420, 640)
 	setPosition(w, 1) // по центру
 	view := webViewNew()
-	setSizeReq(view, 420, 580)
+	setSizeReq(view, 420, 640)
 	add(w, view)
 	setResizable(w, false)
 	connect(w, "destroy", purego.NewCallback(func(uintptr, uintptr) uintptr { mainQuit(); return 0 }), 0, 0, 0)

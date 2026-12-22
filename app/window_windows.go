@@ -28,13 +28,13 @@ func openWindow(link, dir string, quit <-chan struct{}) bool {
 		DataPath:  filepath.Join(dir, "webview"),
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title: "LANCamp", Width: scale(440), Height: scale(620), IconId: 1, Center: true,
+			Title: "LANCamp", Width: scale(440), Height: scale(680), IconId: 1, Center: true,
 		},
 	})
 	if w == nil {
 		return false
 	}
-	w.SetSize(int(scale(420)), int(scale(580)), webview2.HintFixed)
+	w.SetSize(int(scale(420)), int(scale(640)), webview2.HintFixed)
 	w.Navigate(link)
 	go func() {
 		<-quit

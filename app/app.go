@@ -23,7 +23,7 @@ var pageHTML string
 
 // view - всё, что страница знает о происходящем. Она спрашивает его по /state.
 type view struct {
-	Screen string `json:"screen"` // loading, welcome, progress, signin, ready, playing, error
+	Screen string `json:"screen"` // loading, welcome, progress, signin, browser, ready, playing, error
 	Title  string `json:"title"`
 	Text   string `json:"text"`
 	Name   string `json:"name"`
@@ -44,7 +44,8 @@ type app struct {
 	busy     bool
 	lastPoll time.Time
 
-	pending *session // вошёл через Ely.by, ждём код приглашения
+	ely  *elyLogin // вход через Ely.by, который идёт в браузере
+	port int       // порт нашей страницы на 127.0.0.1
 
 	quit   chan struct{}
 	once   sync.Once
@@ -253,6 +254,7 @@ func (a *app) serve() error {
 		return err
 	}
 	addr := ln.Addr().String()
+	a.port = ln.Addr().(*net.TCPAddr).Port
 	path := "/" + randomHex(16) // секретный адрес: другие сайты и программы его не знают
 	srv := &http.Server{Handler: a.handler(addr, path), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
@@ -288,7 +290,11 @@ func (a *app) handler(addr, path string) http.Handler {
 		// Чужой Host или Origin - запрос не с нашей страницы.
 		origin := r.Header.Get("Origin")
 		action, ok := strings.CutPrefix(r.URL.Path, path+"/")
-		if r.Host != addr || !ok || (origin != "" && origin != "http://"+addr) {
+		if r.Host == addr && !ok {
+			a.elyReturn(w, r)
+			return
+		}
+		if r.Host != addr || (origin != "" && origin != "http://"+addr) {
 			http.NotFound(w, r)
 			return
 		}
@@ -330,35 +336,27 @@ func (a *app) handler(addr, path string) http.Handler {
 				return a.next()
 			})
 		case "signin":
-			var in struct {
-				Username, Password, Code string
-				Ely                      bool
-			}
+			var in struct{ Username, Password string }
 			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
 				http.Error(w, "bad request", http.StatusBadRequest)
 				return
 			}
-			root, pass := authURL, in.Password
-			if in.Ely {
-				root = elyURL
-				if in.Code != "" {
-					pass += ":" + strings.TrimSpace(in.Code) // так код второго фактора принимает Ely.by
-				}
+			s, err := authenticate(strings.TrimSpace(in.Username), in.Password)
+			if err == nil {
+				err = saveAccount(a.kit, s)
 			}
-			s, err := authenticate(root, strings.TrimSpace(in.Username), pass)
-			a.finishSignIn(w, s, err, "")
-			return
-		case "invite":
-			var in struct{ Invite string }
-			a.mu.Lock()
-			s := a.pending
-			a.mu.Unlock()
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || s == nil {
-				http.Error(w, "bad request", http.StatusBadRequest)
+			if err != nil {
+				writeJSON(w, map[string]string{"error": err.Error()})
 				return
 			}
-			a.finishSignIn(w, s, nil, in.Invite)
-			return
+			a.run(a.next)
+		case "ely":
+			a.run(a.startEly)
+		case "cancel":
+			a.mu.Lock()
+			a.ely = nil
+			a.mu.Unlock()
+			a.run(a.next)
 		case "close":
 			a.close()
 		default:
@@ -367,33 +365,6 @@ func (a *app) handler(addr, path string) http.Handler {
 		}
 		writeJSON(w, map[string]string{})
 	})
-}
-
-// finishSignIn: вход Ely.by сначала меняем на аккаунт LANCamp, потом сохраняем.
-func (a *app) finishSignIn(w http.ResponseWriter, s *session, err error, invite string) {
-	var pending *session
-	if err == nil && s.root == elyURL {
-		ely := s
-		s, err = linkEly(ely, invite)
-		if errors.Is(err, errNoLink) {
-			s, err = ely, nil
-		}
-		if errors.As(err, new(inviteError)) {
-			pending = ely
-		}
-	}
-	a.mu.Lock()
-	a.pending = pending
-	a.mu.Unlock()
-	if err == nil {
-		err = saveAccount(a.kit, s)
-	}
-	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error(), "needCode": errors.Is(err, errNeedCode), "needInvite": pending != nil})
-		return
-	}
-	a.run(a.next)
-	writeJSON(w, map[string]string{})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

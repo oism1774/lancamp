@@ -11,7 +11,7 @@
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 32px;
          background: #10151f; color: #f1ede4; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
   main { width: 100%; max-width: 340px; }
-  svg { display: block; width: 72px; height: 72px; margin: 0 0 24px; }
+  svg { display: block; width: 72px; height: 72px; margin: 0 0 16px; }
   h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
   p { margin: 0 0 24px; color: #b3bac8; }
   p.after { margin: 16px 0 0; font-size: 14px; }
@@ -23,6 +23,10 @@
   button:hover { background: #ffb65c; }
   button:disabled { opacity: .6; cursor: default; }
   button.big { height: 60px; font-size: 20px; }
+  button.second { background: #2a3346; color: #f1ede4; }
+  button.second:hover { background: #3a4660; }
+  .or { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #b3bac8; font-size: 14px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: #3a4660; }
   button.quiet { margin-top: 12px; background: none; color: #b3bac8; font-weight: 400; }
   button.quiet:hover { color: #f1ede4; background: #1a2130; }
   :focus-visible { outline: 3px solid #ffd79a; outline-offset: 2px; }
@@ -58,23 +62,25 @@
   </section>
 
   <section data-screen="signin" hidden>
-    <h1 id="stitle"></h1>
-    <p id="stext"></p>
+    <h1>Sign in</h1>
+    <p>Once on this computer. Your password is not saved here.</p>
     <div class="error" role="alert" id="serror" hidden></div>
-    <form id="form" novalidate>
-      <div id="creds">
-      <label for="u" id="ulabel"></label>
+    <button data-do="ely">Sign in with Ely.by</button>
+    <div class="or">or with a camp account</div>
+    <form id="form">
+      <label for="u">Nickname</label>
       <input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       <label for="p">Password</label>
       <input id="p" type="password" autocomplete="current-password" required>
-      </div>
-      <div id="coderow" hidden>
-        <label for="c" id="clabel"></label>
-        <input id="c" autocomplete="one-time-code" autocapitalize="none" spellcheck="false">
-      </div>
-      <button id="sbtn">Sign in</button>
+      <button id="sbtn" class="second">Sign in</button>
     </form>
-    <button id="switch" class="quiet"></button>
+  </section>
+
+  <section data-screen="browser" hidden>
+    <h1>Finish in your browser</h1>
+    <p>Sign in to Ely.by in the tab that just opened. This window continues by itself.</p>
+    <button data-do="ely">Open the page again</button>
+    <button data-do="cancel" class="quiet">Cancel</button>
   </section>
 
   <section data-screen="ready" hidden>
@@ -115,6 +121,10 @@
     $("etext").textContent = s.text;
     if (s.screen === current) return;
     current = s.screen;
+    if (current === "signin") {
+      $("serror").textContent = s.text;
+      $("serror").hidden = !s.text;
+    }
     for (const el of document.querySelectorAll("section")) el.hidden = el.dataset.screen !== current;
     for (const b of document.querySelectorAll("button")) b.disabled = false;
     const first = document.querySelector(`[data-screen="${current}"] :is(input, button)`);
@@ -135,63 +145,19 @@
     };
   }
 
-  // Вход идёт шагами: ник и пароль, потом, если нужно, код второго фактора и приглашение.
-  let ely = false, step = "";
-
-  function showStep(next, text) {
-    step = next;
-    $("creds").hidden = !!step;
-    $("coderow").hidden = !step;
-    $("clabel").textContent = step === "invite" ? "Invite code or link" : "Code from your authenticator app";
-    $("c").value = "";
-    $("sbtn").textContent = step === "invite" ? "Join the camp" : "Sign in";
-    if (text) $("stext").textContent = text;
-  }
-
-  function service(next) {
-    ely = next;
-    showStep("");
-    $("stitle").textContent = ely ? "Sign in with Ely.by" : "Sign in";
-    $("stext").textContent = ely
-      ? "Your password goes straight to Ely.by and is not saved here."
-      : "With your camp account, once on this computer. Your password is not saved here.";
-    $("ulabel").textContent = ely ? "Nickname or email" : "Nickname";
-    $("switch").textContent = ely ? "Use a camp account" : "Sign in with Ely.by";
-    $("serror").hidden = true;
-    $("p").value = "";
-  }
-  service(false);
-  $("switch").onclick = () => { service(!ely); $("u").focus(); };
-
   $("form").onsubmit = async e => {
     e.preventDefault();
-    const label = $("sbtn").textContent, was = step;
-    $("sbtn").disabled = $("switch").disabled = true;
-    $("sbtn").textContent = "One moment…";
-    let res;
-    try {
-      res = was === "invite"
-        ? await post("invite", { invite: $("c").value })
-        : await post("signin", { username: $("u").value, password: $("p").value, code: $("c").value, ely });
-    } catch { res = { error: "Something went wrong. Try again." }; }
-    $("sbtn").disabled = $("switch").disabled = false;
-    $("sbtn").textContent = label;
-    $("serror").hidden = true;
-    if (!res.error) { service(ely); return; }
-
-    if (res.needCode && was !== "code") { showStep("code", res.error); $("c").focus(); return; }
-    if (res.needInvite && was !== "invite") {
-      $("p").value = "";
-      $("stitle").textContent = "You're almost in";
-      showStep("invite", res.error);
-      $("c").focus();
-      return;
-    }
-    if (was === "invite" && !res.needInvite) service(true); // начинаем вход заново
-    $("serror").textContent = was === "code" && res.error.startsWith("Wrong") ? "Wrong code. Try the next one." : res.error;
-    $("serror").hidden = false;
-    if (step) { $("c").value = ""; $("c").focus(); }
-    else { $("p").value = ""; $("p").focus(); }
+    $("sbtn").disabled = true;
+    $("sbtn").textContent = "Signing in…";
+    let error;
+    try { error = (await post("signin", { username: $("u").value, password: $("p").value })).error; }
+    catch { error = "Something went wrong. Try again."; }
+    $("p").value = "";
+    $("sbtn").disabled = false;
+    $("sbtn").textContent = "Sign in";
+    $("serror").textContent = error || "";
+    $("serror").hidden = !error;
+    if (error) $("p").focus();
   };
   poll();
 </script>

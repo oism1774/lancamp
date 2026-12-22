@@ -14,20 +14,12 @@ import (
 	"time"
 )
 
-// Корни API серверов аккаунтов: свой Drasl и Ely.by. Протокол у них один и тот
-// же (Yggdrasil). var, а не const, чтобы подменять в тестах.
-var (
-	authURL = "https://mcauth.dev.khandev.xyz/authlib-injector"
-	elyURL  = "https://account.ely.by/api/authlib-injector"
-)
+// Корень API сервера аккаунтов (Drasl). var, а не const, чтобы подменять в тестах.
+var authURL = "https://mcauth.dev.khandev.xyz/authlib-injector"
 
-// errNeedCode: у аккаунта Ely.by включён второй фактор, нужен код из приложения.
-var errNeedCode = errors.New("Enter the 6-digit code from your authenticator app.")
-
-func ours(a map[string]any) bool { return a["auth-url"] == authURL || a["auth-url"] == elyURL }
+func ours(a map[string]any) bool { return a["auth-url"] == authURL }
 
 type session struct {
-	root        string // какой сервер выдал токен
 	AccessToken string `json:"accessToken"`
 	ClientToken string `json:"clientToken"`
 	Profile     struct {
@@ -37,7 +29,7 @@ type session struct {
 }
 
 // authenticate меняет логин и пароль на токен по протоколу Yggdrasil.
-func authenticate(root, user, pass string) (*session, error) {
+func authenticate(user, pass string) (*session, error) {
 	if user == "" || pass == "" {
 		return nil, errors.New("Enter your nickname and password.")
 	}
@@ -51,38 +43,31 @@ func authenticate(root, user, pass string) (*session, error) {
 	if err != nil {
 		return nil, err
 	}
-	service := "the camp"
-	if root == elyURL {
-		service = "Ely.by"
-	}
 	client := &http.Client{Timeout: 20 * time.Second}
-	resp, err := client.Post(root+"/authserver/authenticate", "application/json", bytes.NewReader(body))
+	resp, err := client.Post(authURL+"/authserver/authenticate", "application/json", bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("Can't reach %s. Check your internet and try again.", service)
+		return nil, errors.New("Can't reach the camp. Check your internet and try again.")
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return nil, fmt.Errorf("Can't reach %s. Check your internet and try again.", service)
+		return nil, errors.New("Can't reach the camp. Check your internet and try again.")
 	}
 	switch {
-	case resp.StatusCode == http.StatusUnauthorized && root == elyURL && bytes.Contains(data, []byte("two factor")):
-		return nil, errNeedCode
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return nil, errors.New("Wrong nickname or password.")
 	case resp.StatusCode == http.StatusTooManyRequests:
 		return nil, errors.New("Too many tries. Wait a minute and try again.")
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("Sign-in is not working right now: %s answered with error %d. Try again later.", service, resp.StatusCode)
+		return nil, fmt.Errorf("Sign-in is not working right now (error %d). Try again later.", resp.StatusCode)
 	}
 	var s session
 	if err := json.Unmarshal(data, &s); err != nil || s.AccessToken == "" || s.ClientToken == "" {
-		return nil, fmt.Errorf("Can't read the answer from %s. Try again later.", service)
+		return nil, errors.New("Can't read the camp's answer. Try again later.")
 	}
 	if s.Profile.ID == "" || s.Profile.Name == "" {
 		return nil, errors.New("This account has no player yet.")
 	}
-	s.root = root
 	return &s, nil
 }
 
@@ -100,7 +85,7 @@ func saveAccount(dir string, s *session) error {
 	accounts = append(accounts, map[string]any{
 		"active":           true,
 		"type":             "Custom",
-		"auth-url":         s.root,
+		"auth-url":         authURL,
 		"login-url":        "/authserver/authenticate",
 		"refresh-url":      "/authserver/refresh",
 		"custom-client-id": s.ClientToken,
@@ -123,7 +108,7 @@ func writeAccounts(dir string, accounts []any) error {
 	return os.Rename(file+".tmp", file)
 }
 
-// signOut убирает вход (LANCamp или Ely.by) с этого компьютера.
+// signOut убирает аккаунт LANCamp с этого компьютера.
 func signOut(dir string) error {
 	accounts := []any{}
 	for _, a := range readAccounts(dir) {

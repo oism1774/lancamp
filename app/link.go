@@ -2,75 +2,110 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"html/template"
 	"io"
 	"net/http"
-	"strings"
+	"net/url"
 	"time"
 )
 
-// Сервис lancamp-link: заводит аккаунт LANCamp тому, кто вошёл через Ely.by.
+// Сервис lancamp-link: вход через Ely.by и аккаунт LANCamp для него.
 var linkURL = "https://mcauth.dev.khandev.xyz/lancamp/ely"
 
-// errNoLink: сервис не работает. Тогда играем прямо как игрок Ely.by.
-var errNoLink = errors.New("the link service is not available")
-
-type inviteError struct{ text string }
-
-func (e inviteError) Error() string { return e.text }
-
-// linkEly меняет вход Ely.by на вход LANCamp. Токен Ely.by уходит только в сам
-// Ely.by: сервис узнаёт, кто мы, у него, как это делает сервер Minecraft.
-func linkEly(ely *session, invite string) (*session, error) {
-	var ticket struct{ ServerID string }
-	code, err := postJSON(linkURL+"/start", struct{}{}, &ticket)
-	if err != nil || code != http.StatusOK || ticket.ServerID == "" {
-		return nil, errNoLink
-	}
-	code, err = postJSON(elyURL+"/sessionserver/session/minecraft/join", map[string]string{
-		"accessToken": ely.AccessToken, "selectedProfile": ely.Profile.ID, "serverId": ticket.ServerID,
-	}, nil)
-	if err != nil || code >= 300 {
-		return nil, errors.New("Ely.by didn't confirm your account. Try again.")
-	}
-	var out struct {
-		session
-		Error      string
-		NeedInvite bool
-	}
-	code, err = postJSON(linkURL+"/finish", map[string]string{
-		"username": ely.Profile.Name, "serverId": ticket.ServerID, "invite": strings.TrimSpace(invite),
-	}, &out)
-	switch {
-	case err != nil:
-		return nil, errors.New("The camp can't sign you in right now. Try again later.")
-	case out.NeedInvite:
-		return nil, inviteError{out.Error}
-	case code != http.StatusOK && out.Error != "":
-		return nil, errors.New(out.Error)
-	case code != http.StatusOK || out.AccessToken == "" || out.ClientToken == "" || out.Profile.ID == "" || out.Profile.Name == "":
-		return nil, errors.New("The camp can't sign you in right now. Try again later.")
-	}
-	s := out.session
-	s.root = authURL
-	return &s, nil
+// elyLogin - вход, который сейчас идёт в браузере.
+type elyLogin struct {
+	path     string // сюда, на 127.0.0.1, браузер вернётся после входа
+	verifier string // секрет программы: без него код из адресной строки бесполезен
 }
 
-func postJSON(url string, in, out any) (int, error) {
-	body, err := json.Marshal(in)
-	if err != nil {
-		return 0, err
+// startEly открывает вход Ely.by в обычном браузере человека.
+func (a *app) startEly() error {
+	l := &elyLogin{path: randomHex(16), verifier: randomHex(32)}
+	a.mu.Lock()
+	a.ely = l
+	port := a.port
+	a.mu.Unlock()
+	sum := sha256.Sum256([]byte(l.verifier))
+	link := linkURL + "/login?" + url.Values{
+		"port": {fmt.Sprint(port)}, "path": {l.path}, "challenge": {hex.EncodeToString(sum[:])},
+	}.Encode()
+	if err := openBrowser(link); err != nil {
+		return errors.New("Can't open the browser: " + err.Error())
 	}
-	client := &http.Client{Timeout: 40 * time.Second}
-	resp, err := client.Post(url, "application/json", bytes.NewReader(body))
+	a.show(view{Screen: "browser"})
+	return nil
+}
+
+// elyReturn: браузер вернулся с одноразовым кодом или с ошибкой.
+func (a *app) elyReturn(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	l := a.ely
+	mine := l != nil && r.Method == http.MethodGet && r.URL.Path == "/"+l.path
+	if mine {
+		a.ely = nil // второй раз этот адрес не сработает
+	}
+	a.mu.Unlock()
+	if !mine {
+		http.NotFound(w, r)
+		return
+	}
+	name, text := "", r.URL.Query().Get("error")
+	if code := r.URL.Query().Get("code"); code != "" {
+		s, err := redeem(code, l.verifier)
+		if err == nil {
+			err = saveAccount(a.kit, s)
+		}
+		if err != nil {
+			text = err.Error()
+		} else {
+			name, text = s.Profile.Name, ""
+		}
+	} else if text == "" {
+		text = "Ely.by sign-in didn't finish. Try again."
+	}
+
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	if name != "" {
+		returnPage.Execute(w, map[string]string{"Title": "You're in, " + name, "Text": "Go back to the LANCamp window. You can close this tab."})
+		a.run(a.next)
+		return
+	}
+	returnPage.Execute(w, map[string]string{"Title": "Sign-in didn't work", "Text": text + " You can close this tab."})
+	a.show(view{Screen: "signin", Text: text})
+}
+
+func redeem(code, verifier string) (*session, error) {
+	fail := errors.New("The camp can't sign you in right now. Try again later.")
+	body, err := json.Marshal(map[string]string{"code": code, "verifier": verifier})
 	if err != nil {
-		return 0, err
+		return nil, fail
+	}
+	client := &http.Client{Timeout: 20 * time.Second}
+	resp, err := client.Post(linkURL+"/redeem", "application/json", bytes.NewReader(body))
+	if err != nil {
+		return nil, fail
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil || out == nil {
-		return resp.StatusCode, err
+	var s session
+	if err != nil || resp.StatusCode != http.StatusOK || json.Unmarshal(data, &s) != nil ||
+		s.AccessToken == "" || s.ClientToken == "" || s.Profile.ID == "" || s.Profile.Name == "" {
+		return nil, fail
 	}
-	return resp.StatusCode, json.Unmarshal(data, out)
+	return &s, nil
 }
+
+var returnPage = template.Must(template.New("").Parse(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LANCamp</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#10151f;color:#f1ede4;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{width:100%;max-width:340px}h1{margin:0 0 8px;font-size:26px;line-height:1.25;overflow-wrap:anywhere}p{margin:0;color:#b3bac8}</style></head>
+<body><main><h1>{{.Title}}</h1><p>{{.Text}}</p></main></body></html>`))

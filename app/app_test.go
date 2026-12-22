@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/md5"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -202,24 +203,6 @@ func TestPage(t *testing.T) {
 	defer drasl.Close()
 	authURL = drasl.URL
 
-	ely := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var b map[string]any
-		json.NewDecoder(r.Body).Decode(&b)
-		switch b["password"] {
-		case "good":
-			w.WriteHeader(401)
-			w.Write([]byte(`{"error":"ForbiddenOperationException","errorMessage":"Account protected with two factor auth."}`))
-		case "good:123456":
-			json.NewEncoder(w).Encode(map[string]any{"accessToken": "ELYTOK", "clientToken": b["clientToken"], "selectedProfile": map[string]any{"id": "def", "name": "alex"}})
-		default:
-			w.WriteHeader(401)
-			w.Write([]byte(`{"errorMessage":"Invalid credentials. Invalid email or password."}`))
-		}
-	}))
-	defer ely.Close()
-	elyURL = ely.URL
-	linkURL = ely.URL + "/off" // сервиса нет: сохраняется сам вход Ely.by
-
 	a := newApp(t.TempDir())
 	os.MkdirAll(a.kit, 0o755)
 	os.WriteFile(filepath.Join(a.kit, "accounts.json"), []byte(`{"formatVersion":3,"accounts":[{"type":"Elyby","active":true},{"type":"Custom","auth-url":"`+authURL+`","ygg":{"token":""}}]}`), 0o600)
@@ -260,62 +243,59 @@ func TestPage(t *testing.T) {
 	if len(acc) != 2 || acc[0]["type"] != "Elyby" || acc[0]["active"] != nil || acc[1]["active"] != true {
 		t.Error("accounts", acc)
 	}
-	if _, b := do("/secret/signin", srv.URL, "", `{"username":"r","password":"good","ely":true}`); !strings.Contains(b, `"needCode":true`) || player(a.kit) != "khan" {
-		t.Error("ely 2fa:", b)
-	}
-	if _, b := do("/secret/signin", srv.URL, "", `{"username":"r","password":"good","code":"000000","ely":true}`); !strings.Contains(b, "Wrong nickname or password") {
-		t.Error("ely wrong code:", b)
-	}
-	if _, b := do("/secret/signin", srv.URL, "", `{"username":"r","password":"good","code":"123456","ely":true}`); b != "{}\n" || player(a.kit) != "alex" {
-		t.Error("ely sign in:", b)
-	}
-	if acc = readAccounts(a.kit); len(acc) != 2 || acc[1]["auth-url"] != elyURL || acc[1]["active"] != true {
-		t.Error("ely replaces the camp account", acc)
-	}
 	if signOut(a.kit); player(a.kit) != "" || len(readAccounts(a.kit)) != 1 {
 		t.Error("sign out")
 	}
 }
 
-func TestLinkEly(t *testing.T) {
-	joined := ""
+func TestEly(t *testing.T) {
+	challenge := ""
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var b map[string]string
 		json.NewDecoder(r.Body).Decode(&b)
-		out := map[string]any{}
-		switch r.URL.Path {
-		case "/start":
-			out["serverId"] = "S"
-		case "/sessionserver/session/minecraft/join":
-			joined = b["serverId"] + b["accessToken"]
-			w.WriteHeader(204)
+		sum := sha256.Sum256([]byte(b["verifier"]))
+		if r.URL.Path != "/redeem" || b["code"] != "CODE" || hex.EncodeToString(sum[:]) != challenge {
+			w.WriteHeader(403)
 			return
-		case "/finish":
-			if b["accessToken"] != "" || joined != "SELYTOK" || b["invite"] != "CODE" {
-				w.WriteHeader(403)
-				out = map[string]any{"error": "Invite-only.", "needInvite": true}
-				break
-			}
-			out = map[string]any{"accessToken": "DRASL", "clientToken": "C", "selectedProfile": map[string]any{"id": "def", "name": "alex"}}
 		}
-		json.NewEncoder(w).Encode(out)
+		json.NewEncoder(w).Encode(map[string]any{"accessToken": "DRASL", "clientToken": "C", "selectedProfile": map[string]any{"id": "def", "name": "alex"}})
 	}))
 	defer srv.Close()
-	elyURL, linkURL, authURL = srv.URL, srv.URL, "http://drasl"
+	linkURL = srv.URL
 	a := newApp(t.TempDir())
 	os.MkdirAll(a.kit, 0o755)
-	ely := &session{root: elyURL, AccessToken: "ELYTOK"}
-	ely.Profile.ID, ely.Profile.Name = "def", "alex"
-
-	w := httptest.NewRecorder()
-	a.finishSignIn(w, ely, nil, "")
-	if !strings.Contains(w.Body.String(), `"needInvite":true`) || a.pending == nil || player(a.kit) != "" {
-		t.Fatal("invite step", w.Body)
+	h := a.handler("127.0.0.1:5000", "/secret")
+	get := func(target, host string) (int, string) {
+		r := httptest.NewRequest("GET", target, nil)
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
 	}
-	w = httptest.NewRecorder()
-	a.finishSignIn(w, a.pending, nil, " CODE ")
-	acc := readAccounts(a.kit)
-	if a.pending != nil || len(acc) != 1 || acc[0]["auth-url"] != "http://drasl" || player(a.kit) != "alex" {
-		t.Fatal("linked account", w.Body, acc)
+	begin := func() string {
+		a.ely = &elyLogin{path: randomHex(16), verifier: randomHex(32)}
+		sum := sha256.Sum256([]byte(a.ely.verifier))
+		challenge = hex.EncodeToString(sum[:])
+		return "/" + a.ely.path
+	}
+
+	if c, _ := get("/x?code=CODE", "127.0.0.1:5000"); c != 404 { // вход не начинали
+		t.Error("no login in progress", c)
+	}
+	p := begin()
+	if c, _ := get(p+"?code=CODE", "evil.com"); c != 404 {
+		t.Error("foreign host", c)
+	}
+	if _, b := get(p+"?error=%3Cb%3Ebad", "127.0.0.1:5000"); strings.Contains(b, "<b>bad") || a.v.Screen != "signin" || a.v.Text != "<b>bad" {
+		t.Error("error page", b, a.v)
+	}
+	if c, _ := get(p+"?code=CODE", "127.0.0.1:5000"); c != 404 || player(a.kit) != "" {
+		t.Error("address reused", c)
+	}
+	if _, b := get(begin()+"?code=WRONG", "127.0.0.1:5000"); player(a.kit) != "" || !strings.Contains(b, "didn&#39;t work") {
+		t.Error("wrong code", b)
+	}
+	if _, b := get(begin()+"?code=CODE", "127.0.0.1:5000"); player(a.kit) != "alex" || !strings.Contains(b, "in, alex") {
+		t.Error("sign in", b)
 	}
 }

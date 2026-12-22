@@ -1,11 +1,13 @@
 // lancamp-link создаёт аккаунт LANCamp (Drasl) тому, кто вошёл через Ely.by.
 //
-// Пароль и токен Ely.by сюда не приходят. Владельца аккаунта проверяем так же,
-// как это делает сервер Minecraft:
-//  1. программа просит одноразовый serverId (POST /start);
-//  2. программа сама говорит Ely.by "я захожу на serverId" (join);
-//  3. мы спрашиваем у Ely.by "кто зашёл на serverId?" (hasJoined) и получаем
-//     ник и UUID от самого Ely.by, а не со слов программы (POST /finish).
+// Вход идёт в браузере по OAuth2, пароль Ely.by видит только сам Ely.by:
+//  1. программа открывает в браузере GET /login, мы отправляем на Ely.by;
+//  2. Ely.by возвращает браузер на GET /callback с кодом. Меняем код на токен
+//     (здесь нужен секрет приложения) и узнаём ник и UUID;
+//  3. создаём аккаунт в Drasl и возвращаем браузер в программу, на 127.0.0.1,
+//     с одноразовым кодом. Сам токен для игры в адресную строку не попадает;
+//  4. программа меняет одноразовый код на токен: POST /redeem. Для этого нужен
+//     verifier, который знает только она, поэтому украденный код бесполезен.
 package main
 
 import (
@@ -17,12 +19,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -32,27 +36,51 @@ type server struct {
 	drasl  string // https://mcauth.dev.khandev.xyz
 	token  string // API-токен админа Drasl
 	secret []byte // из него и UUID получаются пароли аккаунтов
-	ely    string
-	invite bool // пускать новых только по приглашению
+	public string // адрес этого сервиса снаружи
+	invite bool   // пускать новых только по приглашению
 
-	mu     sync.Mutex
-	issued map[string]time.Time // выданные serverId и срок их жизни
-	create sync.Mutex           // два входа сразу не создадут аккаунт дважды
+	ely                  string
+	elyClient, elySecret string // приложение на account.ely.by
+
+	mu      sync.Mutex
+	items   map[string]item // начатые входы и одноразовые коды
+	linking sync.Mutex      // два входа сразу не создадут аккаунт дважды
+}
+
+// item живёт 10 минут и используется один раз.
+type item struct {
+	kind      string // login, invite или code
+	expires   time.Time
+	port      int // куда вернуть браузер: 127.0.0.1:port/path
+	path      string
+	challenge string // sha256 от verifier программы
+	name      string // kind=invite: кто ждёт приглашения
+	uuid      string
+	session   []byte // kind=code: ответ Drasl с токеном
 }
 
 var client = &http.Client{Timeout: 15 * time.Second}
 
 func main() {
 	s := &server{
-		drasl:  strings.TrimRight(os.Getenv("DRASL_URL"), "/"),
-		token:  os.Getenv("DRASL_TOKEN"),
-		secret: []byte(os.Getenv("LINK_SECRET")),
-		ely:    "https://account.ely.by/api/authlib-injector",
-		invite: os.Getenv("REQUIRE_INVITE") == "yes",
-		issued: map[string]time.Time{},
+		drasl:     strings.TrimRight(os.Getenv("DRASL_URL"), "/"),
+		token:     os.Getenv("DRASL_TOKEN"),
+		secret:    []byte(os.Getenv("LINK_SECRET")),
+		public:    strings.TrimRight(os.Getenv("PUBLIC_URL"), "/"),
+		invite:    os.Getenv("REQUIRE_INVITE") == "yes",
+		ely:       "https://account.ely.by",
+		elyClient: os.Getenv("ELY_CLIENT_ID"),
+		elySecret: os.Getenv("ELY_CLIENT_SECRET"),
+		items:     map[string]item{},
 	}
 	if s.drasl == "" || s.token == "" || len(s.secret) < 32 {
 		log.Fatal("Set DRASL_URL, DRASL_TOKEN and LINK_SECRET (32 characters or more).")
+	}
+	if s.elyClient == "" || s.elySecret == "" {
+		log.Fatal("Set ELY_CLIENT_ID and ELY_CLIENT_SECRET.")
+	}
+	if s.public == "" {
+		s.public = s.drasl + "/lancamp/ely"
 	}
 	// Проверяем токен сразу: ошибка видна при запуске, а не у первого игрока.
 	if code, err := s.api("GET", "/users", nil, nil); err != nil {
@@ -62,44 +90,178 @@ func main() {
 	if listen == "" {
 		listen = "127.0.0.1:25590"
 	}
-	log.Printf("ready on %s, invites required: %v", listen, s.invite)
+	log.Printf("ready on %s, redirect URI: %s/callback, invites required: %v", listen, s.public, s.invite)
 	srv := &http.Server{Addr: listen, Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
 
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /start", s.start)
-	mux.HandleFunc("POST /finish", s.finish)
+	mux.HandleFunc("GET /login", s.login)
+	mux.HandleFunc("GET /callback", s.callback)
+	mux.HandleFunc("POST /invite", s.useInvite)
+	mux.HandleFunc("POST /redeem", s.redeem)
 	return mux
 }
 
-func (s *server) start(w http.ResponseWriter, r *http.Request) {
-	id := randomHex(20)
+// put запоминает item под случайным ключом, take отдаёт его и забывает.
+func (s *server) put(it item) (string, bool) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	now := time.Now()
-	for k, exp := range s.issued {
-		if now.After(exp) {
-			delete(s.issued, k)
+	for k, v := range s.items {
+		if now.After(v.expires) {
+			delete(s.items, k)
 		}
 	}
-	full := len(s.issued) >= 1000
-	if !full {
-		s.issued[id] = now.Add(2 * time.Minute)
+	if len(s.items) >= 5000 {
+		return "", false
 	}
-	s.mu.Unlock()
-	if full {
-		reply(w, http.StatusTooManyRequests, map[string]any{"error": "Too many sign-ins right now. Try again in a couple of minutes."})
-		return
+	it.expires = now.Add(10 * time.Minute)
+	key := randomHex(24)
+	s.items[key] = it
+	return key, true
+}
+
+func (s *server) take(key, kind string) (item, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	it, ok := s.items[key]
+	if !ok || it.kind != kind {
+		return item{}, false
 	}
-	reply(w, http.StatusOK, map[string]any{"serverId": id})
+	delete(s.items, key)
+	return it, time.Now().Before(it.expires)
 }
 
 var (
 	nameRe = regexp.MustCompile(`^[A-Za-z0-9_]{1,16}$`)
 	uuidRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	hashRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	codeRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 )
+
+func (s *server) login(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	port, err := strconv.Atoi(q.Get("port"))
+	if err != nil || port < 1024 || port > 65535 || !uuidRe.MatchString(q.Get("path")) || !hashRe.MatchString(q.Get("challenge")) {
+		page(w, http.StatusBadRequest, "This link is broken", "Go back to LANCamp and press Sign in with Ely.by again.", "")
+		return
+	}
+	state, ok := s.put(item{kind: "login", port: port, path: q.Get("path"), challenge: q.Get("challenge")})
+	if !ok {
+		page(w, http.StatusTooManyRequests, "Too many sign-ins right now", "Try again in a few minutes.", "")
+		return
+	}
+	http.Redirect(w, r, s.ely+"/oauth2/v1?"+url.Values{
+		"client_id": {s.elyClient}, "redirect_uri": {s.public + "/callback"}, "response_type": {"code"},
+		"scope": {"account_info"}, "state": {state}, "prompt": {"select_account"},
+	}.Encode(), http.StatusFound)
+}
+
+func (s *server) callback(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	it, ok := s.take(q.Get("state"), "login")
+	if !ok {
+		page(w, http.StatusForbidden, "This sign-in took too long", "Go back to LANCamp and press Sign in with Ely.by again.", "")
+		return
+	}
+	if q.Get("code") == "" {
+		s.back(w, r, it, "error", "You cancelled the Ely.by sign-in.")
+		return
+	}
+	var err error
+	if it.name, it.uuid, err = s.whoIs(q.Get("code")); err != nil {
+		s.fail(w, r, it, err)
+		return
+	}
+	s.finish(w, r, it, "")
+}
+
+func (s *server) useInvite(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	it, ok := s.take(r.PostFormValue("id"), "invite")
+	if !ok {
+		page(w, http.StatusForbidden, "This sign-in took too long", "Go back to LANCamp and press Sign in with Ely.by again.", "")
+		return
+	}
+	s.finish(w, r, it, strings.TrimSpace(r.PostFormValue("invite")))
+}
+
+// finish создаёт или находит аккаунт и возвращает браузер в программу.
+func (s *server) finish(w http.ResponseWriter, r *http.Request, it item, invite string) {
+	session, err := s.link(it.name, it.uuid, invite)
+	var ue userError
+	if errors.As(err, &ue) && ue.needInvite {
+		it.kind = "invite"
+		if id, ok := s.put(it); ok {
+			page(w, http.StatusOK, "You're almost in", ue.text, id)
+			return
+		}
+	}
+	if err != nil {
+		s.fail(w, r, it, err)
+		return
+	}
+	it.kind, it.session = "code", session
+	code, ok := s.put(it)
+	if !ok {
+		s.back(w, r, it, "error", "Too many sign-ins right now. Try again in a few minutes.")
+		return
+	}
+	s.back(w, r, it, "code", code)
+}
+
+func (s *server) fail(w http.ResponseWriter, r *http.Request, it item, err error) {
+	text := "The camp can't sign you in right now. Try again later."
+	var ue userError
+	if errors.As(err, &ue) {
+		text = ue.text
+	} else {
+		log.Println("error:", err)
+	}
+	s.back(w, r, it, "error", text)
+}
+
+func (s *server) back(w http.ResponseWriter, r *http.Request, it item, key, value string) {
+	http.Redirect(w, r, fmt.Sprintf("http://127.0.0.1:%d/%s?%s", it.port, it.path, url.Values{key: {value}}.Encode()), http.StatusSeeOther)
+}
+
+func (s *server) redeem(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Code, Verifier string }
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	it, ok := s.take(in.Code, "code")
+	sum := sha256.Sum256([]byte(in.Verifier))
+	if !ok || !hmac.Equal([]byte(hex.EncodeToString(sum[:])), []byte(it.challenge)) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(it.session)
+}
+
+// page - страница в браузере, когда вернуть его в программу нельзя или рано.
+func page(w http.ResponseWriter, code int, title, text, inviteID string) {
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	pageTmpl.Execute(w, map[string]string{"Title": title, "Text": text, "Invite": inviteID})
+}
+
+var pageTmpl = template.Must(template.New("").Parse(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LANCamp</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#10151f;color:#f1ede4;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{width:100%;max-width:340px}h1{margin:0 0 8px;font-size:26px;line-height:1.25}p{margin:0 0 24px;color:#b3bac8}label{display:block;margin:0 0 6px;font-weight:600}
+input,button{width:100%;height:48px;border-radius:8px;font:inherit}input{margin:0 0 18px;padding:0 14px;border:1px solid #56627a;background:#1a2130;color:inherit}
+button{border:0;background:#f2a649;color:#1b1206;font-weight:700;cursor:pointer}:focus-visible{outline:3px solid #ffd79a;outline-offset:2px}</style></head>
+<body><main><h1>{{.Title}}</h1><p>{{.Text}}</p>{{if .Invite}}<form method="post" action="invite"><input type="hidden" name="id" value="{{.Invite}}">
+<label for="i">Invite code or link</label><input id="i" name="invite" autocomplete="off" required autofocus><button>Join the camp</button></form>{{end}}</main></body></html>`))
 
 // userError - ошибка, текст которой можно показать игроку.
 type userError struct {
@@ -109,46 +271,11 @@ type userError struct {
 
 func (e userError) Error() string { return e.text }
 
-func (s *server) finish(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Username, ServerID, Invite string }
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
-		reply(w, http.StatusBadRequest, map[string]any{"error": "Bad request."})
-		return
-	}
-	s.mu.Lock()
-	exp, ok := s.issued[in.ServerID]
-	delete(s.issued, in.ServerID) // одноразовый
-	s.mu.Unlock()
-	if !ok || time.Now().After(exp) {
-		reply(w, http.StatusForbidden, map[string]any{"error": "This sign-in took too long. Try again."})
-		return
-	}
-
-	session, err := s.link(in.Username, in.ServerID, strings.TrimSpace(in.Invite))
-	var ue userError
-	if errors.As(err, &ue) {
-		reply(w, http.StatusForbidden, map[string]any{"error": ue.text, "needInvite": ue.needInvite})
-		return
-	}
-	if err != nil {
-		log.Println("error:", err)
-		reply(w, http.StatusBadGateway, map[string]any{"error": "The camp can't sign you in right now. Try again later."})
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Write(session)
-}
-
-// link: проверить игрока у Ely.by, найти или создать его в Drasl и войти.
+// link: найти игрока в Drasl или создать его и войти.
 // Возвращает ответ Drasl с токеном для игры.
-func (s *server) link(username, serverID, invite string) ([]byte, error) {
-	name, uuid, err := s.whoJoined(username, serverID)
-	if err != nil {
-		return nil, err
-	}
-
-	s.create.Lock()
-	defer s.create.Unlock()
+func (s *server) link(name, uuid, invite string) ([]byte, error) {
+	s.linking.Lock()
+	defer s.linking.Unlock()
 
 	// Имя пользователя в виде почты: игроки такие имена не носят, поэтому оно ни с
 	// кем не совпадёт. Ник сюда ставить нельзя: Drasl делает админом каждого, чьё
@@ -189,7 +316,7 @@ func (s *server) link(username, serverID, invite string) ([]byte, error) {
 			return nil, fmt.Errorf("create %s: %w", name, err)
 		}
 		log.Printf("created %s %s", name, uuid)
-		return s.login(name, password)
+		return s.draslLogin(name, password)
 	}
 	if err != nil {
 		return nil, err
@@ -209,37 +336,55 @@ func (s *server) link(username, serverID, invite string) ([]byte, error) {
 	if user.IsLocked {
 		return nil, userError{text: "This account is blocked in the camp."}
 	}
-	session, err := s.login(player.Name, password)
+	session, err := s.draslLogin(player.Name, password)
 	if errors.Is(err, errPassword) { // LINK_SECRET поменяли: ставим новый пароль
 		if _, err := s.api("PATCH", "/users/"+player.UserUUID, map[string]any{"password": password}, nil); err != nil {
 			return nil, err
 		}
-		session, err = s.login(player.Name, password)
+		session, err = s.draslLogin(player.Name, password)
 	}
 	return session, err
 }
 
-// whoJoined спрашивает у Ely.by, кто зашёл на наш serverId.
-func (s *server) whoJoined(username, serverID string) (name, uuid string, err error) {
-	q := url.Values{"username": {username}, "serverId": {serverID}}
-	resp, err := client.Get(s.ely + "/sessionserver/session/minecraft/hasJoined?" + q.Encode())
+// whoIs меняет код от Ely.by на токен и спрашивает, чей он. Токен больше не нужен
+// и нигде не сохраняется.
+func (s *server) whoIs(code string) (name, uuid string, err error) {
+	resp, err := client.PostForm(s.ely+"/api/oauth2/v1/token", url.Values{
+		"client_id": {s.elyClient}, "client_secret": {s.elySecret}, "redirect_uri": {s.public + "/callback"},
+		"grant_type": {"authorization_code"}, "code": {code},
+	})
 	if err != nil {
 		return "", "", err
 	}
 	defer resp.Body.Close()
-	var p struct{ ID, Name string }
+	var t struct {
+		AccessToken string `json:"access_token"`
+		Error       string `json:"error"`
+	}
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode >= 500 {
-		return "", "", fmt.Errorf("ely.by status %d", resp.StatusCode)
+	if json.Unmarshal(data, &t) != nil || resp.StatusCode != http.StatusOK || t.AccessToken == "" {
+		return "", "", fmt.Errorf("ely.by token: status %d, error %q", resp.StatusCode, t.Error)
 	}
-	if resp.StatusCode != http.StatusOK || json.Unmarshal(data, &p) != nil {
-		return "", "", userError{text: "Ely.by didn't confirm your account. Try again."}
+	req, err := http.NewRequest("GET", s.ely+"/api/account/v1/info", nil)
+	if err != nil {
+		return "", "", err
 	}
-	id := strings.ToLower(strings.ReplaceAll(p.ID, "-", ""))
-	if !uuidRe.MatchString(id) || p.Name == "" {
-		return "", "", errors.New("ely.by sent a bad profile")
+	req.Header.Set("Authorization", "Bearer "+t.AccessToken)
+	info, err := client.Do(req)
+	if err != nil {
+		return "", "", err
 	}
-	return p.Name, id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:], nil
+	defer info.Body.Close()
+	var p struct{ UUID, Username string }
+	data, _ = io.ReadAll(io.LimitReader(info.Body, 1<<20))
+	id := ""
+	if json.Unmarshal(data, &p) == nil {
+		id = strings.ToLower(strings.ReplaceAll(p.UUID, "-", ""))
+	}
+	if info.StatusCode != http.StatusOK || !uuidRe.MatchString(id) || p.Username == "" {
+		return "", "", fmt.Errorf("ely.by account info: status %d", info.StatusCode)
+	}
+	return p.Username, id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:], nil
 }
 
 // password: хранить пароли не нужно, каждый раз получается тот же самый.
@@ -251,7 +396,7 @@ func (s *server) password(uuid string) string {
 
 var errPassword = errors.New("drasl: wrong password")
 
-func (s *server) login(name, password string) ([]byte, error) {
+func (s *server) draslLogin(name, password string) ([]byte, error) {
 	body, _ := json.Marshal(map[string]any{
 		"username": name, "password": password, "clientToken": randomHex(16), "requestUser": true,
 		"agent": map[string]any{"name": "Minecraft", "version": 1},
@@ -326,12 +471,6 @@ func inviteCode(s string) string {
 		return "-"
 	}
 	return s
-}
-
-func reply(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(v)
 }
 
 func randomHex(n int) string {
