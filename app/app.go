@@ -328,17 +328,27 @@ func (a *app) handler(addr, path string) http.Handler {
 				return a.next()
 			})
 		case "signin":
-			var in struct{ Username, Password string }
+			var in struct {
+				Username, Password, Code string
+				Ely                      bool
+			}
 			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
 				http.Error(w, "bad request", http.StatusBadRequest)
 				return
 			}
-			s, err := authenticate(strings.TrimSpace(in.Username), in.Password)
+			root, pass := authURL, in.Password
+			if in.Ely {
+				root = elyURL
+				if in.Code != "" {
+					pass += ":" + strings.TrimSpace(in.Code) // так код второго фактора принимает Ely.by
+				}
+			}
+			s, err := authenticate(root, strings.TrimSpace(in.Username), pass)
 			if err == nil {
 				err = saveAccount(a.kit, s)
 			}
 			if err != nil {
-				writeJSON(w, map[string]string{"error": err.Error()})
+				writeJSON(w, map[string]any{"error": err.Error(), "needCode": errors.Is(err, errNeedCode)})
 				return
 			}
 			a.run(a.next)

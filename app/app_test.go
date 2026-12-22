@@ -202,6 +202,23 @@ func TestPage(t *testing.T) {
 	defer drasl.Close()
 	authURL = drasl.URL
 
+	ely := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		json.NewDecoder(r.Body).Decode(&b)
+		switch b["password"] {
+		case "good":
+			w.WriteHeader(401)
+			w.Write([]byte(`{"error":"ForbiddenOperationException","errorMessage":"Account protected with two factor auth."}`))
+		case "good:123456":
+			json.NewEncoder(w).Encode(map[string]any{"accessToken": "ELYTOK", "clientToken": b["clientToken"], "selectedProfile": map[string]any{"id": "def", "name": "alex"}})
+		default:
+			w.WriteHeader(401)
+			w.Write([]byte(`{"errorMessage":"Invalid credentials. Invalid email or password."}`))
+		}
+	}))
+	defer ely.Close()
+	elyURL = ely.URL
+
 	a := newApp(t.TempDir())
 	os.MkdirAll(a.kit, 0o755)
 	os.WriteFile(filepath.Join(a.kit, "accounts.json"), []byte(`{"formatVersion":3,"accounts":[{"type":"Elyby","active":true},{"type":"Custom","auth-url":"`+authURL+`","ygg":{"token":""}}]}`), 0o600)
@@ -241,6 +258,18 @@ func TestPage(t *testing.T) {
 	acc := readAccounts(a.kit)
 	if len(acc) != 2 || acc[0]["type"] != "Elyby" || acc[0]["active"] != nil || acc[1]["active"] != true {
 		t.Error("accounts", acc)
+	}
+	if _, b := do("/secret/signin", srv.URL, "", `{"username":"r","password":"good","ely":true}`); !strings.Contains(b, `"needCode":true`) || player(a.kit) != "khan" {
+		t.Error("ely 2fa:", b)
+	}
+	if _, b := do("/secret/signin", srv.URL, "", `{"username":"r","password":"good","code":"000000","ely":true}`); !strings.Contains(b, "Wrong nickname or password") {
+		t.Error("ely wrong code:", b)
+	}
+	if _, b := do("/secret/signin", srv.URL, "", `{"username":"r","password":"good","code":"123456","ely":true}`); b != "{}\n" || player(a.kit) != "alex" {
+		t.Error("ely sign in:", b)
+	}
+	if acc = readAccounts(a.kit); len(acc) != 2 || acc[1]["auth-url"] != elyURL || acc[1]["active"] != true {
+		t.Error("ely replaces the camp account", acc)
 	}
 	if signOut(a.kit); player(a.kit) != "" || len(readAccounts(a.kit)) != 1 {
 		t.Error("sign out")
