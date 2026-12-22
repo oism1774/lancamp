@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LANCamp</title>
+<style nonce="NONCE">
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px;
+         background: #10151f; color: #f1ede4; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { width: 100%; max-width: 340px; }
+  svg { display: block; width: 72px; height: 72px; margin: 0 0 24px; }
+  h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+  p { margin: 0 0 24px; color: #b3bac8; }
+  p.after { margin: 16px 0 0; font-size: 14px; }
+  label { display: block; margin: 0 0 6px; font-weight: 600; }
+  input { width: 100%; height: 48px; margin: 0 0 18px; padding: 0 14px; border: 1px solid #56627a;
+          border-radius: 8px; background: #1a2130; color: inherit; font: inherit; }
+  button { width: 100%; height: 48px; border: 0; border-radius: 8px; background: #f2a649;
+           color: #1b1206; font: inherit; font-weight: 700; cursor: pointer; }
+  button:hover { background: #ffb65c; }
+  button:disabled { opacity: .6; cursor: default; }
+  button.big { height: 60px; font-size: 20px; }
+  button.quiet { margin-top: 12px; background: none; color: #b3bac8; font-weight: 400; }
+  button.quiet:hover { color: #f1ede4; background: #1a2130; }
+  :focus-visible { outline: 3px solid #ffd79a; outline-offset: 2px; }
+  .error { margin: 0 0 18px; padding: 12px 14px; border-radius: 8px; background: #46201f; color: #ffd9d4; }
+  progress { appearance: none; display: block; width: 100%; height: 10px; border: 0; border-radius: 5px;
+             overflow: hidden; background: #2a3346; }
+  progress::-webkit-progress-bar { background: #2a3346; }
+  progress::-webkit-progress-value { background: #f2a649; }
+  progress::-moz-progress-bar { background: #f2a649; }
+  .count { margin: 12px 0 0; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 72 72" aria-hidden="true">
+    <path d="M36 10 66 60H6z" fill="#2a3346"/><path d="M36 10 66 60H48z" fill="#3a4660"/>
+    <path d="M36 28 50 60H22z" fill="#f2a649"/><path d="M36 42 43 60H29z" fill="#ffe2b0"/>
+  </svg>
+
+  <section data-screen="loading"><h1>LANCamp</h1><p>One moment…</p></section>
+
+  <section data-screen="welcome" hidden>
+    <h1>Welcome to LANCamp</h1>
+    <p>Minecraft with your friends, set up for you. Nothing else to install.</p>
+    <button data-do="install" class="big">Install</button>
+    <p class="after" id="size"></p>
+  </section>
+
+  <section data-screen="progress" hidden>
+    <h1 id="ptitle"></h1><p id="ptext"></p>
+    <progress id="bar" max="1" value="0" aria-labelledby="ptitle"></progress>
+    <p class="count" id="count"></p>
+  </section>
+
+  <section data-screen="signin" hidden>
+    <h1>Sign in</h1>
+    <p>With your camp account, once on this computer. Your password is not saved here.</p>
+    <div class="error" role="alert" id="serror" hidden></div>
+    <form id="form">
+      <label for="u">Nickname</label>
+      <input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label for="p">Password</label>
+      <input id="p" type="password" autocomplete="current-password" required>
+      <button id="sbtn">Sign in</button>
+    </form>
+  </section>
+
+  <section data-screen="ready" hidden>
+    <h1 id="hello"></h1><p>Your camp is ready.</p>
+    <button data-do="play" class="big">Play</button>
+    <button data-do="signout" class="quiet">Sign out</button>
+  </section>
+
+  <section data-screen="playing" hidden>
+    <h1>The game is opening</h1>
+    <p>The first start downloads Minecraft and can take a few minutes. This window closes by itself.</p>
+  </section>
+
+  <section data-screen="error" hidden>
+    <h1>That didn't work</h1>
+    <div class="error" role="alert" id="etext"></div>
+    <button data-do="retry">Try again</button>
+  </section>
+</main>
+<script nonce="NONCE">
+  const $ = id => document.getElementById(id);
+  const mb = n => Math.round(n / 1e6);
+  let current = "loading", gone = 0;
+
+  const post = (action, data) =>
+    fetch(action, { method: "POST", body: JSON.stringify(data || {}) }).then(r => r.json());
+
+  function draw(s) {
+    $("size").textContent = s.total ? `Downloads ${mb(s.total)} MB, then Minecraft itself on the first start.` : "";
+    if (s.screen === "progress") {
+      const part = s.total ? s.done / s.total : 0;
+      $("ptitle").textContent = s.title;
+      $("ptext").textContent = s.text;
+      $("bar").value = part;
+      $("count").textContent = s.bytes ? `${mb(s.done)} of ${mb(s.total)} MB` : `${Math.floor(part * 100)}%`;
+    }
+    $("hello").textContent = `Hi, ${s.name}`;
+    $("etext").textContent = s.text;
+    if (s.screen === current) return;
+    current = s.screen;
+    for (const el of document.querySelectorAll("section")) el.hidden = el.dataset.screen !== current;
+    for (const b of document.querySelectorAll("button")) b.disabled = false;
+    const first = document.querySelector(`[data-screen="${current}"] :is(input, button)`);
+    if (first) first.focus();
+  }
+
+  async function poll() {
+    try { draw(await (await fetch("state")).json()); gone = 0; }
+    catch { if (++gone > 10) return; }
+    setTimeout(poll, 300);
+  }
+
+  for (const b of document.querySelectorAll("[data-do]")) {
+    b.onclick = () => {
+      b.disabled = true;
+      post(b.dataset.do).catch(() => {});
+      setTimeout(() => b.disabled = false, 3000);
+    };
+  }
+
+  $("form").onsubmit = async e => {
+    e.preventDefault();
+    $("sbtn").disabled = true;
+    $("sbtn").textContent = "Signing in…";
+    let error;
+    try { error = (await post("signin", { username: $("u").value, password: $("p").value })).error; }
+    catch { error = "Something went wrong. Try again."; }
+    $("p").value = "";
+    $("sbtn").disabled = false;
+    $("sbtn").textContent = "Sign in";
+    $("serror").textContent = error || "";
+    $("serror").hidden = !error;
+    if (error) $("p").focus();
+  };
+  poll();
+</script>
+</body>
+</html>

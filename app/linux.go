@@ -8,117 +8,119 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
+	"syscall"
 )
 
-// Файл-описание приложения для рабочего стола (стандарт freedesktop).
-// MimeType x-scheme-handler/lancamp говорит: этот exe открывает ссылки lancamp://
-const desktopFile = `[Desktop Entry]
-Type=Application
-Name=LANCamp
-Exec=%s %%u
-MimeType=x-scheme-handler/lancamp;
-NoDisplay=true
-Terminal=false
-`
+const (
+	kitName = "LANCamp.tar.gz"
+	appName = "" // программу обновляет пакет .deb
+)
 
-var plainPathRe = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)
-
-// execArg готовит путь для строки Exec. Простой путь пишем без кавычек:
-// xdg-open 1.1.3 (Debian 12, Ubuntu 24.04) путь в кавычках не находит.
-func execArg(path string) string {
-	if plainPathRe.MatchString(path) {
-		return path
-	}
-	esc := strings.NewReplacer(`\\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`, `%`, `%%`)
-	return `"` + esc.Replace(path) + `"`
-}
-
-func appsDir() (string, error) {
-	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
-		return filepath.Join(d, "applications"), nil
+func dataHome() string {
+	if d := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(d) {
+		return d
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", err
+		fail("Can't find your home folder: " + err.Error())
 	}
-	return filepath.Join(home, ".local", "share", "applications"), nil
+	return filepath.Join(home, ".local", "share")
 }
 
-// register кладёт lancamp.desktop в ~/.local/share/applications и делает его
-// обработчиком схемы lancamp:// для текущего пользователя (без root).
-func register(self string) error {
-	dir, err := appsDir()
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "lancamp.desktop"), []byte(fmt.Sprintf(desktopFile, execArg(self))), 0o644); err != nil {
-		return err
+func dataDir() string { return filepath.Join(dataHome(), "lancamp") }
+
+// installSelf: саму программу, ярлык и ссылки lancamp:// ставит .deb. Здесь
+// только убираем запись прежней версии: она лежит в домашней папке и перекрывает новую.
+func installSelf(string) error {
+	old := filepath.Join(dataHome(), "applications", "lancamp.desktop")
+	data, err := os.ReadFile(old)
+	if err == nil && strings.Contains(string(data), "x-scheme-handler/lancamp") {
+		if err := os.Remove(old); err != nil {
+			return err
+		}
+		_ = exec.Command("update-desktop-database", filepath.Dir(old)).Run()
 	}
 	if err := exec.Command("xdg-mime", "default", "lancamp.desktop", "x-scheme-handler/lancamp").Run(); err != nil {
 		return fmt.Errorf("xdg-mime: %w", err)
 	}
-	_ = exec.Command("update-desktop-database", dir).Run() // не везде установлен, это не страшно
 	return nil
 }
 
-func unregister() error {
-	dir, err := appsDir()
-	if err != nil {
-		return err
+func installedSelf(string) string { return "" }
+
+func restart(string, []string) error { return errors.New("not used on Linux") }
+
+func uninstall(dir string) {
+	if !ask("Remove the game and its settings from this computer? Your account and the camp's worlds stay on the server.") {
+		return
 	}
-	err = os.Remove(filepath.Join(dir, "lancamp.desktop"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	if launcherRunning(filepath.Join(dir, "kit")) {
+		fail("Close the game and the launcher first.")
 	}
-	_ = exec.Command("update-desktop-database", dir).Run()
-	return nil
+	if err := os.RemoveAll(dir); err != nil {
+		fail("Can't remove LANCamp: " + err.Error())
+	}
+	info("The game is removed. To remove the app itself, uninstall the lancamp package.")
 }
 
-// launcherPath ищет Freesm рядом с lancamp: скрипт запуска portable-сборки,
-// сам бинарник в bin/ или AppImage.
-func launcherPath(dir string) (string, error) {
-	for _, p := range []string{
-		filepath.Join(dir, "FreesmLauncher"),
-		filepath.Join(dir, "freesmlauncher"),
-		filepath.Join(dir, "bin", "freesmlauncher"),
-	} {
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return p, nil
+func launcherPath(kit string) string {
+	for _, p := range []string{"FreesmLauncher", "freesmlauncher", "bin/freesmlauncher"} {
+		p = filepath.Join(kit, p)
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+			return p
 		}
 	}
-	if m, _ := filepath.Glob(filepath.Join(dir, "*.AppImage")); len(m) > 0 {
-		return m[0], nil
-	}
-	return "", errors.New("the launcher is not in the same folder as lancamp")
+	return ""
 }
 
-// Сообщения: zenity (окно), иначе notify-send (уведомление), иначе в stderr.
-func msg(text string, isErr bool) {
-	kind := "--info"
-	if isErr {
-		kind = "--error"
+// launcherRunning ищет процессы, которые запущены из папки набора или работают в ней.
+func launcherRunning(kit string) bool {
+	if real, err := filepath.EvalSymlinks(kit); err == nil {
+		kit = real
 	}
-	if exec.Command("zenity", kind, "--title=LANCamp", "--text="+text).Run() == nil {
-		return
+	links, _ := filepath.Glob("/proc/[0-9]*/exe")
+	cwds, _ := filepath.Glob("/proc/[0-9]*/cwd")
+	for _, l := range append(links, cwds...) {
+		if p, err := os.Readlink(l); err == nil && (p == kit || strings.HasPrefix(p, kit+"/")) {
+			return true
+		}
 	}
-	if exec.Command("notify-send", "LANCamp", text).Run() == nil {
-		return
+	return false
+}
+
+func lockFile(path string) (func(), error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
 	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return func() { f.Close() }, nil
+}
+
+// detach: игра живёт в своём сеансе и не закрывается вместе с нами.
+func detach(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
+
+func msg(kind, text string) bool {
+	return exec.Command("zenity", kind, "--title=LANCamp", "--no-markup", "--width=360", "--text="+text).Run() == nil
+}
+
+func info(text string) {
 	fmt.Fprintln(os.Stderr, "LANCamp:", text)
+	msg("--info", text)
 }
-
-func info(text string) { msg(text, false) }
 
 func fail(text string) {
-	msg(text, true)
+	fmt.Fprintln(os.Stderr, "LANCamp:", text)
+	if !msg("--error", text) {
+		_ = exec.Command("notify-send", "LANCamp", text).Run()
+	}
 	os.Exit(1)
 }
 
-func openBrowser(link string) error {
-	return exec.Command("xdg-open", link).Start()
-}
+func ask(text string) bool { return msg("--question", text) }
+
+func openBrowser(link string) error { return exec.Command("xdg-open", link).Start() }

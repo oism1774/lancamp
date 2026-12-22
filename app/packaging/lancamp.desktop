@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LANCamp
+Comment=Play Minecraft with your camp
+Exec=/usr/bin/lancamp %u
+Icon=lancamp
+MimeType=x-scheme-handler/lancamp;
+Categories=Game;
+StartupWMClass=lancamp
+Terminal=false

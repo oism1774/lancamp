@@ -7,6 +7,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
+)
+
+// Куда ведёт кнопка Play в самой программе. С сайта сервер приходит в ссылке.
+const (
+	defaultServer   = "node1.dev.khandev.xyz"
+	defaultInstance = "LANCamp"
 )
 
 var (
@@ -14,91 +21,88 @@ var (
 	instanceRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 )
 
-func main() {
-	self, err := os.Executable()
-	if err != nil {
-		fail("Can't find the path to lancamp: " + err.Error())
-	}
-	dir := filepath.Dir(self)
+// target - во что играть.
+type target struct{ server, instance string }
 
-	arg := "--register" // двойной клик без аргументов
+func main() {
+	arg := ""
 	if len(os.Args) > 1 {
 		arg = os.Args[1]
 	}
+	a := newApp(dataDir())
 
-	switch arg {
-	case "--register":
-		// Регистрируем lancamp://, при первом запуске сразу просим войти.
-		if err := register(self); err != nil {
-			fail("Can't register lancamp:// links: " + err.Error())
-		}
-		if signedIn(dir) {
-			info("LANCamp is ready. Go back to the site and press PLAY.")
-			return
-		}
-		mustLogin(dir, false)
-	case "--login":
-		mustLogin(dir, false)
-	case "--unregister":
-		if err := unregister(); err != nil {
-			fail("Can't remove lancamp:// links: " + err.Error())
-		}
-		info("lancamp:// links are turned off.")
-	default:
-		// Аргумент - ссылка от браузера.
-		server, instance, err := parse(arg)
+	switch {
+	case arg == "":
+		// обычный запуск: окно
+	case arg == "--uninstall":
+		uninstall(a.dir)
+		return
+	case strings.HasPrefix(arg, "lancamp:"):
+		t, err := parse(arg)
 		if err != nil {
 			fail("This LANCamp link doesn't work: " + err.Error())
 		}
-		if !signedIn(dir) {
-			mustLogin(dir, true)
+		a.target, a.autoplay = t, true
+		// Всё готово - запускаем игру сразу, окно не нужно.
+		if a.readyToPlay() {
+			if err := a.launch(); err != nil {
+				fail(err.Error())
+			}
+			return
 		}
-		play(dir, server, instance)
+	default:
+		fail("LANCamp doesn't know this command: " + arg)
 	}
-}
 
-func mustLogin(dir string, playing bool) {
-	err := login(dir, playing)
-	if errors.Is(err, errLoginTimeout) {
-		os.Exit(1) // вкладку закрыли и не вошли, лишнее окно не показываем
+	if err := os.MkdirAll(a.dir, 0o755); err != nil {
+		fail("Can't create the LANCamp folder: " + err.Error())
 	}
+	unlock, err := lockFile(filepath.Join(a.dir, "lock"))
 	if err != nil {
-		fail("Can't sign in: " + err.Error())
+		fail("LANCamp is already open. Finish in that window first.")
+	}
+	defer unlock()
+	a.unlock = unlock
+
+	if err := a.serve(); err != nil {
+		fail("Can't open the LANCamp window: " + err.Error())
 	}
 }
 
-func play(dir, server, instance string) {
-	launcher, err := launcherPath(dir)
-	if err != nil {
-		fail(err.Error())
-	}
-	cmd := exec.Command(launcher, "--launch", instance, "--server", server)
-	cmd.Dir = dir
-	if err := cmd.Start(); err != nil {
-		fail("Can't start the launcher: " + err.Error())
-	}
-}
-
-// parse разбирает lancamp://join?server=...&instance=... и проверяет значения.
-func parse(raw string) (server, instance string, err error) {
+// parse разбирает lancamp://join?server=...&instance=... и проверяет значения:
+// ссылку может подсунуть любой сайт.
+func parse(raw string) (target, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", "", err
+		return target{}, errors.New("it is broken")
 	}
 	if u.Scheme != "lancamp" || u.Host != "join" {
-		return "", "", errors.New("unknown action")
+		return target{}, errors.New("unknown action")
 	}
 	q := u.Query()
-	server = q.Get("server")
-	instance = q.Get("instance")
-	if instance == "" {
-		instance = "LANCamp"
+	t := target{q.Get("server"), q.Get("instance")}
+	if t.instance == "" {
+		t.instance = defaultInstance
 	}
-	if !serverRe.MatchString(server) {
-		return "", "", errors.New("the server is not part of LANCamp")
+	if !serverRe.MatchString(t.server) {
+		return target{}, errors.New("the server is not part of LANCamp")
 	}
-	if !instanceRe.MatchString(instance) {
-		return "", "", errors.New("invalid instance name")
+	if !instanceRe.MatchString(t.instance) {
+		return target{}, errors.New("invalid instance name")
 	}
-	return server, instance, nil
+	return t, nil
+}
+
+func (a *app) launch() error {
+	exe := launcherPath(a.kit)
+	if exe == "" {
+		return errors.New("The launcher is missing. Open LANCamp and install it again.")
+	}
+	cmd := exec.Command(exe, "--launch", a.target.instance, "--server", a.target.server)
+	cmd.Dir = a.kit
+	detach(cmd)
+	if err := cmd.Start(); err != nil {
+		return errors.New("Can't start the launcher: " + err.Error())
+	}
+	return nil
 }

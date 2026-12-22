@@ -1,7 +1,12 @@
 module lancamp
 
-go 1.24.7
+go 1.24
 
-require golang.org/x/sys v0.0.0
+require (
+	github.com/ebitengine/purego v0.8.4
+	github.com/jchv/go-webview2 v0.0.0
+	golang.org/x/sys v0.0.0
+)
 
-replace golang.org/x/sys => /home/claude/xsys
+require github.com/jchv/go-winloader v0.0.0
+
