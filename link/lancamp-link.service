@@ -8,6 +8,7 @@ StartLimitIntervalSec=0
 ExecStart=/usr/local/bin/lancamp-link
 EnvironmentFile=/etc/lancamp-link.env
 DynamicUser=yes
+StateDirectory=lancamp-link
 ProtectHome=yes
 PrivateDevices=yes
 Restart=on-failure
