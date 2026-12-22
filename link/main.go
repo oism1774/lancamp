@@ -88,25 +88,17 @@ func main() {
 	if code, err := s.api("GET", "/users", nil, nil); err != nil {
 		log.Fatalf("Drasl does not accept the token (%d): %v", code, err)
 	}
-	local := os.Getenv("DRASL_LOCAL")
-	if local == "" {
-		local = "http://127.0.0.1:25585"
-	}
-	du, err := url.Parse(s.drasl)
-	if err != nil {
-		log.Fatal("DRASL_URL: ", err)
-	}
 	dir := os.Getenv("STATE_DIRECTORY") // папку даёт systemd
 	if dir == "" {
 		dir = "."
 	}
-	s.skins = newSkins(local, os.Getenv("MINESKIN_API_KEY"), dir, []string{"ely.by", du.Hostname()})
-	go s.warmAll()
+	s.skins = newSkins(dir)
+	go s.syncSkins()
 	listen := os.Getenv("LISTEN")
 	if listen == "" {
 		listen = "127.0.0.1:25590"
 	}
-	log.Printf("ready on %s, redirect URI: %s/callback, invites required: %v, MineSkin key: %v", listen, s.public, s.invite, s.skins.key != "")
+	log.Printf("ready on %s, redirect URI: %s/callback, invites required: %v", listen, s.public, s.invite)
 	srv := &http.Server{Addr: listen, Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
@@ -117,9 +109,6 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /callback", s.callback)
 	mux.HandleFunc("POST /invite", s.useInvite)
 	mux.HandleFunc("POST /redeem", s.redeem)
-	if s.skins != nil {
-		mux.HandleFunc("GET /", s.skins.hasJoined)
-	}
 	return mux
 }
 
@@ -223,7 +212,10 @@ func (s *server) finish(w http.ResponseWriter, r *http.Request, it item, invite 
 		return
 	}
 	if s.skins != nil {
-		go s.skins.warm(it.uuid)
+		// Ждём копию: к моменту Play скин уже на месте. Ошибка входу не мешает.
+		if err := s.copySkin(it.uuid); err != nil {
+			log.Printf("skin of %s: %v", it.name, err)
+		}
 	}
 	it.kind, it.session = "code", session
 	code, ok := s.put(it)
@@ -407,21 +399,6 @@ func (s *server) whoIs(code string) (name, uuid string, err error) {
 		return "", "", fmt.Errorf("ely.by account info: status %d", info.StatusCode)
 	}
 	return p.Username, id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:], nil
-}
-
-// warmAll раз в 10 минут проверяет скины всех игроков Drasl и подписывает новые
-// заранее, чтобы при входе в мир подпись уже была.
-func (s *server) warmAll() {
-	for ; ; time.Sleep(10 * time.Minute) {
-		var players []struct{ UUID string }
-		if _, err := s.api("GET", "/players", nil, &players); err != nil {
-			log.Println("players:", err)
-			continue
-		}
-		for _, p := range players {
-			s.skins.warm(p.UUID)
-		}
-	}
 }
 
 // password: хранить пароли не нужно, каждый раз получается тот же самый.

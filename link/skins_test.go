@@ -3,123 +3,103 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 )
 
-func TestSkins(t *testing.T) {
-	var mu sync.Mutex
-	png, model, calls, mode, draslStatus := "\x89PNG\r\n\x1a\nA", "slim", 0, "ok", 200
+func TestCopySkin(t *testing.T) {
+	png, model, patches, down := "\x89PNG\r\n\x1a\nA", "slim", 0, false
+	player := map[string]any{"name": "alex", "fallbackPlayer": uuid, "skinUrl": nil}
 	var ext *httptest.Server
-	skinURL := func() string { return ext.URL + "/skin.png" }
 	ext = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
+		p := r.URL.Path
 		switch {
-		case strings.HasSuffix(r.URL.Path, "/hasJoined"), strings.Contains(r.URL.Path, "/profile/"):
-			if draslStatus != 200 {
-				w.WriteHeader(draslStatus)
-				return
+		case strings.HasPrefix(p, "/drasl/api/v3/players/"):
+			if r.Method == "PATCH" {
+				patches++
+				var b map[string]any
+				json.NewDecoder(r.Body).Decode(&b)
+				if b["deleteSkin"] == true {
+					player["skinUrl"] = nil
+				} else {
+					img, _ := base64.StdEncoding.DecodeString(b["skinBase64"].(string))
+					player["skinUrl"] = fmt.Sprintf("https://camp/skin/%x", img)
+					player["skinModel"] = b["skinModel"]
+				}
 			}
-			v, _ := json.Marshal(map[string]any{"textures": map[string]any{"SKIN": map[string]any{"url": skinURL(), "metadata": map[string]any{"model": model}}}})
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]any{"id": "abc", "name": r.URL.Query().Get("username"), "extra": 1,
-				"properties": []any{map[string]any{"name": "other", "value": "x"}, map[string]any{"name": "textures", "value": base64.StdEncoding.EncodeToString(v), "signature": "ELY"}}})
-		case r.URL.Path == "/skin.png":
+			json.NewEncoder(w).Encode(player)
+		case down:
+			w.WriteHeader(500)
+		case p == "/ely/api/users/profiles/minecraft/AlexEly":
+			json.NewEncoder(w).Encode(map[string]string{"id": strings.ReplaceAll(uuid, "-", "")})
+		case p == "/ely/sessionserver/session/minecraft/profile/"+strings.ReplaceAll(uuid, "-", ""):
+			v := `{"textures":[]}`
+			if png != "" {
+				v = `{"textures":{"SKIN":{"url":"` + ext.URL + `/s.png","metadata":{"model":"` + model + `"}}}}`
+			}
+			json.NewEncoder(w).Encode(map[string]any{"properties": []any{map[string]string{"name": "ely", "value": "but why are you asking?"},
+				map[string]string{"name": "textures", "value": base64.StdEncoding.EncodeToString([]byte(v))}}})
+		case strings.HasPrefix(p, "/ely/"):
+			w.WriteHeader(204)
+		case p == "/s.png":
 			io.WriteString(w, png)
-		case r.URL.Path == "/v2/generate":
-			calls++
-			f, _, err := r.FormFile("file")
-			if err != nil || r.Header.Get("Authorization") != "Bearer KEY" {
-				w.WriteHeader(400)
-				return
-			}
-			b, _ := io.ReadAll(f)
-			switch mode {
-			case "bad":
-				w.WriteHeader(400)
-				io.WriteString(w, `{"success":false,"errors":[{"code":"invalid_image","message":"no"}]}`)
-				return
-			case "slow":
-				mu.Unlock()
-				time.Sleep(300 * time.Millisecond)
-				mu.Lock()
-			}
-			json.NewEncoder(w).Encode(map[string]any{"success": true, "skin": map[string]any{"texture": map[string]any{"data": map[string]any{
-				"value": "SIGNED" + string(b[8:]) + r.FormValue("variant"), "signature": "MOJANG"}}}})
 		}
 	}))
 	defer ext.Close()
-
 	dir := t.TempDir()
-	mk := func() *skins {
-		k := newSkins(ext.URL, "KEY", dir, []string{"127.0.0.1"})
-		k.api, k.wait = ext.URL, 2*time.Second
-		return k
+	mk := func() *server {
+		s := &server{drasl: ext.URL, skins: newSkins(dir)}
+		s.skins.ely, s.skins.domain = ext.URL+"/ely", "127.0.0.1"
+		return s
 	}
-	k := mk()
-	get := func(path string) (int, string) {
-		w := httptest.NewRecorder()
-		k.hasJoined(w, httptest.NewRequest("GET", path+"?username=alex&serverId=1", nil))
-		return w.Code, w.Body.String()
-	}
-	const p = "/authlib-injector/sessionserver/session/minecraft/hasJoined"
-
-	c, b := get(p)
-	if c != 200 || !strings.Contains(b, "SIGNEDAslim") || !strings.Contains(b, "MOJANG") || strings.Contains(b, "ELY") || !strings.Contains(b, `"other"`) || !strings.Contains(b, `"extra":1`) || !strings.Contains(b, "alex") {
-		t.Fatal("signed profile", c, b)
-	}
-	k = mk() // перезапуск: подпись берётся с диска
-	if _, b := get("/session/session/minecraft/hasJoined"); !strings.Contains(b, "MOJANG") || calls != 1 {
-		t.Error("cache", calls, b)
-	}
-	png += "B" // новая картинка по тому же адресу
-	if _, b := get(p); !strings.Contains(b, "SIGNEDABslim") || calls != 2 {
-		t.Error("changed skin", calls, b)
-	}
-	if c, _ := get("/authlib-injector/authserver/authenticate"); c != 404 {
-		t.Error("only hasJoined is served", c)
-	}
-
-	// Ошибка MineSkin и медленный ответ вход не ломают.
-	png, mode = png+"C", "bad"
-	for i := 0; i < 2; i++ {
-		if c, b := get(p); c != 200 || !strings.Contains(b, "ELY") || calls != 3 {
-			t.Error("mineskin error", c, calls, b)
+	s := mk()
+	sync := func(want int, wantSkin string, what string) {
+		t.Helper()
+		err := s.copySkin(uuid)
+		got := ""
+		if u, ok := player["skinUrl"].(string); ok {
+			got = u
+		}
+		if err != nil || patches != want || !strings.HasSuffix(got, wantSkin) || (wantSkin == "") != (got == "") {
+			t.Errorf("%s: err=%v patches=%d skin=%q", what, err, patches, got)
 		}
 	}
-	png, mode, k.wait = png+"D", "slow", 20*time.Millisecond
-	if _, b := get(p); !strings.Contains(b, "ELY") {
-		t.Error("must not wait", b)
-	}
-	time.Sleep(600 * time.Millisecond)
-	if _, b := get(p); !strings.Contains(b, "MOJANG") || calls != 4 {
-		t.Error("ready next time", calls, b)
-	}
-	mu.Lock()
-	png, mode = png+"E", "ok"
-	mu.Unlock()
-	k.warm("abc")
-	time.Sleep(200 * time.Millisecond)
-	if _, b := get(p); !strings.Contains(b, "MOJANG") || calls != 5 {
-		t.Error("warm", calls)
-	}
 
-	k.hosts = []string{"ely.by"}
-	if _, b := get(p); !strings.Contains(b, "ELY") {
-		t.Error("foreign image host", b)
+	sync(1, "41", "first copy")
+	if player["skinModel"] != "slim" {
+		t.Error("model", player)
 	}
-	draslStatus = 403
-	if c, _ := get(p); c != 403 {
-		t.Error("refused login must stay refused", c)
+	s = mk() // перезапуск сервиса
+	sync(1, "41", "nothing changed")
+	png += "B"
+	sync(2, "4142", "changed on ely.by")
+	model = "classic"
+	sync(3, "4142", "changed model")
+
+	down = true
+	if s.copySkin(uuid) == nil || player["skinUrl"] == nil {
+		t.Error("ely.by is down: keep the copy")
 	}
-	if st, err := os.Stat(k.file); err != nil || st.Mode().Perm() != 0o600 {
-		t.Error("cache file", err)
+	down = false
+	png, player["fallbackPlayer"] = "", "AlexEly" // связан по нику, скин на Ely.by убрали
+	sync(4, "", "removed on ely.by")
+	png = "\x89PNG\r\n\x1a\nC"
+	sync(5, "43", "by nickname")
+
+	player["skinUrl"] = "https://camp/skin/own" // игрок поставил свой
+	png += "D"
+	sync(5, "own", "own skin stays")
+
+	player["skinUrl"], player["fallbackPlayer"] = nil, "11111111-1111-1111-1111-111111111111"
+	sync(5, "", "not an ely.by player")
+
+	player["fallbackPlayer"] = uuid
+	s.skins.domain = "ely.by"
+	if s.copySkin(uuid) == nil || patches != 5 {
+		t.Error("foreign image host")
 	}
 }
