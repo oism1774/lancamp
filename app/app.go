@@ -44,6 +44,8 @@ type app struct {
 	busy     bool
 	lastPoll time.Time
 
+	pending *session // вошёл через Ely.by, ждём код приглашения
+
 	quit   chan struct{}
 	once   sync.Once
 	unlock func()
@@ -344,14 +346,19 @@ func (a *app) handler(addr, path string) http.Handler {
 				}
 			}
 			s, err := authenticate(root, strings.TrimSpace(in.Username), pass)
-			if err == nil {
-				err = saveAccount(a.kit, s)
-			}
-			if err != nil {
-				writeJSON(w, map[string]any{"error": err.Error(), "needCode": errors.Is(err, errNeedCode)})
+			a.finishSignIn(w, s, err, "")
+			return
+		case "invite":
+			var in struct{ Invite string }
+			a.mu.Lock()
+			s := a.pending
+			a.mu.Unlock()
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || s == nil {
+				http.Error(w, "bad request", http.StatusBadRequest)
 				return
 			}
-			a.run(a.next)
+			a.finishSignIn(w, s, nil, in.Invite)
+			return
 		case "close":
 			a.close()
 		default:
@@ -360,6 +367,33 @@ func (a *app) handler(addr, path string) http.Handler {
 		}
 		writeJSON(w, map[string]string{})
 	})
+}
+
+// finishSignIn: вход Ely.by сначала меняем на аккаунт LANCamp, потом сохраняем.
+func (a *app) finishSignIn(w http.ResponseWriter, s *session, err error, invite string) {
+	var pending *session
+	if err == nil && s.root == elyURL {
+		ely := s
+		s, err = linkEly(ely, invite)
+		if errors.Is(err, errNoLink) {
+			s, err = ely, nil
+		}
+		if errors.As(err, new(inviteError)) {
+			pending = ely
+		}
+	}
+	a.mu.Lock()
+	a.pending = pending
+	a.mu.Unlock()
+	if err == nil {
+		err = saveAccount(a.kit, s)
+	}
+	if err != nil {
+		writeJSON(w, map[string]any{"error": err.Error(), "needCode": errors.Is(err, errNeedCode), "needInvite": pending != nil})
+		return
+	}
+	a.run(a.next)
+	writeJSON(w, map[string]string{})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

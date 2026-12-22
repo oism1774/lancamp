@@ -1,0 +1,17 @@
+[Unit]
+Description=LANCamp accounts for Ely.by players
+After=network-online.target docker.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/bin/lancamp-link
+EnvironmentFile=/etc/lancamp-link.env
+DynamicUser=yes
+ProtectHome=yes
+PrivateDevices=yes
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

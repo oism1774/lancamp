@@ -218,6 +218,7 @@ func TestPage(t *testing.T) {
 	}))
 	defer ely.Close()
 	elyURL = ely.URL
+	linkURL = ely.URL + "/off" // сервиса нет: сохраняется сам вход Ely.by
 
 	a := newApp(t.TempDir())
 	os.MkdirAll(a.kit, 0o755)
@@ -273,5 +274,48 @@ func TestPage(t *testing.T) {
 	}
 	if signOut(a.kit); player(a.kit) != "" || len(readAccounts(a.kit)) != 1 {
 		t.Error("sign out")
+	}
+}
+
+func TestLinkEly(t *testing.T) {
+	joined := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]string
+		json.NewDecoder(r.Body).Decode(&b)
+		out := map[string]any{}
+		switch r.URL.Path {
+		case "/start":
+			out["serverId"] = "S"
+		case "/sessionserver/session/minecraft/join":
+			joined = b["serverId"] + b["accessToken"]
+			w.WriteHeader(204)
+			return
+		case "/finish":
+			if b["accessToken"] != "" || joined != "SELYTOK" || b["invite"] != "CODE" {
+				w.WriteHeader(403)
+				out = map[string]any{"error": "Invite-only.", "needInvite": true}
+				break
+			}
+			out = map[string]any{"accessToken": "DRASL", "clientToken": "C", "selectedProfile": map[string]any{"id": "def", "name": "alex"}}
+		}
+		json.NewEncoder(w).Encode(out)
+	}))
+	defer srv.Close()
+	elyURL, linkURL, authURL = srv.URL, srv.URL, "http://drasl"
+	a := newApp(t.TempDir())
+	os.MkdirAll(a.kit, 0o755)
+	ely := &session{root: elyURL, AccessToken: "ELYTOK"}
+	ely.Profile.ID, ely.Profile.Name = "def", "alex"
+
+	w := httptest.NewRecorder()
+	a.finishSignIn(w, ely, nil, "")
+	if !strings.Contains(w.Body.String(), `"needInvite":true`) || a.pending == nil || player(a.kit) != "" {
+		t.Fatal("invite step", w.Body)
+	}
+	w = httptest.NewRecorder()
+	a.finishSignIn(w, a.pending, nil, " CODE ")
+	acc := readAccounts(a.kit)
+	if a.pending != nil || len(acc) != 1 || acc[0]["auth-url"] != "http://drasl" || player(a.kit) != "alex" {
+		t.Fatal("linked account", w.Body, acc)
 	}
 }

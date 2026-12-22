@@ -61,7 +61,7 @@
     <h1 id="stitle"></h1>
     <p id="stext"></p>
     <div class="error" role="alert" id="serror" hidden></div>
-    <form id="form">
+    <form id="form" novalidate>
       <div id="creds">
       <label for="u" id="ulabel"></label>
       <input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -69,8 +69,8 @@
       <input id="p" type="password" autocomplete="current-password" required>
       </div>
       <div id="coderow" hidden>
-        <label for="c">Code from your authenticator app</label>
-        <input id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+        <label for="c" id="clabel"></label>
+        <input id="c" autocomplete="one-time-code" autocapitalize="none" spellcheck="false">
       </div>
       <button id="sbtn">Sign in</button>
     </form>
@@ -135,48 +135,63 @@
     };
   }
 
-  let ely = false;
+  // Вход идёт шагами: ник и пароль, потом, если нужно, код второго фактора и приглашение.
+  let ely = false, step = "";
+
+  function showStep(next, text) {
+    step = next;
+    $("creds").hidden = !!step;
+    $("coderow").hidden = !step;
+    $("clabel").textContent = step === "invite" ? "Invite code or link" : "Code from your authenticator app";
+    $("c").value = "";
+    $("sbtn").textContent = step === "invite" ? "Join the camp" : "Sign in";
+    if (text) $("stext").textContent = text;
+  }
+
   function service(next) {
     ely = next;
+    showStep("");
     $("stitle").textContent = ely ? "Sign in with Ely.by" : "Sign in";
     $("stext").textContent = ely
       ? "Your password goes straight to Ely.by and is not saved here."
       : "With your camp account, once on this computer. Your password is not saved here.";
     $("ulabel").textContent = ely ? "Nickname or email" : "Nickname";
     $("switch").textContent = ely ? "Use a camp account" : "Sign in with Ely.by";
-    $("coderow").hidden = $("serror").hidden = true;
-    $("creds").hidden = false;
-    $("p").value = $("c").value = "";
+    $("serror").hidden = true;
+    $("p").value = "";
   }
   service(false);
   $("switch").onclick = () => { service(!ely); $("u").focus(); };
 
   $("form").onsubmit = async e => {
     e.preventDefault();
+    const label = $("sbtn").textContent, was = step;
     $("sbtn").disabled = $("switch").disabled = true;
-    $("sbtn").textContent = "Signing in…";
+    $("sbtn").textContent = "One moment…";
     let res;
-    try { res = await post("signin", { username: $("u").value, password: $("p").value, code: $("c").value, ely }); }
-    catch { res = { error: "Something went wrong. Try again." }; }
+    try {
+      res = was === "invite"
+        ? await post("invite", { invite: $("c").value })
+        : await post("signin", { username: $("u").value, password: $("p").value, code: $("c").value, ely });
+    } catch { res = { error: "Something went wrong. Try again." }; }
     $("sbtn").disabled = $("switch").disabled = false;
-    $("sbtn").textContent = "Sign in";
-    $("c").value = "";
-    if (res.needCode) { // пароль верный, нужен второй шаг
-      $("creds").hidden = true;
-      $("coderow").hidden = false;
-      $("serror").hidden = true;
-      $("stext").textContent = res.error;
+    $("sbtn").textContent = label;
+    $("serror").hidden = true;
+    if (!res.error) { service(ely); return; }
+
+    if (res.needCode && was !== "code") { showStep("code", res.error); $("c").focus(); return; }
+    if (res.needInvite && was !== "invite") {
+      $("p").value = "";
+      $("stitle").textContent = "You're almost in";
+      showStep("invite", res.error);
       $("c").focus();
       return;
     }
-    const code = !$("coderow").hidden;
-    const wrong = code && res.error && res.error.startsWith("Wrong");
-    $("serror").textContent = wrong ? "Wrong code. Try the next one." : res.error || "";
-    $("serror").hidden = !res.error;
-    if (code && res.error) { $("c").focus(); return; }
-    if (!res.error) { service(ely); return; }
-    $("p").value = "";
-    $("p").focus();
+    if (was === "invite" && !res.needInvite) service(true); // начинаем вход заново
+    $("serror").textContent = was === "code" && res.error.startsWith("Wrong") ? "Wrong code. Try the next one." : res.error;
+    $("serror").hidden = false;
+    if (step) { $("c").value = ""; $("c").focus(); }
+    else { $("p").value = ""; $("p").focus(); }
   };
   poll();
 </script>
