@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -208,7 +209,7 @@ func (a *app) setupInto(raw string) error {
 			a.show(view{Screen: "progress", Title: "Moving LANCamp", Text: "Your worlds and sign-in move too", Done: done, Total: total, Bytes: true})
 		})
 		if err != nil {
-			return errors.New("Can't move LANCamp: " + err.Error() + ". Everything stays in the old folder.")
+			return fmt.Errorf("Can't move LANCamp: %w. Everything stays in the old folder.", err)
 		}
 		fixPaths(p.Old, p.Dir)
 	}

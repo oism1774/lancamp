@@ -2,7 +2,7 @@
 
 Запускает GitHub Actions. S3 и набор игры подменные, остальное как у людей.
 """
-import ctypes, hashlib, http.server, io, json, os, re, shutil, subprocess, sys, threading, time, winreg, zipfile
+import base64, ctypes, hashlib, http.server, io, json, os, re, shutil, subprocess, sys, threading, time, winreg, zipfile
 from ctypes import wintypes
 from email.utils import formatdate
 from pathlib import Path
@@ -21,6 +21,14 @@ UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\LANCamp"
 LINK = Path(os.environ["APPDATA"]) / r"Microsoft\Windows\Start Menu\Programs\LANCamp.lnk"
 user32 = ctypes.windll.user32
 user32.FindWindowW.restype = wintypes.HWND
+def shoot(name):
+    """Снимок экрана: файлом и строкой в журнал, чтобы посмотреть без скачивания."""
+    try: im = ImageGrab.grab().convert("RGB")
+    except OSError as e: print("снимок не вышел:", e); return
+    im.save(SHOTS / f"{name}.png"); im.thumbnail((1100, 1100)); f = io.BytesIO(); im.save(f, "JPEG", quality=70)
+    print(f"SHOT {name} {base64.b64encode(f.getvalue()).decode()}", flush=True)
+
+
 md5 = lambda b: hashlib.md5(b).hexdigest()
 
 
@@ -59,13 +67,14 @@ def wait(what, f, limit=60):
             got = None
         if got: return got
         time.sleep(0.3)
-    ImageGrab.grab().save(SHOTS / "failed.png")
+    shoot("failed")
+    print(subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"name like '%edge%'\" | select -First 3 ProcessId,CommandLine | fl | Out-String -Width 1500"], capture_output=True, text=True).stdout[:4000])
     raise SystemExit(f"НЕ ДОЖДАЛСЯ: {what}. Процессы: {running()}")
 
 
 def ok(cond, what):
     if not cond:
-        ImageGrab.grab().save(SHOTS / "failed.png"); raise SystemExit(f"ОШИБКА: {what}")
+        shoot("failed"); raise SystemExit(f"ОШИБКА: {what}")
     print("  ok:", what, flush=True)
 
 
@@ -97,7 +106,7 @@ class Page:
         except SystemExit: print(self.why); raise
         self.g.set_default_timeout(20000)
     def shot(self, name):
-        time.sleep(0.6); ImageGrab.grab().save(SHOTS / f"{name}.png")
+        time.sleep(0.6); shoot(f"{name}")
     def close(self):
         try: self.g.evaluate("window.lcWindow('close')")
         except Exception: pass
@@ -158,13 +167,13 @@ def main(p):
     s = start(SETUP); time.sleep(6); bb = p.chromium.connect_over_cdp("http://127.0.0.1:9223"); sg = bb.contexts[0].pages[0]
     sg.wait_for_selector("#wgo:enabled"); ok(sg.input_value("#where") == str(D), "установщик нашёл, где стоит LANCamp")
     ok(sg.inner_text("#wgo") == "ОБНОВИТЬ", "предлагает обновить"); sg.click("#wgo"); sg.wait_for_selector("#etext:visible")
-    ok("Закрой его окно" in sg.inner_text("#etext"), "сказал закрыть LANCamp"); time.sleep(.5); ImageGrab.grab().save(SHOTS / "5-open.png")
+    ok("Закрой его окно" in sg.inner_text("#etext"), "сказал закрыть LANCamp"); time.sleep(.5); shoot("5-open")
     ENV["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222"
     g.close(); wait("окно LANCamp закрылось", lambda: running() == [str(SETUP).lower()]); time.sleep(2)
 
     print("3. Переезд на другой диск", flush=True)
     sg.click("[data-do=retry]"); sg.wait_for_selector("#wgo:enabled"); sg.fill("#where", str(C.parent)); sg.wait_for_timeout(1200)
-    ok(sg.inner_text("#wgo") == "ПЕРЕНЕСТИ", "предлагает перенести: " + sg.inner_text("#wnote")); ImageGrab.grab().save(SHOTS / "6-move.png")
+    ok(sg.inner_text("#wgo") == "ПЕРЕНЕСТИ", "предлагает перенести: " + sg.inner_text("#wnote")); shoot("6-move")
     sg.click("#wgo"); wait("LANCamp запустился с нового места", lambda: running() == [exe(C)]); time.sleep(3)
     ok((C / "kit/instances/LANCamp/saves/World/level.dat").read_text() == "my world", "мир переехал")
     ok(C.as_posix() in (C / "kit/freesmlauncher.cfg").read_text(), "путь внутри настроек лаунчера исправлен")
@@ -185,7 +194,7 @@ def main(p):
     print("6. Удаление", flush=True)
     start(C / "LANCamp.exe", "--uninstall")
     for i in range(2):
-        h = wait("вопрос Windows", lambda: user32.FindWindowW("#32770", "LANCamp"), 20); time.sleep(1); ImageGrab.grab().save(SHOTS / f"8-remove{i}.png")
+        h = wait("вопрос Windows", lambda: user32.FindWindowW("#32770", "LANCamp"), 20); time.sleep(1); shoot(f"8-remove{i}")
         user32.PostMessageW(h, 0x111, 6 if i == 0 else 1, 0); time.sleep(2) # Да, потом OK
     wait("папка удалена", lambda: not C.exists(), 30); ok(C.parent.exists(), "соседнее не тронуто")
     ok(reg(UNINSTALL, "InstallLocation") is None and not LINK.exists(), "ярлык и записи убраны")
@@ -201,6 +210,6 @@ def main(p):
 with sync_playwright() as p:
     try: main(p)
     finally:
-        try: ImageGrab.grab().save(SHOTS / "last.png")
+        try: shoot("last")
         except OSError: pass
         os.system("taskkill /im LANCamp-Setup.exe /f >nul 2>&1 & taskkill /im LANCamp.exe /f >nul 2>&1")
