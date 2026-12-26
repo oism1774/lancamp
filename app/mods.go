@@ -1,0 +1,368 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha512"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Моды из одобренного списка.
+//
+// Список с точными файлами даёт lancamp-link, сами файлы качаем с Modrinth.
+// Перед каждым запуском игры приводим папку к выбору человека: недостающее
+// докачиваем, выключенное убираем. Трогаем только те файлы, что положили сами.
+
+type mod struct {
+	ID     string    `json:"id"`
+	Title  string    `json:"title"`
+	About  string    `json:"about"`
+	Kind   string    `json:"kind"`
+	Number string    `json:"number"`
+	On     bool      `json:"on"`
+	Files  []modFile `json:"files"`
+}
+
+type modFile struct {
+	Dir    string `json:"dir"`
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	SHA512 string `json:"sha512"`
+	Size   int64  `json:"size"`
+}
+
+type modList struct {
+	Game   string `json:"game"`
+	Fabric string `json:"fabric"`
+	Mods   []mod  `json:"mods"`
+}
+
+// modState - что положили мы сами: путь внутри папки игры -> контрольная сумма.
+type modState struct {
+	Files  map[string]string `json:"files"`
+	Fabric bool              `json:"fabric"`
+}
+
+const fabricUID = "net.fabricmc.fabric-loader"
+
+var (
+	modCDN    = "https://cdn.modrinth.com/"
+	modNameRe = regexp.MustCompile(`^[^/\\:*?"<>|\x00-\x1f]{1,150}\.(jar|zip)$`)
+	versionRe = regexp.MustCompile(`^[0-9]+(\.[0-9]+)+$`)
+	modClient = &http.Client{Timeout: 10 * time.Minute}
+)
+
+func modsCache(dir string) string { return filepath.Join(dir, "mods.json") }
+func modsState(dir string) string { return filepath.Join(dir, "mods-installed.json") }
+
+func parseMods(data []byte) (modList, bool) {
+	var l modList
+	if json.Unmarshal(data, &l) != nil || l.Mods == nil {
+		return l, false
+	}
+	for _, m := range l.Mods {
+		for _, f := range m.Files {
+			if (f.Dir != "mods" && f.Dir != "shaderpacks") || !modNameRe.MatchString(f.Name) || !strings.HasPrefix(f.URL, modCDN) || len(f.SHA512) != 128 {
+				return l, false
+			}
+		}
+	}
+	return l, true
+}
+
+// loadMods спрашивает список. Нет связи - берём прошлый.
+func loadMods(dir string) (modList, bool) {
+	c := &http.Client{Timeout: 5 * time.Second}
+	if resp, err := c.Get(linkURL + "/mods"); err == nil {
+		defer resp.Body.Close()
+		data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		if err == nil && resp.StatusCode == http.StatusOK {
+			if l, ok := parseMods(data); ok {
+				_ = os.WriteFile(modsCache(dir), data, 0o644)
+				return l, true
+			}
+		}
+	}
+	if data, err := os.ReadFile(modsCache(dir)); err == nil {
+		return parseMods(data)
+	}
+	return modList{}, false
+}
+
+func (s settings) wants(m mod) bool {
+	if on, chosen := s.Mods[m.ID]; chosen {
+		return on
+	}
+	return m.On
+}
+
+// gameRoot - папка игры. Выбираем её так же, как лаунчер.
+func gameRoot(kit string) string {
+	inst := filepath.Join(kit, "instances", defaultInstance)
+	plain, dot := filepath.Join(inst, "minecraft"), filepath.Join(inst, ".minecraft")
+	if _, err := os.Stat(plain); err != nil {
+		if _, err := os.Stat(dot); err == nil {
+			return dot
+		}
+	}
+	return plain
+}
+
+func packFile(kit string) string {
+	return filepath.Join(kit, "instances", defaultInstance, "mmc-pack.json")
+}
+
+// gameVersion - версия Minecraft, которая записана в сборке.
+func gameVersion(kit string) string {
+	data, err := os.ReadFile(packFile(kit))
+	if err != nil {
+		return ""
+	}
+	var p struct {
+		Components []struct{ UID, Version string }
+	}
+	_ = json.Unmarshal(data, &p)
+	for _, c := range p.Components {
+		if c.UID == "net.minecraft" {
+			return c.Version
+		}
+	}
+	return ""
+}
+
+// applyMods приводит папку игры к выбору человека. Не вышло - всё остаётся как
+// было: играть с прошлыми модами лучше, чем с половиной новых.
+func (a *app) applyMods() error {
+	if launcherRunning(a.kit) {
+		return nil // файлы заняты, сделаем при следующем запуске
+	}
+	list, ok := loadMods(a.dir)
+	if !ok {
+		return nil
+	}
+	var st modState
+	if data, err := os.ReadFile(modsState(a.dir)); err == nil {
+		_ = json.Unmarshal(data, &st)
+	}
+	if st.Files == nil {
+		st.Files = map[string]string{}
+	}
+
+	want := map[string]modFile{}
+	if list.Game == gameVersion(a.kit) && versionRe.MatchString(list.Fabric) { // под другую версию игры эти моды не годятся
+		s := loadSettings(a.dir)
+		for _, m := range list.Mods {
+			if s.wants(m) {
+				for _, f := range m.Files {
+					want[f.Dir+"/"+f.Name] = f
+				}
+			}
+		}
+	}
+
+	root, staging := gameRoot(a.kit), filepath.Join(a.dir, "mods.new")
+	defer os.RemoveAll(staging)
+	os.RemoveAll(staging)
+	var missing []string
+	var done, total int64
+	for path, f := range want {
+		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(path)))
+		if err != nil || info.Size() != f.Size || st.Files[path] != f.SHA512 {
+			missing = append(missing, path)
+			total += f.Size
+		}
+	}
+	for _, path := range missing {
+		err := fetchMod(want[path], filepath.Join(staging, filepath.FromSlash(path)), func(n int64) {
+			done += n
+			a.show(view{Screen: "progress", Title: "Adding mods", Text: "Downloading", Done: done, Total: total, Bytes: true})
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	// Всё скачано. Сначала записываем, за что отвечаем, потом меняем файлы:
+	// если программу закроют посередине, следующий запуск доделает.
+	next := modState{Files: map[string]string{}, Fabric: st.Fabric}
+	for path, sum := range st.Files {
+		if f, ok := want[path]; !ok || f.SHA512 != sum {
+			next.Files[path] = "" // убрать или заменить
+		} else {
+			next.Files[path] = sum
+		}
+	}
+	for _, path := range missing {
+		next.Files[path] = ""
+	}
+	if err := saveModState(a.dir, next); err != nil {
+		return err
+	}
+	for path := range next.Files {
+		if !filepath.IsLocal(filepath.FromSlash(path)) {
+			delete(next.Files, path)
+			continue
+		}
+		p := filepath.Join(root, filepath.FromSlash(path))
+		f, wanted := want[path]
+		if next.Files[path] != "" {
+			continue
+		}
+		if !wanted {
+			if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+			delete(next.Files, path)
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.Rename(filepath.Join(staging, filepath.FromSlash(path)), p); err != nil {
+			return err
+		}
+		next.Files[path] = f.SHA512
+	}
+
+	// Fabric нужен, пока есть хоть один мод: наш или тот, что человек положил сам.
+	need := false
+	if jars, _ := filepath.Glob(filepath.Join(root, "mods", "*.jar")); len(jars) > 0 {
+		need = true
+	}
+	if data, err := os.ReadFile(packFile(a.kit)); err == nil && (len(want) > 0 || next.Fabric) {
+		out, ours, err := setFabric(data, list.Fabric, need, next.Fabric)
+		if err != nil {
+			return err
+		}
+		next.Fabric = ours
+		if !bytes.Equal(out, data) {
+			if err := os.WriteFile(packFile(a.kit)+".tmp", out, 0o644); err != nil {
+				return err
+			}
+			if err := os.Rename(packFile(a.kit)+".tmp", packFile(a.kit)); err != nil {
+				return err
+			}
+		}
+	}
+	return saveModState(a.dir, next)
+}
+
+func saveModState(dir string, s modState) error {
+	data, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(modsState(dir), data, 0o644)
+}
+
+func fetchMod(f modFile, to string, progress func(int64)) error {
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		return err
+	}
+	resp, err := modClient.Get(f.URL)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s: status %d", f.Name, resp.StatusCode)
+	}
+	out, err := os.Create(to)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	sum := sha512.New()
+	body := io.LimitReader(resp.Body, f.Size+1)
+	buf := make([]byte, 256<<10)
+	for {
+		n, err := body.Read(buf)
+		if n > 0 {
+			sum.Write(buf[:n])
+			if _, err := out.Write(buf[:n]); err != nil {
+				return err
+			}
+			progress(int64(n))
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if hex.EncodeToString(sum.Sum(nil)) != f.SHA512 {
+		return fmt.Errorf("%s: wrong checksum", f.Name)
+	}
+	return out.Close()
+}
+
+// setFabric вписывает загрузчик Fabric в сборку или убирает его. Скачает его
+// сам лаунчер при запуске. Fabric, который поставили не мы, не трогаем.
+func setFabric(data []byte, version string, need, ours bool) ([]byte, bool, error) {
+	var pack map[string]any
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	if err := d.Decode(&pack); err != nil {
+		return nil, ours, err
+	}
+	list, _ := pack["components"].([]any)
+	at := -1
+	for i, c := range list {
+		if m, ok := c.(map[string]any); ok && m["uid"] == fabricUID {
+			at = i
+		}
+	}
+	switch {
+	case need && at < 0:
+		list, ours = append(list, map[string]any{"uid": fabricUID, "version": version}), true
+	case need && ours && versionRe.MatchString(version) && list[at].(map[string]any)["version"] != version:
+		list[at] = map[string]any{"uid": fabricUID, "version": version}
+	case !need && ours:
+		kept := []any{}
+		for _, c := range list {
+			m, _ := c.(map[string]any)
+			if m["uid"] == fabricUID || (m["uid"] == "net.fabricmc.intermediary" && m["dependencyOnly"] == true) {
+				continue
+			}
+			kept = append(kept, c)
+		}
+		list, ours = kept, false
+	default:
+		return data, ours && at >= 0, nil
+	}
+	pack["components"] = list
+	out, err := json.MarshalIndent(pack, "", "    ")
+	return out, ours, err
+}
+
+// modsPage - то, что показывает вкладка "Моды".
+func (a *app) modsPage() map[string]any {
+	list, ok := loadMods(a.dir)
+	s := loadSettings(a.dir)
+	type item struct {
+		mod
+		Mine bool `json:"mine"` // включён ли у этого человека
+	}
+	items := []item{}
+	for _, m := range list.Mods {
+		m2 := m
+		m2.Files = nil
+		items = append(items, item{m2, s.wants(m)})
+	}
+	return map[string]any{"ok": ok, "fits": list.Game == gameVersion(a.kit), "mods": items}
+}
+
+func searchMods(kit, query, kind string) ([]byte, error) {
+	return adminCall(kit, http.MethodGet, "/admin/mods?"+url.Values{"q": {query}, "kind": {kind}}.Encode(), nil)
+}

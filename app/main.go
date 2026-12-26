@@ -46,6 +46,7 @@ func main() {
 		a.target, a.autoplay = t, true
 		// Всё готово - запускаем игру сразу, окно не нужно.
 		if a.readyToPlay() {
+			_ = a.applyMods() // не вышло - играем с теми, что есть
 			if err := a.launch(); err != nil {
 				fail(err.Error())
 			}
@@ -87,13 +88,10 @@ func (a *app) openLauncher() error {
 
 // gameFolder - папка игры: сохранения, моды, скриншоты.
 func (a *app) gameFolder() string {
-	inst := filepath.Join(a.kit, "instances", defaultInstance)
-	for _, n := range []string{".minecraft", "minecraft"} {
-		if st, err := os.Stat(filepath.Join(inst, n)); err == nil && st.IsDir() {
-			return filepath.Join(inst, n)
-		}
+	if root := gameRoot(a.kit); dirExists(root) {
+		return root
 	}
-	return inst
+	return filepath.Join(a.kit, "instances", defaultInstance)
 }
 
 // parse разбирает lancamp://join?server=...&instance=... и проверяет значения:
@@ -136,3 +134,5 @@ func (a *app) launch() error {
 	}
 	return nil
 }
+
+func dirExists(p string) bool { st, err := os.Stat(p); return err == nil && st.IsDir() }

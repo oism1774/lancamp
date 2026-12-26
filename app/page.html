@@ -160,6 +160,11 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 .savebar { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-top: 2px solid var(--line); flex: none; } .savebar .grow { flex: 1; } .savebar .err { padding: 8px 12px; }
 .soon { padding: 64px 24px; text-align: center; font: 30px/1.3 var(--head); color: var(--glow); }
 
+.tabs { flex: none; padding: 14px 24px 0; display: flex; } .tabs .pick { min-width: 260px; } .pick button { padding: 0 14px; }
+#found, #approved { display: flex; flex-direction: column; gap: 10px; } #found:empty { display: none; }
+.m, .card.m { display: flex; flex-direction: row; align-items: center; gap: 16px; } .m > .grow { flex: 1; min-width: 0; } .m h2 { font-size: 17px; } .m p { font-size: 20px; margin-top: 4px; overflow-wrap: anywhere; } .m small { font: 18px/1 var(--text); color: var(--dim); }
+#modfind { flex-direction: row; flex-wrap: nowrap; } #modfind .inp { flex: 1 1 120px; width: auto; min-width: 0; } #modfind .pick { flex: none; } .card.tight { padding: 14px 16px; }
+
 /* невысокое окно */
 @media (max-height: 700px) {
   .scroll { padding: 12px 16px; } .board { padding: 10px; } .in > header { padding: 12px 22px; } .body { padding: 16px 20px; gap: 12px; } .card { padding: 15px 18px; gap: 10px; }
@@ -251,14 +256,23 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 </main>
 
 <main id="mods" class="page scroll wood" hidden>
-  <div class="board px"><div class="in px"><header><div class="cap">MINECRAFT</div><h1>Mods</h1></header><div class="body"><div class="soon">Coming soon</div></div></div></div>
+  <div class="board px"><div class="in px"><header><div class="cap">MINECRAFT</div><h1>Mods</h1></header><div class="body" id="modlist"></div></div></div>
 </main>
 
 <main id="admin" class="page scroll stone" hidden>
   <div class="board px"><div class="in px">
-    <header><div class="cap">FOR THE CAMP'S ADMIN</div><h1>Worlds and guests</h1></header>
+    <header><div class="cap">FOR THE CAMP'S ADMIN</div><h1>Manage the camp</h1></header>
+    <div class="tabs"><div class="pick px"><button class="px" data-part="worlds">WORLDS</button><button class="px" data-part="mods">MODS</button></div></div>
+    <div class="body" id="editmods" hidden>
+      <form class="row" id="modfind"><input id="mq" class="px inp grow" placeholder="Search on Modrinth" maxlength="100" autocomplete="off" spellcheck="false"><div class="pick px"><button type="button" class="px" data-kind="mod">MODS</button><button type="button" class="px" data-kind="shader">SHADERS</button></div><button class="btn go px" id="mgo">FIND</button></form>
+      <div class="err px" id="moderr" role="alert" hidden></div>
+      <div id="found"></div>
+      <div class="cap">APPROVED</div>
+      <div id="approved"></div>
+      <p class="dim">Your friends get exactly the version you approved. A newer one comes only when you press Update.</p>
+    </div>
     <div class="body" id="edit"></div>
-    <div class="savebar"><button class="btn px" id="addworld">ADD A WORLD</button><div class="grow"><div class="err px" id="adminerr" role="alert" hidden></div></div><button class="btn go px" id="saveworlds" disabled>SAVE</button></div>
+    <div class="savebar" id="worldsbar"><button class="btn px" id="addworld">ADD A WORLD</button><div class="grow"><div class="err px" id="adminerr" role="alert" hidden></div></div><button class="btn go px" id="saveworlds" disabled>SAVE</button></div>
   </div></div>
 </main>
 
@@ -625,7 +639,7 @@ function go(name) {
   for (const b of all("[data-tab]")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   layout();
 }
-for (const b of all("[data-tab]")) b.onclick = () => go(b.dataset.tab);
+for (const b of all("[data-tab]")) b.onclick = () => { go(b.dataset.tab); if (tab === "mods" || tab === "admin") loadMods(); };
 
 const greet = h => $("daytime").textContent = t(h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
 async function draw(s) {
@@ -655,7 +669,7 @@ async function draw(s) {
     try { conf = await (await fetch("settings")).json(); } catch {}
     const old = Object.fromEntries(worlds.map(w => [w.server, w]));
     worlds = (s.worlds || []).map(w => ({ names: [], ...old[w.server], ...w }));
-    drawSettings(); drawSkin(); drawWorlds(); refresh(); loadSkin(); loadAdmin();
+    drawSettings(); drawSkin(); drawWorlds(); refresh(); loadSkin(); loadAdmin(); loadMods();
   }
   go(tab);
   if (!ready) all(`[data-screen="${s.screen}"] button`)[0]?.focus();
@@ -729,7 +743,7 @@ async function speak(to) {
   lang = to; conf.lang = to; drawLang(); $("n").oninput(); $("local").textContent = t($("form").hidden ? "I have a camp account" : "Back");
   await ask("settings", { lang: to }); // сообщения самой программы переведёт она
   if (state.screen === "browser") guide();
-  if (state.screen === "ready") { drawEdit(); greet(new Date().getHours()); if (mode.endsWith("nick")) askNick(mode); drawSettings(); drawSkin(); drawWorlds(); }
+  if (state.screen === "ready") { drawEdit(); drawMods(); greet(new Date().getHours()); if (mode.endsWith("nick")) askNick(mode); drawSettings(); drawSkin(); drawWorlds(); }
 }
 for (const b of all("[data-lang]")) b.onclick = () => speak(b.dataset.lang);
 /* ---- управление мирами: список целиком правится здесь и уходит на панель одной кнопкой ---- */
@@ -784,6 +798,66 @@ $("saveworlds").onclick = async () => {
   if (e) return $("saveworlds").disabled = false;
   dirty = false; toast(t("Saved. Your friends will see it in a few seconds.")); loadAdmin(); refresh();
 };
+
+/* ---- моды: одобренный список с выключателями, у админа - поиск и одобрение ---- */
+let mods = null, found = [], part = "worlds", kind = "mod";
+async function loadMods() {
+  if (state.screen !== "ready") return;
+  try { mods = await (await fetch("mods")).json(); } catch {}
+  drawMods();
+}
+const about = m => m.about ? el("p", "dim", t(m.about)) : "";
+const modHead = (m, ...more) => el("div", "grow", el("h2", "", m.title), about(m), ...more);
+function toggle(on, label, change) {
+  const b = el("button", "tog px"); b.setAttribute("role", "switch"); b.setAttribute("aria-label", label); b.setAttribute("aria-checked", on);
+  b.onclick = () => { on = !on; b.setAttribute("aria-checked", on); change(on); };
+  return b;
+}
+function drawMods() {
+  const list = mods && mods.mods || [];
+  const say = (h, p) => el("div", "card px empty", el("h2", "", t(h)), el("p", "dim", t(p)));
+  $("modlist").replaceChildren(...!mods || !mods.ok ? [say("Can't load the mods right now", "Check your internet and open this page again.")] :
+    !mods.fits ? [say("The mods are being updated", "The game got a new version. The mods come back when the camp's admin approves new ones.")] :
+    !list.length ? [say("No mods yet", "They show up here when the camp's admin approves some.")] :
+    [el("p", "dim", t("Turn on what you like. LANCamp downloads it when you press Play.")), ...list.map(m =>
+      el("div", "card px m", modHead(m, el("small", "", (m.kind === "shader" ? t("Shader") + " · " : "") + m.number), m.kind === "shader" && m.mine ? el("p", "", t("Then pick it in the game: Video Settings, Shader Packs.")) : ""),
+        toggle(m.mine, m.title, on => { m.mine = on; conf.mods = { ...conf.mods, [m.id]: on }; ask("settings", { mods: { [m.id]: on } }).then(e => e && toast(e)); })))]);
+
+  for (const b of all("[data-part]")) b.setAttribute("aria-pressed", b.dataset.part === part);
+  for (const b of all("[data-kind]")) b.setAttribute("aria-pressed", b.dataset.kind === kind);
+  $("editmods").hidden = part !== "mods"; $("edit").hidden = $("worldsbar").hidden = part === "mods";
+  $("found").replaceChildren(...found.map(h => {
+    const have = list.some(m => m.id === h.id), b = el("button", "btn px" + (have ? "" : " go"), t(have ? "APPROVED" : "APPROVE")); b.disabled = have;
+    b.onclick = () => modOp(b, { op: "approve", id: h.id });
+    return el("div", "card px m tight", modHead(h), b);
+  }));
+  $("approved").replaceChildren(...list.map(m => {
+    const up = el("button", "btn px", t("UPDATE")), del = el("button", "btn px bad", t("REMOVE"));
+    up.onclick = () => modOp(up, { op: "approve", id: m.id }); del.onclick = () => modOp(del, { op: "remove", id: m.id });
+    return el("div", "card px tight", el("div", "m", modHead(m, el("small", "", m.number)), up, del),
+      el("div", "m", el("span", "grow", t("On for everyone from the start")), toggle(m.on, t("On for everyone from the start"), on => modOp(null, { op: "set", id: m.id, on }))));
+  }));
+}
+const modError = e => { $("moderr").textContent = e; $("moderr").hidden = !e; };
+async function modOp(b, data) {
+  const text = b && b.textContent; if (b) { b.disabled = true; b.textContent = t("WAIT…"); } modError("");
+  const before = mods && mods.mods.find(m => m.id === data.id), e = await ask("adminmods", data);
+  if (b) { b.disabled = false; b.textContent = text; }
+  modError(e); await loadMods(); if (e) return;
+  const now = mods.mods.find(m => m.id === data.id);
+  if (data.op === "approve" && before && now) toast(before.number === now.number ? t("{0} is already the newest.", now.title) : t("{0} is updated to {1}.", now.title, now.number));
+  else if (data.op === "approve" && now) toast(t("{0} is approved.", now.title));
+}
+$("modfind").onsubmit = async e => {
+  e.preventDefault(); $("mgo").disabled = true; modError("");
+  try {
+    const r = await (await fetch("adminmods?" + new URLSearchParams({ q: $("mq").value.trim(), kind }))).json();
+    if (r.error) modError(r.error); else { found = r.hits || []; if (!found.length) modError(t("Nothing found for our Minecraft version.")); }
+  } catch { modError(t("Something went wrong. Try again.")); }
+  $("mgo").disabled = false; drawMods();
+};
+for (const b of all("[data-part]")) b.onclick = () => { part = b.dataset.part; drawMods(); };
+for (const b of all("[data-kind]")) b.onclick = () => { kind = b.dataset.kind; found = []; drawMods(); };
 
 /* ---- рамка окна: если программа отдала нам заголовок, рисуем свой ---- */
 async function frame() {

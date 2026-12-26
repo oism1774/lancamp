@@ -42,6 +42,7 @@ type server struct {
 	ely                  string
 	elyClient, elySecret string // приложение на account.ely.by
 
+	mods        *mods
 	skins       *skins
 	worldsFile  string // список, написанный руками
 	savedWorlds string // список, сохранённый из программы
@@ -97,6 +98,8 @@ func main() {
 	}
 	s.skins = newSkins(dir)
 	s.worldsFile, s.savedWorlds = worldsFile, savedWorldsPath(dir)
+	s.mods = newMods(dir, os.Getenv("GAME_VERSION"))
+	go s.mods.first()
 	go s.syncSkins()
 	listen := os.Getenv("LISTEN")
 	if listen == "" {
@@ -113,6 +116,9 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /worlds", s.worlds)
 	mux.HandleFunc("GET /admin/worlds", s.admin(s.getWorlds))
 	mux.HandleFunc("PUT /admin/worlds", s.admin(s.putWorlds))
+	mux.HandleFunc("GET /mods", s.getMods)
+	mux.HandleFunc("GET /admin/mods", s.admin(s.searchMods))
+	mux.HandleFunc("POST /admin/mods", s.admin(s.changeMods))
 	mux.HandleFunc("POST /skin", s.refreshSkin)
 	mux.HandleFunc("GET /callback", s.callback)
 	mux.HandleFunc("POST /invite", s.useInvite)

@@ -20,7 +20,7 @@ import (
 // Когда собрана программа (unix-время), задаётся при сборке через -ldflags.
 var built = "0"
 
-const version = "2.3.0"
+const version = "2.4.0"
 
 //go:embed page.html
 var pageHTML string
@@ -53,6 +53,8 @@ type app struct {
 	v        view
 	busy     bool
 	lastPoll time.Time
+
+	warn string // что сказать, когда вернёмся на главный экран
 
 	ely  *elyLogin // вход через Ely.by, который идёт в браузере
 	port int       // порт нашей страницы на 127.0.0.1
@@ -163,12 +165,19 @@ func (a *app) next() error {
 	case a.autoplay:
 		return a.play()
 	default:
-		a.show(view{Screen: "ready", Name: name, Worlds: loadWorlds(a.dir, name)})
+		v := view{Screen: "ready", Name: name, Worlds: loadWorlds(a.dir, name)}
+		if a.warn != "" {
+			v.Notice, v.NoticeID, a.warn = a.warn, int(time.Now().UnixMilli()), ""
+		}
+		a.show(v)
 	}
 	return nil
 }
 
 func (a *app) play() error {
+	if err := a.applyMods(); err != nil {
+		a.warn = "The new mods didn't download, so the game starts without the changes."
+	}
 	if err := a.launch(); err != nil {
 		return err
 	}
@@ -428,6 +437,13 @@ func (a *app) handler(addr, path string) http.Handler {
 		case "resetskin":
 			answer(w, resetSkin(a.kit))
 			return
+		case "adminmods":
+			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
+			if err == nil {
+				_, err = adminCall(a.kit, http.MethodPost, "/admin/mods", data)
+			}
+			answer(w, err)
+			return
 		case "admin":
 			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 			if err == nil {
@@ -518,6 +534,17 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 	switch action {
 	case "worlds":
 		writeJSON(w, a.worldsNow())
+	case "mods":
+		writeJSON(w, a.modsPage())
+	case "adminmods": // поиск на Modrinth
+		q := r.URL.Query()
+		data, err := searchMods(a.kit, q.Get("q"), q.Get("kind"))
+		if err != nil {
+			answer(w, err)
+			break
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(data)
 	case "admin": // список миров с никами, если этот человек - админ лагеря
 		data, err := adminWorlds(a.kit, nil)
 		if err != nil {

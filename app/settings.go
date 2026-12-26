@@ -10,12 +10,13 @@ import (
 
 // settings - то, что человек меняет на экране Settings.
 type settings struct {
-	Memory      int    `json:"memory"` // МБ для Minecraft, 0 - решает лаунчер
-	Maximized   bool   `json:"maximized"`
-	CloseOnPlay bool   `json:"closeOnPlay"`
-	Still       bool   `json:"still"` // без анимации
-	LastWorld   string `json:"lastWorld"`
-	Lang        string `json:"lang"` // ru или en, пусто - ru
+	Memory      int             `json:"memory"` // МБ для Minecraft, 0 - решает лаунчер
+	Maximized   bool            `json:"maximized"`
+	CloseOnPlay bool            `json:"closeOnPlay"`
+	Still       bool            `json:"still"` // без анимации
+	LastWorld   string          `json:"lastWorld"`
+	Mods        map[string]bool `json:"mods"` // моды, которые человек включил или выключил сам
+	Lang        string          `json:"lang"` // ru или en, пусто - ru
 }
 
 func settingsFile(dir string) string { return filepath.Join(dir, "settings.json") }

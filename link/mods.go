@@ -1,0 +1,557 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Одобренные моды.
+//
+// Хозяин одобряет мод, а сервис записывает точные файлы: версию мода и всего,
+// что ему нужно, с контрольными суммами. Друзья получают именно их. Вышло
+// обновление на Modrinth - ни у кого ничего не меняется, пока хозяин не нажмёт
+// "Обновить".
+
+type modFile struct {
+	Project string            `json:"project"`
+	Title   string            `json:"title"`
+	Version string            `json:"version"` // id версии на Modrinth
+	Number  string            `json:"number"`  // то же для людей: 0.9.4
+	Dir     string            `json:"dir"`     // mods или shaderpacks
+	Name    string            `json:"name"`
+	URL     string            `json:"url"`
+	SHA512  string            `json:"sha512"`
+	Size    int64             `json:"size"`
+	Needs   []string          `json:"needs"` // без чего не работает
+	Pins    map[string]string `json:"pins"`  // нужна строго эта версия соседа
+	Bad     []string          `json:"bad"`   // с чем не работает
+}
+
+type approvedMod struct {
+	ID    string `json:"id"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+	About string `json:"about"`
+	Kind  string `json:"kind"` // mod или shader
+	On    bool   `json:"on"`   // включён сразу у всех
+}
+
+type modList struct {
+	Fabric string             `json:"fabric"`
+	Mods   []approvedMod      `json:"mods"`
+	Files  map[string]modFile `json:"files"` // один проект - одна версия на весь лагерь
+}
+
+type mods struct {
+	api, meta string
+	game      string // версия Minecraft в сборке
+	file      string
+
+	op   sync.Mutex // одна правка за раз: она ходит в интернет
+	mu   sync.Mutex
+	list modList
+}
+
+func newMods(dir, game string) *mods {
+	if game == "" {
+		game = "26.4.1"
+	}
+	m := &mods{api: "https://api.modrinth.com/v2", meta: "https://meta.freesmlauncher.org/v1", game: game, file: filepath.Join(dir, "mods.json")}
+	if data, err := os.ReadFile(m.file); err == nil {
+		if err := json.Unmarshal(data, &m.list); err != nil {
+			log.Println("mods.json is broken:", err)
+		}
+	}
+	return m
+}
+
+func (m *mods) get() modList { m.mu.Lock(); defer m.mu.Unlock(); return m.list }
+
+func (m *mods) save(l modList) error {
+	data, err := json.MarshalIndent(l, "", " ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(m.file+".tmp", data, 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(m.file+".tmp", m.file); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.list = l
+	m.mu.Unlock()
+	return nil
+}
+
+// first один раз наполняет пустой список базовыми модами.
+func (m *mods) first() {
+	for {
+		if _, err := os.Stat(m.file); err == nil {
+			return
+		}
+		err := func() error {
+			m.op.Lock()
+			defer m.op.Unlock()
+			l := modList{}
+			for _, b := range []struct {
+				slug, about string
+				on          bool
+			}{{"sodium", "More FPS.", true}, {"ferrite-core", "The game uses less memory.", true}, {"iris", "Lets you turn on shaders in the video settings.", false}} {
+				next, err := m.approve(l, b.slug)
+				var ue userError
+				if errors.As(err, &ue) {
+					log.Printf("mod %s: %v", b.slug, err)
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				l = next
+				last := &l.Mods[len(l.Mods)-1]
+				last.About, last.On = b.about, b.on
+			}
+			return m.save(l)
+		}()
+		if err == nil {
+			log.Printf("mods: %d approved to start with", len(m.get().Mods))
+			return
+		}
+		log.Println("mods:", err)
+		time.Sleep(10 * time.Minute)
+	}
+}
+
+func (m *mods) fetch(link string, out any) error {
+	req, err := http.NewRequest("GET", link, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "oism1774/LANCamp (lancamp.khandev.xyz)") // Modrinth просит представляться
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return userError{text: "Modrinth doesn't have this mod."}
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s: status %d", req.URL.Host, resp.StatusCode)
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(out)
+}
+
+type modVersion struct {
+	ID            string   `json:"id"`
+	ProjectID     string   `json:"project_id"`
+	VersionNumber string   `json:"version_number"`
+	VersionType   string   `json:"version_type"`
+	Published     string   `json:"date_published"`
+	GameVersions  []string `json:"game_versions"`
+	Loaders       []string `json:"loaders"`
+	Dependencies  []struct {
+		ProjectID string `json:"project_id"`
+		VersionID string `json:"version_id"`
+		Type      string `json:"dependency_type"`
+	} `json:"dependencies"`
+	Files []struct {
+		Hashes   struct{ SHA512 string } `json:"hashes"`
+		URL      string                  `json:"url"`
+		Filename string                  `json:"filename"`
+		Primary  bool                    `json:"primary"`
+		Size     int64                   `json:"size"`
+	} `json:"files"`
+}
+
+type modProject struct {
+	ID          string `json:"id"`
+	Slug        string `json:"slug"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Type        string `json:"project_type"`
+}
+
+var (
+	projectRe  = regexp.MustCompile(`^[A-Za-z0-9_!@$()` + "`" + `.+,"\-']{2,64}$`)
+	fileNameRe = regexp.MustCompile(`^[^/\\:*?"<>|\x00-\x1f]{1,150}\.(jar|zip)$`)
+	sha512Re   = regexp.MustCompile(`^[0-9a-f]{128}$`)
+)
+
+func has(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+// approve добавляет мод или обновляет его до последней версии. Возвращает новый
+// список, старый не трогает: не сошлось - ничего не поменялось.
+func (m *mods) approve(old modList, id string) (modList, error) {
+	l := modList{Fabric: old.Fabric, Mods: append([]approvedMod{}, old.Mods...), Files: map[string]modFile{}}
+	for k, v := range old.Files {
+		l.Files[k] = v
+	}
+	fabric, err := m.newestFabric()
+	if err != nil {
+		return old, err
+	}
+	l.Fabric = fabric
+	p, err := m.project(id)
+	if err != nil {
+		return old, err
+	}
+	if err := m.resolve(&l, p, "", map[string]bool{}); err != nil {
+		return old, err
+	}
+	found := false
+	for i := range l.Mods {
+		if l.Mods[i].ID == p.ID {
+			l.Mods[i].Title, l.Mods[i].Slug, found = p.Title, p.Slug, true
+		}
+	}
+	if !found {
+		kind := "mod"
+		if p.Type == "shader" {
+			kind = "shader"
+		}
+		l.Mods = append(l.Mods, approvedMod{ID: p.ID, Slug: p.Slug, Title: p.Title, About: p.Description, Kind: kind})
+	}
+	l.prune()
+	if err := l.check(); err != nil {
+		return old, err
+	}
+	return l, nil
+}
+
+func (m *mods) project(id string) (modProject, error) {
+	var p modProject
+	if !projectRe.MatchString(id) {
+		return p, userError{text: "Modrinth doesn't have this mod."}
+	}
+	if err := m.fetch(m.api+"/project/"+url.PathEscape(id), &p); err != nil {
+		return p, err
+	}
+	if p.ID == "" || (p.Type != "mod" && p.Type != "shader") {
+		return p, userError{text: p.Title + " is not a mod or a shader."}
+	}
+	return p, nil
+}
+
+// resolve находит файл проекта и всё, что ему нужно.
+func (m *mods) resolve(l *modList, p modProject, version string, seen map[string]bool) error {
+	if seen[p.ID] {
+		return nil
+	}
+	seen[p.ID] = true
+	loader, dir := "fabric", "mods"
+	if p.Type == "shader" {
+		loader, dir = "iris", "shaderpacks"
+	}
+	var v modVersion
+	if version != "" {
+		if err := m.fetch(m.api+"/version/"+url.PathEscape(version), &v); err != nil {
+			return err
+		}
+		if v.ProjectID != p.ID || !has(v.GameVersions, m.game) {
+			return userError{text: p.Title + " has no version for Minecraft " + m.game + " yet."}
+		}
+	} else {
+		var all []modVersion
+		q := url.Values{"loaders": {`["` + loader + `"]`}, "game_versions": {`["` + m.game + `"]`}}
+		if err := m.fetch(m.api+"/project/"+url.PathEscape(p.ID)+"/version?"+q.Encode(), &all); err != nil {
+			return err
+		}
+		// Сначала готовые версии, потом бета, внутри - самые новые.
+		rank := map[string]int{"release": 0, "beta": 1}
+		sort.SliceStable(all, func(i, j int) bool {
+			a, ok := rank[all[i].VersionType]
+			if !ok {
+				a = 2
+			}
+			b, ok := rank[all[j].VersionType]
+			if !ok {
+				b = 2
+			}
+			if a != b {
+				return a < b
+			}
+			return all[i].Published > all[j].Published
+		})
+		if len(all) == 0 {
+			return userError{text: p.Title + " has no version for Minecraft " + m.game + " yet."}
+		}
+		v = all[0]
+	}
+
+	f := modFile{Project: p.ID, Title: p.Title, Version: v.ID, Number: v.VersionNumber, Dir: dir, Needs: []string{}, Pins: map[string]string{}, Bad: []string{}}
+	for i, file := range v.Files {
+		if file.Primary || (i == 0 && f.Name == "") {
+			f.Name, f.URL, f.SHA512, f.Size = file.Filename, file.URL, file.Hashes.SHA512, file.Size
+		}
+	}
+	if !fileNameRe.MatchString(f.Name) || !strings.HasPrefix(f.URL, "https://cdn.modrinth.com/") || !sha512Re.MatchString(f.SHA512) || f.Size < 1 || f.Size > 300<<20 {
+		return userError{text: p.Title + " has a file LANCamp can't use."}
+	}
+
+	need := func(id, version string) error {
+		dep, err := m.project(id)
+		if err != nil {
+			return err
+		}
+		if !has(f.Needs, dep.ID) {
+			f.Needs = append(f.Needs, dep.ID)
+		}
+		if version != "" {
+			f.Pins[dep.ID] = version
+		}
+		if have, ok := l.Files[dep.ID]; ok && (version == "" || have.Version == version) {
+			return nil // уже есть подходящая
+		}
+		return m.resolve(l, dep, version, seen)
+	}
+	l.Files[p.ID] = f // до зависимостей: они могут ссылаться по кругу
+	for _, d := range v.Dependencies {
+		id := d.ProjectID
+		if id == "" && d.VersionID != "" && d.Type == "required" {
+			var dv modVersion
+			if err := m.fetch(m.api+"/version/"+url.PathEscape(d.VersionID), &dv); err != nil {
+				return err
+			}
+			id = dv.ProjectID
+		}
+		switch {
+		case id == "":
+		case d.Type == "required":
+			if err := need(id, d.VersionID); err != nil {
+				return err
+			}
+		case d.Type == "incompatible" && d.VersionID == "":
+			f.Bad = append(f.Bad, id)
+		}
+	}
+	if p.Type == "shader" { // шейдеры показывает Iris
+		if err := need("iris", ""); err != nil {
+			return err
+		}
+	}
+	l.Files[p.ID] = f
+	return nil
+}
+
+// closure - файлы мода вместе со всем, что ему нужно.
+func (l modList) closure(id string, out map[string]bool) {
+	f, ok := l.Files[id]
+	if !ok || out[id] {
+		return
+	}
+	out[id] = true
+	for _, n := range f.Needs {
+		l.closure(n, out)
+	}
+}
+
+func (l modList) prune() {
+	used := map[string]bool{}
+	for _, m := range l.Mods {
+		l.closure(m.ID, used)
+	}
+	for id := range l.Files {
+		if !used[id] {
+			delete(l.Files, id)
+		}
+	}
+}
+
+// check: любые моды из списка должны уживаться, потому что друзья включают их как хотят.
+func (l modList) check() error {
+	for _, f := range l.Files {
+		for id, version := range f.Pins {
+			if l.Files[id].Version != version {
+				return userError{text: f.Title + " needs another version of " + l.Files[id].Title + ". Update " + f.Title + " first or remove it."}
+			}
+		}
+		for _, id := range f.Bad {
+			if other, ok := l.Files[id]; ok {
+				return userError{text: f.Title + " and " + other.Title + " don't work together."}
+			}
+		}
+	}
+	return nil
+}
+
+// newestFabric берём из каталога лаунчера: ставить загрузчик будет он.
+func (m *mods) newestFabric() (string, error) {
+	var in struct {
+		Versions []struct {
+			Version     string
+			ReleaseTime string
+			Recommended bool
+		}
+	}
+	if err := m.fetch(m.meta+"/net.fabricmc.fabric-loader/index.json", &in); err != nil {
+		return "", err
+	}
+	best := -1
+	for i, v := range in.Versions {
+		if !regexp.MustCompile(`^[0-9]+(\.[0-9]+)+$`).MatchString(v.Version) {
+			continue
+		}
+		if best < 0 || v.ReleaseTime > in.Versions[best].ReleaseTime {
+			best = i
+		}
+	}
+	if best < 0 {
+		return "", errors.New("no fabric loader in the launcher's catalog")
+	}
+	return in.Versions[best].Version, nil
+}
+
+type sentFile struct {
+	Dir    string `json:"dir"`
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	SHA512 string `json:"sha512"`
+	Size   int64  `json:"size"`
+}
+
+type sentMod struct {
+	approvedMod
+	Number string     `json:"number"`
+	Files  []sentFile `json:"files"`
+}
+
+func (m *mods) answer() map[string]any {
+	l := m.get()
+	out := []sentMod{}
+	for _, a := range l.Mods {
+		ids := map[string]bool{}
+		l.closure(a.ID, ids)
+		s := sentMod{approvedMod: a, Number: l.Files[a.ID].Number, Files: []sentFile{}}
+		for id := range ids {
+			f := l.Files[id]
+			s.Files = append(s.Files, sentFile{f.Dir, f.Name, f.URL, f.SHA512, f.Size})
+		}
+		sort.Slice(s.Files, func(i, j int) bool { return s.Files[i].Name < s.Files[j].Name })
+		out = append(out, s)
+	}
+	return map[string]any{"game": m.game, "fabric": l.Fabric, "mods": out}
+}
+
+func sendJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func (s *server) getMods(w http.ResponseWriter, _ *http.Request) {
+	sendJSON(w, http.StatusOK, s.mods.answer())
+}
+
+// searchMods ищет на Modrinth только то, что подходит нашей сборке.
+func (s *server) searchMods(w http.ResponseWriter, r *http.Request, _ string) {
+	q := r.URL.Query()
+	facets := `["versions:` + s.mods.game + `"],["project_type:mod"],["categories:fabric"],["client_side:required","client_side:optional"]`
+	if q.Get("kind") == "shader" {
+		facets = `["versions:` + s.mods.game + `"],["project_type:shader"],["categories:iris"]`
+	}
+	var in struct {
+		Hits []struct {
+			ID          string `json:"project_id"`
+			Title       string `json:"title"`
+			Description string `json:"description"`
+			Downloads   int64  `json:"downloads"`
+		} `json:"hits"`
+	}
+	query := q.Get("q")
+	if len(query) > 200 {
+		query = query[:200]
+	}
+	if err := s.mods.fetch(s.mods.api+"/search?"+url.Values{"query": {query}, "limit": {"12"}, "facets": {"[" + facets + "]"}}.Encode(), &in); err != nil {
+		log.Println("mod search:", err)
+		sendJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Modrinth isn't answering. Try again later."})
+		return
+	}
+	hits := []map[string]any{}
+	for _, h := range in.Hits {
+		hits = append(hits, map[string]any{"id": h.ID, "title": h.Title, "about": h.Description, "downloads": h.Downloads})
+	}
+	sendJSON(w, http.StatusOK, map[string]any{"hits": hits})
+}
+
+// changeMods: одобрить (или обновить), убрать, поменять описание и "включён сразу".
+func (s *server) changeMods(w http.ResponseWriter, r *http.Request, who string) {
+	var in struct {
+		Op, ID string
+		On     *bool
+		About  *string
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in) != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	m := s.mods
+	m.op.Lock()
+	defer m.op.Unlock()
+	l := m.get()
+	var err error
+	switch in.Op {
+	case "approve":
+		l, err = m.approve(l, in.ID)
+	case "remove", "set":
+		next := modList{Fabric: l.Fabric, Files: map[string]modFile{}}
+		for k, v := range l.Files {
+			next.Files[k] = v
+		}
+		for _, a := range l.Mods {
+			if a.ID == in.ID && in.Op == "remove" {
+				continue
+			}
+			if a.ID == in.ID && in.On != nil {
+				a.On = *in.On
+			}
+			if a.ID == in.ID && in.About != nil {
+				if a.About = strings.TrimSpace(*in.About); len([]rune(a.About)) > 200 {
+					a.About = string([]rune(a.About)[:200])
+				}
+			}
+			next.Mods = append(next.Mods, a)
+		}
+		next.prune()
+		l = next
+	default:
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	var ue userError
+	if err != nil && !errors.As(err, &ue) {
+		log.Println("mods:", err)
+		ue.text = "Modrinth isn't answering. Try again later."
+	}
+	if err == nil {
+		if err = m.save(l); err != nil {
+			log.Println("save mods:", err)
+			http.Error(w, "mods", http.StatusInternalServerError)
+			return
+		}
+		log.Printf("%s: mods %s %s", who, in.Op, in.ID)
+		sendJSON(w, http.StatusOK, m.answer())
+		return
+	}
+	sendJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": ue.text})
+}

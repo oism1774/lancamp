@@ -58,22 +58,26 @@ func parseWorlds(data []byte) ([]world, bool) {
 }
 
 // adminWorlds читает список миров для правки, а с body - сохраняет новый.
-// Право проверяет сервер по токену игры: программа только передаёт его.
 func adminWorlds(kit string, body []byte) ([]byte, error) {
+	if body == nil {
+		return adminCall(kit, http.MethodGet, "/admin/worlds", nil)
+	}
+	return adminCall(kit, http.MethodPut, "/admin/worlds", body)
+}
+
+// adminCall - запрос от имени админа. Право проверяет сервер по токену игры:
+// программа только передаёт его.
+func adminCall(kit, method, path string, body []byte) ([]byte, error) {
 	_, token := playerToken(kit)
 	if token == "" {
 		return nil, errors.New("Sign in first.")
 	}
-	method := http.MethodGet
-	if body != nil {
-		method = http.MethodPut
-	}
-	req, err := http.NewRequest(method, linkURL+"/admin/worlds", bytes.NewReader(body))
+	req, err := http.NewRequest(method, linkURL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
 	if err != nil {
 		return nil, errors.New("Can't reach the camp. Check your internet and try again.")
 	}
