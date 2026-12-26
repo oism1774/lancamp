@@ -67,7 +67,7 @@ func openWindow(link, _ string, quit <-chan struct{}) bool {
 	w := windowNew(0)
 	setTitle(w, "LANCamp")
 	setIcon(w, "lancamp")
-	setSize(w, 1100, 720)
+	setSize(w, 1280, 840)
 	setPosition(w, 1) // по центру
 	view := webViewNew()
 	setSizeReq(view, 860, 600)

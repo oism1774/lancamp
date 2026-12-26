@@ -1,15 +1,15 @@
 1 ICON "app.ico"
 1 24 "app.manifest"
 1 VERSIONINFO
-FILEVERSION 2,5,1,0
-PRODUCTVERSION 2,5,1,0
+FILEVERSION 2,7,0,0
+PRODUCTVERSION 2,7,0,0
 BEGIN
  BLOCK "StringFileInfo" BEGIN BLOCK "040904b0" BEGIN
   VALUE "FileDescription","LANCamp"
   VALUE "ProductName","LANCamp"
   VALUE "CompanyName","LANCamp"
-  VALUE "FileVersion","2.5.1"
-  VALUE "ProductVersion","2.5.1"
+  VALUE "FileVersion","2.7.0"
+  VALUE "ProductVersion","2.7.0"
  END END
  BLOCK "VarFileInfo" BEGIN VALUE "Translation",0x409,1200 END
 END

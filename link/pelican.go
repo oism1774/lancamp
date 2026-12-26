@@ -30,6 +30,9 @@ type pelican struct {
 	stats map[string]stat
 	list  []pServer
 	at    time.Time
+
+	machines   []pNode
+	machinesAt time.Time
 }
 
 type stat struct {
@@ -148,7 +151,11 @@ func (p *pelican) do(method, link string, in, out any) error {
 	if in != nil {
 		req.Header.Set("Content-Type", kind)
 	}
-	resp, err := panelClient.Do(req)
+	client := panelClient
+	if strings.HasSuffix(link, "/files/decompress") {
+		client = longClient
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -305,6 +312,10 @@ func (p *pelican) read(uuid, file string) (string, error) {
 	if !found {
 		return "", errNoFile
 	}
+	return p.fetch(uuid, file)
+}
+
+func (p *pelican) fetch(uuid, file string) (string, error) {
 	var out string
 	err := p.do("GET", p.client(uuid)+"/files/contents?file="+url.QueryEscape(file), nil, &out)
 	return out, err
@@ -314,7 +325,22 @@ func (p *pelican) write(uuid, file, text string) error {
 	return p.do("POST", p.client(uuid)+"/files/write?file="+url.QueryEscape(file), text, nil)
 }
 
-func (p *pelican) nodes() ([]pNode, error) { return all[pNode](p, "/api/application/nodes") }
+// nodes - машины. Меняются редко, поэтому помним полминуты.
+func (p *pelican) nodes() ([]pNode, error) {
+	p.mu.Lock()
+	list, at := p.machines, p.machinesAt
+	p.mu.Unlock()
+	if time.Since(at) < 30*time.Second {
+		return append([]pNode{}, list...), nil
+	}
+	list, err := all[pNode](p, "/api/application/nodes")
+	if err == nil {
+		p.mu.Lock()
+		p.machines, p.machinesAt = append([]pNode{}, list...), time.Now()
+		p.mu.Unlock()
+	}
+	return list, err
+}
 
 func (p *pelican) allocations(node int) ([]pAllocation, error) {
 	return all[pAllocation](p, fmt.Sprintf("/api/application/nodes/%d/allocations", node))

@@ -25,7 +25,7 @@ func openWindow(link, dir string, quit <-chan struct{}) bool {
 		scale = func(n uint) uint { return n * uint(dpi) / 96 }
 	}
 	// Окно не больше экрана: на ноутбуках с масштабом 150% места мало.
-	width, height := scale(1120), scale(760)
+	width, height := scale(1280), scale(840)
 	metrics := windows.NewLazySystemDLL("user32.dll").NewProc("GetSystemMetrics")
 	if cx, _, _ := metrics.Call(16); cx > 0 { // SM_CXFULLSCREEN
 		width = min(width, uint(cx))

@@ -15,8 +15,11 @@ type settings struct {
 	CloseOnPlay bool            `json:"closeOnPlay"`
 	Still       bool            `json:"still"` // без анимации
 	LastWorld   string          `json:"lastWorld"`
-	Mods        map[string]bool `json:"mods"` // моды, которые человек включил или выключил сам
-	Lang        string          `json:"lang"` // ru или en, пусто - ru
+	LastSpace   string          `json:"lastSpace"`
+	Mods        map[string]bool `json:"mods"`   // моды, которые человек включил или выключил сам
+	Size        int             `json:"size"`   // размер интерфейса в процентах, 0 - 100
+	Camera      int             `json:"camera"` // лагерь ближе или дальше обычного, в шагах
+	Lang        string          `json:"lang"`   // ru или en, пусто - ru
 }
 
 func settingsFile(dir string) string { return filepath.Join(dir, "settings.json") }

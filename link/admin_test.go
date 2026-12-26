@@ -1,9 +1,13 @@
 package main
 
 import (
+	"archive/zip"
+	"crypto/sha512"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -298,6 +302,7 @@ func TestCreateWorld(t *testing.T) {
 	if m := files(w.Panel)["mem"].(float64); m != 4096 {
 		t.Error("size", m)
 	}
+	inside(t, x, s, id, w, files, eventually)
 	// Второй мир: порт другой, памяти на оба не хватает.
 	s.camp.capacity = 6000
 	id2 := x.op(`{"op":"world.create","space":"` + sp + `","name":"Второй","memory":4096}`)
@@ -320,4 +325,128 @@ func TestCreateWorld(t *testing.T) {
 	}
 	x.op(`{"op":"world.delete","id":"` + id2 + `","text":"Второй"}`)
 	t.Log(b)
+}
+
+func inside(t *testing.T, x tester, s *server, id string, w campWorld, files func(string) map[string]any, eventually func(string, func() bool)) {
+	tab := func(name string) string {
+		_, b := x.do("GET", "/admin/world?id="+id+"&tab="+name, "boss", "")
+		return b
+	}
+	fs := func() map[string]any { return files(w.Panel)["files"].(map[string]any) }
+	put := func(name, data string) { // как это делает программа: прямо на машину
+		t.Helper()
+		_, b := x.do("POST", "/admin/camp", "boss", `{"op":"upload","id":"`+id+`","text":"map"}`)
+		var in struct{ URL string }
+		json.Unmarshal([]byte(b), &in)
+		var body strings.Builder
+		m := multipart.NewWriter(&body)
+		p, _ := m.CreateFormFile("files", name)
+		p.Write([]byte(data))
+		m.Close()
+		r, err := http.Post(in.URL, m.FormDataContentType(), strings.NewReader(body.String()))
+		if err != nil || r.StatusCode != 200 {
+			t.Fatal(err, r)
+		}
+	}
+
+	// игроки: работающий мир - командами, выключенный - через файлы
+	x.op(`{"op":"player","id":"` + id + `","player":"Anna","act":"op"}`)
+	x.op(`{"op":"player","id":"` + id + `","player":"zed","act":"ban","text":" грифер\n/stop "}`)
+	x.op(`{"op":"player","id":"` + id + `","player":"Anna","act":"here"}`)
+	if l := fs()["/logs/latest.log"].(string); !strings.Contains(l, "/op Anna") || !strings.Contains(l, "/ban zed грифер /stop\n") || !strings.Contains(l, "/tp Anna orinlever") {
+		t.Error(l)
+	}
+	for _, bad := range []string{`"player":"@a","act":"kick"`, `"player":"Anna","act":"stop"`, `"player":"a b","act":"op"`} {
+		if c, b := x.do("POST", "/admin/camp", "boss", `{"op":"player","id":"`+id+`",`+bad+`}`); c != 422 {
+			t.Error("accepted", bad, b)
+		}
+	}
+
+	// карта: прежняя остаётся рядом и возвращается
+	s.camp.p.write(w.Panel, "/world/level.dat", "OLD")
+	s.camp.p.write(w.Panel, "/world_nether/level.dat", "OLDN")
+	idle := func() bool { b := tab("map"); return strings.Contains(b, `"stage":""`) }
+	x.op(`{"op":"map.prepare","id":"` + id + `"}`)
+	eventually("prepare", idle)
+	x.op(`{"op":"map.apply","id":"` + id + `"}`)
+	eventually("apply without a map", func() bool { return strings.Contains(tab("map"), "one piece") })
+	var z strings.Builder
+	zw := zip.NewWriter(&z)
+	for _, n := range []string{"world/level.dat", "world/region/r.0.0.mca"} {
+		f, _ := zw.Create(n)
+		f.Write([]byte("NEW"))
+	}
+	zw.Close()
+	put("part-1.zip", z.String())
+	x.op(`{"op":"map.unpack","id":"` + id + `","text":"part-1.zip"}`)
+	eventually("unpack", idle)
+	x.op(`{"op":"map.apply","id":"` + id + `"}`)
+	if c, _ := x.do("POST", "/admin/camp", "boss", `{"op":"world.start","id":"`+id+`"}`); c != 422 {
+		t.Error("started in the middle")
+	}
+	eventually("apply", idle)
+	f := fs()
+	if f["/world/level.dat"] != "NEW" || f["/world-old/level.dat"] != "OLD" || f["/world_nether-old/level.dat"] != "OLDN" || f["/world_nether/level.dat"] != nil || f["/lancamp-map/world/level.dat"] != nil {
+		t.Error(f["/world/level.dat"], f["/world-old/level.dat"], tab("map"))
+	}
+	if !strings.Contains(tab("map"), `"previous":true`) {
+		t.Error(tab("map"))
+	}
+	eventually("running again", func() bool { return files(w.Panel)["state"] == "running" })
+	x.op(`{"op":"map.back","id":"` + id + `"}`)
+	eventually("back", idle)
+	if f = fs(); f["/world/level.dat"] != "OLD" || f["/world_nether/level.dat"] != "OLDN" || f["/world-old/level.dat"] != "NEW" {
+		t.Error("back", f["/world/level.dat"], tab("map"))
+	}
+
+	// плагины
+	eventually("up", func() bool { return files(w.Panel)["state"] == "running" })
+	ver, sum := "1", func(b string) string { h := sha512.Sum512([]byte(b)); return hex.EncodeToString(h[:]) }
+	var mr *httptest.Server
+	mr = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch p := r.URL.Path; {
+		case p == "/project/AAAAAAAA":
+			fmt.Fprint(w, `{"id":"AAAAAAAA","slug":"essentials","title":"Essentials"}`)
+		case p == "/project/BBBBBBBB":
+			fmt.Fprint(w, `{"id":"BBBBBBBB","slug":"vault","title":"Vault"}`)
+		case strings.HasSuffix(p, "AAAAAAAA/version"):
+			fmt.Fprintf(w, `[{"id":"a%s","version_number":"%s","version_type":"release","dependencies":[{"project_id":"BBBBBBBB","dependency_type":"required"}],"files":[{"filename":"Ess-%s.jar","url":"%s/cdn/ess","primary":true,"size":3,"hashes":{"sha512":"%s"}}]}]`, ver, ver, ver, mr.URL, sum("ess"))
+		case strings.HasSuffix(p, "BBBBBBBB/version"):
+			fmt.Fprintf(w, `[{"id":"b","version_number":"9","version_type":"release","files":[{"filename":"Vault.jar","url":"%s/cdn/v\u0061ult","primary":true,"size":5,"hashes":{"sha512":"%s"}}]}]`, mr.URL, sum("vault"))
+		default:
+			fmt.Fprint(w, p[len("/cdn/"):])
+		}
+	}))
+	defer mr.Close()
+	s.mods, pluginCDN = &mods{api: mr.URL}, mr.URL+"/cdn/"
+	x.op(`{"op":"plugin.add","id":"` + id + `","text":"AAAAAAAA"}`)
+	ver = "2"
+	x.op(`{"op":"plugin.add","id":"` + id + `","text":"AAAAAAAA"}`)
+	s.camp.p.upload(w.Panel, "/plugins", "Own.jar", []byte("mine"))
+	if b := tab("plugins"); strings.Contains(b, "Ess-1.jar") || !strings.Contains(b, `"number":"2","file":"Ess-2.jar","size":3`) || !strings.Contains(b, "Vault") || !strings.Contains(b, `"title":"Own"`) {
+		t.Error(b)
+	}
+	x.op(`{"op":"plugin.remove","id":"` + id + `","text":"Own.jar"}`)
+	if b := tab("plugins"); strings.Contains(b, "Own") {
+		t.Error(b)
+	}
+
+	x.op(`{"op":"world.stop","id":"` + id + `"}`)
+	eventually("off", func() bool { return files(w.Panel)["state"] == "offline" })
+	x.op(`{"op":"player","id":"` + id + `","player":"anna","act":"op"}`)
+	x.op(`{"op":"player","id":"` + id + `","player":"zed","act":"ban","text":"грифер"}`)
+	b := tab("players")
+	if !strings.Contains(b, `"name":"Anna","uuid":"00000000-0000-0000-0000-00000000000c","online":false,"op":true`) || !strings.Contains(b, `"banned":true,"reason":"грифер"`) {
+		t.Error(b)
+	}
+	x.op(`{"op":"player","id":"` + id + `","player":"Zed","act":"unban"}`)
+	x.op(`{"op":"player","id":"` + id + `","player":"Anna","act":"deop"}`)
+	if b := tab("players"); strings.Contains(b, `"op":true`) || strings.Contains(b, `"banned":true`) {
+		t.Error(b)
+	}
+	if c, _ := x.do("POST", "/admin/camp", "boss", `{"op":"player","id":"`+id+`","player":"Anna","act":"kick"}`); c != 422 {
+		t.Error("kick while off")
+	}
+	x.op(`{"op":"world.start","id":"` + id + `"}`)
+	eventually("on", func() bool { return files(w.Panel)["state"] == "running" })
 }

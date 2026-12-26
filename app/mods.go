@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,6 +51,7 @@ type modList struct {
 type modState struct {
 	Files  map[string]string `json:"files"`
 	Fabric bool              `json:"fabric"`
+	Packs  map[string]bool   `json:"packs,omitempty"` // ресурс-паки, которые мы уже включили в настройках игры
 }
 
 const fabricUID = "net.fabricmc.fabric-loader"
@@ -171,6 +171,10 @@ func (a *app) applyMods() error {
 		}
 	}
 
+	for _, p := range loadPacks(a.dir) {
+		want[p.File.Dir+"/"+p.File.Name] = p.File
+	}
+
 	root, staging := gameRoot(a.kit), filepath.Join(a.dir, "mods.new")
 	defer os.RemoveAll(staging)
 	os.RemoveAll(staging)
@@ -186,7 +190,7 @@ func (a *app) applyMods() error {
 	for _, path := range missing {
 		err := fetchMod(want[path], filepath.Join(staging, filepath.FromSlash(path)), func(n int64) {
 			done += n
-			a.show(view{Screen: "progress", Title: "Adding mods", Text: "Downloading", Done: done, Total: total, Bytes: true})
+			a.show(view{Screen: "progress", Title: "Adding mods and packs", Text: "Downloading", Done: done, Total: total, Bytes: true})
 		})
 		if err != nil {
 			return err
@@ -195,7 +199,7 @@ func (a *app) applyMods() error {
 
 	// Всё скачано. Сначала записываем, за что отвечаем, потом меняем файлы:
 	// если программу закроют посередине, следующий запуск доделает.
-	next := modState{Files: map[string]string{}, Fabric: st.Fabric}
+	next := modState{Files: map[string]string{}, Fabric: st.Fabric, Packs: st.Packs}
 	for path, sum := range st.Files {
 		if f, ok := want[path]; !ok || f.SHA512 != sum {
 			next.Files[path] = "" // убрать или заменить
@@ -233,6 +237,10 @@ func (a *app) applyMods() error {
 			return err
 		}
 		next.Files[path] = f.SHA512
+	}
+
+	if on, err := turnPacks(root, want, next.Packs); err == nil {
+		next.Packs = on
 	}
 
 	// Fabric нужен, пока есть хоть один мод: наш или тот, что человек положил сам.
@@ -362,8 +370,4 @@ func (a *app) modsPage() map[string]any {
 		items = append(items, item{m2, s.wants(m)})
 	}
 	return map[string]any{"ok": ok, "fits": list.Game == gameVersion(a.kit), "mods": items}
-}
-
-func searchMods(kit, query, kind string) ([]byte, error) {
-	return adminCall(kit, http.MethodGet, "/admin/mods?"+url.Values{"q": {query}, "kind": {kind}}.Encode(), nil)
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -138,3 +139,18 @@ func totalMemory() int {
 }
 
 func focusWindow() bool { return false } // в Wayland чужое окно вперёд не вывести
+
+// downloadDirs - куда браузер складывает загрузки.
+func downloadDirs() []string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	dirs := []string{filepath.Join(home, "Downloads"), filepath.Join(home, "Загрузки")}
+	if out, err := exec.Command("xdg-user-dir", "DOWNLOAD").Output(); err == nil {
+		if d := strings.TrimSpace(string(out)); d != "" && d != home && !slices.Contains(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}

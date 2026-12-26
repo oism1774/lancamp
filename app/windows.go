@@ -284,3 +284,11 @@ func focusWindow() bool {
 	r, _, _ := user.NewProc("SetForegroundWindow").Call(h)
 	return r != 0
 }
+
+// downloadDirs - папка загрузок. Её могли перенести на другой диск, поэтому спрашиваем Windows.
+func downloadDirs() []string {
+	if dir, err := windows.KnownFolderPath(windows.FOLDERID_Downloads, 0); err == nil {
+		return []string{dir}
+	}
+	return nil
+}

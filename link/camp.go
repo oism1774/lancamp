@@ -52,7 +52,8 @@ type campWorld struct {
 	Difficulty string `json:"difficulty,omitempty"`
 	Alloc      int    `json:"alloc,omitempty"`
 
-	Listed map[string]string `json:"listed,omitempty"` // кого вписали в whitelist мы: uuid - ник
+	Plugins []plugin          `json:"plugins,omitempty"` // что поставили из каталога
+	Listed  map[string]string `json:"listed,omitempty"`  // кого вписали в whitelist мы: uuid - ник
 }
 
 type want struct {
@@ -78,6 +79,7 @@ type camp struct {
 	jobs   map[string]bool
 	want   map[string]want
 	kick   chan struct{}
+	work_  map[string]job // что сейчас делаем с картой мира
 }
 
 const (
@@ -94,7 +96,7 @@ var (
 func newCamp(s *server, dir string) *camp {
 	c := &camp{s: s, file: filepath.Join(dir, "camp.json"), game: os.Getenv("GAME_VERSION"), ports: [2]int{25565, 25575},
 		capacity: 7168, probe: os.Getenv("PORT_CHECK") != "no", zone: os.Getenv("TIME_ZONE"), step: 3 * time.Second,
-		jobs: map[string]bool{}, want: map[string]want{}, kick: make(chan struct{}, 1)}
+		jobs: map[string]bool{}, want: map[string]want{}, kick: make(chan struct{}, 1), work_: map[string]job{}}
 	if c.game == "" {
 		c.game = "26.4.1"
 	}
@@ -370,7 +372,7 @@ func (c *camp) stateOf(uuid string) stat {
 	}
 	// Панель помнит прошлое состояние до 20 секунд. Пока новое не пришло, показываем, к чему идём.
 	past := time.Since(w.since)
-	if (w.state == "stopping" && st.State == "offline") || (w.state == "starting" && st.State == "running" && past > 25*time.Second) || past > 3*time.Minute {
+	if (w.state == "stopping" && st.State == "offline") || (w.state == "starting" && st.State == "running" && past > 25*time.Second) || (w.state == "starting" && st.State == "offline" && past > 35*time.Second) || past > 4*time.Minute {
 		delete(c.want, uuid)
 		return st
 	}
@@ -491,7 +493,7 @@ func (s *server) getCamp(w http.ResponseWriter, r *http.Request, _ string) {
 			l := &o.Worlds[i]
 			srv, linked := byID[cw.Panel]
 			*l = liveWorld{campWorld: cw, Linked: linked, Limit: srv.Limits.Memory, State: "unknown", Names: []string{}}
-			l.Listed = nil
+			l.Listed, l.Plugins = nil, nil
 			if cw.Panel != "" && !linked && panelOK && cw.Stage == "" {
 				l.State = "gone"
 			}
@@ -502,9 +504,11 @@ func (s *server) getCamp(w http.ResponseWriter, r *http.Request, _ string) {
 					st := c.stateOf(cw.Panel)
 					l.State, l.Used, l.CPU, l.Uptime = st.State, st.Memory, st.CPU, st.Uptime
 				}
-				if cw.Stage == "" && (l.State == "running" || l.State == "unknown" || (l.State == "starting" && c.waited(cw.Panel) > 8*time.Second)) {
+				if cw.Stage == "" && (l.State == "running" || l.State == "unknown" || l.State == "stopping" || (l.State == "starting" && c.waited(cw.Panel) > 8*time.Second)) {
 					if p, err := ping(cw.Server); err == nil {
-						l.State = "running" // игра уже отвечает, а панель узнает об этом позже
+						if l.State != "stopping" {
+							l.State = "running"
+						} // игра уже отвечает, а панель узнает об этом позже
 						l.Online, l.Players, l.Max, l.Names = true, p.players, p.max, p.names
 					}
 				}
@@ -647,6 +651,10 @@ type campOp struct {
 	Server     string    `json:"server"`
 	Panel      string    `json:"panel"`
 	Text       string    `json:"text"`
+	Player     string    `json:"player"`
+	Act        string    `json:"act"`
+
+	who string
 }
 
 func goodName(p *string) (string, error) {
@@ -689,6 +697,7 @@ func (s *server) postCamp(w http.ResponseWriter, r *http.Request, who string) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	in.who = who
 	out, err := s.camp.apply(in)
 	var ue userError
 	switch {
@@ -833,6 +842,12 @@ func (c *camp) apply(in campOp) (map[string]any, error) {
 		return nil, errNoPanel
 	}
 	switch in.Op {
+	case "world.start", "world.restart", "world.stop":
+		if c.work(w.ID).Stage != "" {
+			return nil, userError{text: "The map is being changed already. Wait a bit."}
+		}
+	}
+	switch in.Op {
 	case "world.start", "world.restart":
 		if err := c.room(w.Panel); err != nil {
 			return nil, err
@@ -853,20 +868,13 @@ func (c *camp) apply(in campOp) (map[string]any, error) {
 		if line == "" || len(line) > 500 || strings.ContainsAny(line, "\r\n") {
 			return nil, userError{text: "Write a command."}
 		}
-		if err := c.p.command(w.Panel, line); err != nil {
-			var e panelError
-			if errors.As(err, &e) && e.code == http.StatusBadGateway {
-				return nil, userError{text: "The world is off. Start it first."}
-			}
-			return nil, err
-		}
-		return ok, nil
+		return ok, c.say(*w, line)
 	case "world.backup":
 		return ok, c.backup(w.Panel)
 	case "world.size":
 		return ok, c.resize(w.Panel, in.Memory)
 	}
-	return nil, userError{text: "Update LANCamp: this version doesn't know that button."}
+	return c.inside(in, *w)
 }
 
 func drop(sp *space, id string) {
@@ -1065,10 +1073,18 @@ func (c *camp) remove(w campWorld, typed string) error {
 // getWorld - одна страница мира: консоль и бэкапы.
 func (s *server) getWorld(w http.ResponseWriter, r *http.Request, _ string) {
 	c := s.camp
-	_, cw := findWorld(c.view(), r.URL.Query().Get("id"))
+	sp, cw := findWorld(c.view(), r.URL.Query().Get("id"))
 	out := map[string]any{"console": []string{}, "backups": []any{}, "last": nil}
 	if cw == nil || cw.Panel == "" || c.p == nil {
 		sendJSON(w, http.StatusOK, out)
+		return
+	}
+	if tab := r.URL.Query().Get("tab"); tab != "" {
+		in, err := c.getInside(*sp, *cw, tab)
+		if err != nil {
+			in = map[string]any{"error": panelSays(err)}
+		}
+		sendJSON(w, http.StatusOK, in)
 		return
 	}
 	if text, err := c.p.read(cw.Panel, "/logs/latest.log"); err == nil {

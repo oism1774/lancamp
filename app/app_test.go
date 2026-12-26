@@ -305,33 +305,68 @@ func TestEly(t *testing.T) {
 	}
 }
 
-func TestWorlds(t *testing.T) {
-	body, status := `{"worlds":[{"name":"New","server":"node1.dev.khandev.xyz:25566"},{"name":"Evil","server":"evil.com"}]}`, 200
+func camper(id, name string) *session {
+	s := &session{AccessToken: "TOKEN", ClientToken: "C"}
+	s.Profile.ID, s.Profile.Name = id, name
+	return s
+}
+
+func TestSpaces(t *testing.T) {
+	// Старая служба знает только /worlds: миры попадают в одно пространство.
+	body, status, spaces := `{"worlds":[{"name":"New","server":"node1.dev.khandev.xyz:25566"},{"name":"Evil","server":"evil.com"}]}`, 503, ""
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/worlds" || r.URL.Query().Get("player") != "khan" {
-			t.Error("request", r.URL)
+		switch {
+		case r.URL.Path == "/spaces" && spaces != "":
+			if r.Header.Get("Authorization") != "Bearer TOKEN" {
+				t.Error("no token")
+			}
+			w.Write([]byte(spaces))
+		case r.URL.Path == "/spaces" && status == 200:
+			w.WriteHeader(404)
+		default:
+			if r.URL.Path == "/worlds" && r.URL.Query().Get("player") != "khan" {
+				t.Error("request", r.URL)
+			}
+			w.WriteHeader(status)
+			w.Write([]byte(body))
 		}
-		w.WriteHeader(status)
-		w.Write([]byte(body))
 	}))
 	defer srv.Close()
 	linkURL = srv.URL
-	dir := t.TempDir()
-	status = 503
-	if l := loadWorlds(dir, "khan"); len(l) != 1 || l[0].Server != defaultServer {
-		t.Error("default", l)
+	dir, kit := t.TempDir(), t.TempDir()
+	if err := saveAccount(kit, camper("1", "khan")); err != nil {
+		t.Fatal(err)
+	}
+	names := func() string {
+		out := ""
+		for _, s := range loadSpaces(dir, kit) {
+			out += s.Name + ":"
+			for _, w := range s.Worlds {
+				out += w.Name + ","
+			}
+		}
+		return out
+	}
+	if got := names(); got != "LANCamp:LANCamp," {
+		t.Error("default", got)
 	}
 	status = 200
-	if l := loadWorlds(dir, "khan"); len(l) != 1 || l[0].Name != "New" {
-		t.Error("list", l)
+	if got := names(); got != "LANCamp:New," {
+		t.Error("old service", got)
 	}
-	status = 502
-	if l := loadWorlds(dir, "khan"); len(l) != 1 || l[0].Name != "New" {
-		t.Error("cache", l)
+	spaces = `{"spaces":[{"id":"a","name":"Друзья","color":2,"members":["khan"],"worlds":[{"name":"Silvia","server":"node1.dev.khandev.xyz:25566"},{"name":"Evil","server":"evil.com"}]},{"id":"b","name":"Работа","worlds":[]}]}`
+	if got := names(); got != "Друзья:Silvia,Работа:" {
+		t.Error("spaces", got)
 	}
-	status, body = 200, `{"worlds":[]}`
-	if l := loadWorlds(dir, "khan"); len(l) != 0 {
-		t.Error("empty list", l)
+	spaces, status = "", 502
+	if got := names(); got != "Друзья:Silvia,Работа:" {
+		t.Error("cache", got)
+	}
+	if err := saveAccount(kit, camper("2", "other")); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(); strings.Contains(got, "Друзья") {
+		t.Error("another player sees the cached spaces", got)
 	}
 }
 
@@ -394,7 +429,7 @@ func TestTranslated(t *testing.T) {
 	quoted := regexp.MustCompile(`"([^"\n]*)"`)
 	for _, m := range regexp.MustCompile(`[ (=>,!.]t\((?:[^()"]*(?:\([^()]*\))?[^()"]*)?"[^\n]*`).FindAllString(pageHTML, -1) {
 		for _, q := range quoted.FindAllStringSubmatch(m, -1) {
-			if regexp.MustCompile(`^[A-Z].*[A-Za-z]{2}`).MatchString(q[1]) && !strings.HasPrefix(q[1], "GET") && q[1] != "X-Model" {
+			if regexp.MustCompile(`^[A-Z].*[A-Za-z]{2}`).MatchString(q[1]) && !strings.HasPrefix(q[1], "GET") && q[1] != "X-Model" && q[1] != "Enter" {
 				check("page", q[1])
 			}
 		}
@@ -405,7 +440,7 @@ func TestTranslated(t *testing.T) {
 			check("markup", s)
 		}
 	}
-	for _, f := range []string{"app.go", "account.go", "link.go", "main.go", "kit.go", "skin.go", "windows.go", "linux.go"} {
+	for _, f := range []string{"app.go", "account.go", "link.go", "main.go", "kit.go", "skin.go", "worlds.go", "browse.go", "send.go", "windows.go", "linux.go"} {
 		for _, q := range regexp.MustCompile(`"([A-Z][a-z'.]*,? [^"]*|LANCamp [^"]*|[A-Z][^"]* [^"]*[.:?] ?)"`).FindAllStringSubmatch(read(t, f), -1) {
 			s := q[1]
 			for i := 0; regexp.MustCompile(`%[dw]`).MatchString(s); i++ {

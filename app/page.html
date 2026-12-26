@@ -68,7 +68,7 @@ body.framed { --top: 34px; }
 
 /* экран лагеря */
 .page { position: fixed; left: 92px; right: 0; top: var(--top); bottom: 0; }
-#camp { cursor: grab; touch-action: none; overflow: hidden; } #camp.drag { cursor: grabbing; }
+#camp { overflow: hidden; }
 #camp .top { position: absolute; left: 0; right: 0; top: 0; padding: 20px 28px; pointer-events: none; font-size: 24px; color: #cfc4e8; background: linear-gradient(rgba(11,12,34,.85), rgba(11,12,34,0)); }
 #camp .top b { font-weight: 400; color: var(--glow); }
 .pin { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; }
@@ -80,8 +80,9 @@ body.framed { --top: 34px; }
 .bubble h2 { font-size: 17px; } .bubble p { color: #3a2a33; font-size: 20px; }
 .bubble .btn { margin-top: 5px; }
 .stem { width: 12px; height: 6px; margin: 0 auto; background: var(--paper); } .stem + .stem { width: 6px; }
-#zoom { position: absolute; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: rgba(11,12,34,.92); }
-#zoom button { width: 44px; height: 44px; padding: 0; min-height: 0; } #zoom button:last-child { height: 30px; font-size: 9px; padding: 0; color: var(--glow); }
+#camp .top .spaces { position: absolute; right: 24px; top: 16px; display: flex; gap: 6px; pointer-events: auto; }
+.spc { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px 0 10px; border: 0; cursor: pointer; background: rgba(21,18,44,.92); color: #cfc4e8; box-shadow: inset 0 0 0 1px #4b4380; font-size: 20px; text-align: left; }
+.spc:hover { background: #2a2450; } .spc[aria-pressed=true] { background: #2a2450; color: var(--paper); box-shadow: inset 0 0 0 2px var(--sp); } .spc svg.i, .tent { color: var(--sp); } .spc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
 
 /* доски с содержимым */
 .scroll { padding: 20px 24px; }
@@ -153,25 +154,66 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 .langs { display: flex; gap: 4px; } .langs button { min-width: 44px; min-height: 34px; border: 0; background: #12132a; color: #cfc4e8; font: 11px/1 var(--head); cursor: pointer; }
 .langs button[aria-pressed=true] { background: var(--ember); color: var(--ink); font-weight: 700; } #gate .langs { margin-left: auto; }
 
-/* управление мирами */
-.inp { font: 22px/1 var(--text); letter-spacing: 0; width: 100%; height: 44px !important; margin: 0 !important; } .fields { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; } .fields label { display: flex; flex-direction: column; gap: 6px; }
+/* пространства */
+.lodge { flex: 1; min-height: 0; display: flex; } .lodge > .body { flex: 1; min-width: 0; }
+#spacelist { flex: none; width: 216px; padding: 18px 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; border-right: 2px solid var(--line); background: #1a121c; }
+#spacelist .spc { background: transparent; box-shadow: none; min-height: 50px; width: 100%; flex: none; } #spacelist .spc:hover { background: var(--card); } #spacelist .spc[aria-pressed=true] { background: var(--card); box-shadow: inset 4px 0 0 var(--sp); }
+.camp { display: flex; align-items: center; gap: 14px; } .camp > .grow { flex: 1; min-width: 0; } .camp .tent { width: 32px; height: 32px; } .people { font-size: 19px; color: var(--dim); overflow-wrap: anywhere; }
+
+/* управление лагерем */
+.inp { font: 22px/1 var(--text); letter-spacing: 0; width: 100%; height: 44px !important; margin: 0 !important; } .fields { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; } .fields label, .lab { display: flex; flex-direction: column; gap: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; } .chip { min-height: 36px; padding: 0 12px; border: 0; background: #15162e; box-shadow: inset 0 0 0 2px #373a66; color: #b4b6da; font-size: 20px; cursor: pointer; }
-#modlist .chip { background: #1d1520; box-shadow: inset 0 0 0 2px #4a3540; color: #cdbfb0; } #modlist .chip[aria-pressed=true], .chip[aria-pressed=true] { background: #7a3a14; box-shadow: inset 0 0 0 2px var(--ember); color: #ffe2c0; } .chips input { width: 190px; height: 36px !important; margin: 0 !important; font-size: 20px !important; }
-.savebar { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-top: 2px solid var(--line); flex: none; } .savebar .grow { flex: 1; } .savebar .err { padding: 8px 12px; }
+.wood .chip { background: #1d1520; box-shadow: inset 0 0 0 2px #4a3540; color: #cdbfb0; } .chip[aria-pressed=true], .wood .chip[aria-pressed=true] { background: #7a3a14; box-shadow: inset 0 0 0 2px var(--ember); color: #ffe2c0; } .chips input { width: 190px; height: 36px !important; margin: 0 !important; font-size: 20px !important; }
+.wrow { display: flex; align-items: center; gap: 14px; padding: 10px 0 0; border-top: 2px solid var(--line); } .wrow > .grow { flex: 1; min-width: 0; } .wrow .btn { min-height: 38px; padding: 0 14px; font-size: 11px; }
+.open { border: 0; background: none; padding: 0; color: var(--paper); cursor: pointer; text-align: left; font: inherit; overflow-wrap: anywhere; } .open:hover { color: var(--glow); } .open b { font-weight: 400; text-decoration: underline; text-decoration-color: #55588c; text-underline-offset: 4px; }
+.wrow .state { font-size: 19px; } .state.busy { color: var(--glow); } .state.busy::before { background: var(--glow); }
+.dots { display: flex; gap: 6px; } .dots button { width: 38px; height: 38px; border: 0; padding: 7px; background: #15162e; color: var(--sp); cursor: pointer; } .dots button[aria-pressed=true] { background: #2a2c55; box-shadow: inset 0 0 0 2px var(--sp); }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .tile { padding: 14px 16px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); min-width: 0; } .tile b { display: block; margin: 6px 0 3px; font: 19px/1.15 var(--head); overflow-wrap: anywhere; } .tile p { font-size: 18px; color: var(--dim); overflow-wrap: anywhere; }
+.log { height: 210px; overflow: auto; padding: 12px; background: #08081a; color: #b8f0c8; font: 18px/1.2 var(--text); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; scrollbar-color: #4b4380 #08081a; }
+.said { display: flex; gap: 8px; } .said .inp { flex: 1; min-width: 0; }
+.todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; } .todo li { padding-left: 34px; position: relative; color: #7f83b5; } .todo li::before { content: ""; position: absolute; left: 0; top: 0; width: 20px; height: 20px; box-shadow: inset 0 0 0 2px #55588c; }
+.todo .did { color: var(--dim); } .todo .did::before { background: #5ee08a; box-shadow: none; } .todo .now { color: var(--glow); } .todo .now::before { background: var(--ember); box-shadow: none; } .todo .bad { color: #ff9f8f; } .todo .bad::before { background: #e0604c; box-shadow: none; }
+.mem { height: 22px; padding: 4px; background: #0c0d1f; box-shadow: inset 0 0 0 2px #373a66; } .mem div { height: 100%; background: repeating-linear-gradient(90deg, var(--ember) 0 12px, #d96a22 12px 14px); }
 .soon { padding: 64px 24px; text-align: center; font: 30px/1.3 var(--head); color: var(--glow); }
 
-.tabs { flex: none; padding: 14px 24px 0; display: flex; } .tabs .pick { min-width: 260px; } .pick button { padding: 0 14px; }
-#found, #approved { display: flex; flex-direction: column; gap: 10px; } #found:empty { display: none; }
-.m, .card.m { display: flex; flex-direction: row; align-items: center; gap: 16px; } .m > .grow { flex: 1; min-width: 0; } .m h2 { font-size: 17px; } .m p { font-size: 20px; margin-top: 4px; overflow-wrap: anywhere; } .m small { font: 18px/1 var(--text); color: var(--dim); }
-#modfind { flex-direction: row; flex-wrap: nowrap; } #modfind .inp { flex: 1 1 120px; width: auto; min-width: 0; } #modfind .pick { flex: none; } .card.tight { padding: 14px 16px; }
+.savebar { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 2px solid var(--line); flex: none; background: #12132b; } .savebar .grow { flex: 1; min-width: 0; color: var(--dim); } .savebar.ask { background: #4a2414; } .savebar.ask .grow { color: var(--paper); }
+#ahead { display: flex; align-items: center; gap: 18px; } #ahead .grow { flex: 1; min-width: 0; } #ahead h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #ahead .state { flex: none; } .btn.back { gap: 10px; flex: none; background: #2a2c55; } .subs { flex: none; padding: 14px 24px 0; }
+.strip { display: flex; flex-direction: column; gap: 8px; padding: 10px 0 2px; color: var(--glow); } #strip .strip { padding: 14px 24px 0; } .strip.done { color: #8ff0ae; animation: calm .4s steps(4); }
+.run div { width: 95%; transform-origin: 0 0; animation: fill 60s cubic-bezier(.12, .72, .3, 1) both; } .run.done div { width: 100%; animation: none; background: repeating-linear-gradient(90deg, #5ee08a 0 12px, #41b86c 12px 14px); }
+@keyframes fill { from { width: 2%; } to { width: 95%; } } @keyframes calm { from { opacity: 0; } } @keyframes hop { 0%, 60% { opacity: .25; } 30% { opacity: 1; } }
+.btn.busy { opacity: 1; color: var(--glow); } .btn.busy i { width: 6px; height: 6px; margin-left: 5px; background: var(--ember); animation: hop 1.2s steps(3) infinite; } .btn.busy i:nth-of-type(2) { animation-delay: .2s; } .btn.busy i:nth-of-type(3) { animation-delay: .4s; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; } .tags .state { font-size: 19px; } .going { display: flex; flex-direction: column; gap: 10px; } .note { box-shadow: inset 0 0 0 2px var(--ember); }
+
+/* каталог Modrinth */
+.tabs { flex: none; padding: 14px 24px 0; display: flex; gap: 12px; flex-wrap: wrap; } .pick button { padding: 0 14px; } .pick.three { grid-template-columns: repeat(3, auto); } .pick.four { grid-template-columns: repeat(4, auto); }
+.shelf, #approved { display: flex; flex-direction: column; gap: 10px; }
+.find { display: flex; flex-direction: row; gap: 10px; } .find .inp { flex: 1 1 120px; width: auto; min-width: 0; } .find select { flex: 0 1 210px !important; }
+select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); background: #120c14; box-shadow: inset 0 0 0 2px #5d4450; cursor: pointer; } .stone select.inp, .stone input.inp, .stone .chips input { background: #0c0d1f; box-shadow: inset 0 0 0 2px #55588c; }
+.m, .card.m { display: flex; flex-direction: row; align-items: center; gap: 16px; } .m > .grow { flex: 1; min-width: 0; } .m h2 { font-size: 17px; } .m p { font-size: 20px; margin-top: 4px; overflow-wrap: anywhere; } .m small { font: 18px/1.2 var(--text); color: var(--dim); }
+.m .pic { width: 56px; height: 56px; flex: none; object-fit: cover; background: #0c0d1f; } .m .btn { flex: none; } .card.tight { padding: 14px 16px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 6px 0; } .pager .btn { min-height: 40px; }
 
 /* невысокое окно */
-@media (max-height: 700px) {
-  .scroll { padding: 12px 16px; } .board { padding: 10px; } .in > header { padding: 12px 22px; } .body { padding: 16px 20px; gap: 12px; } .card { padding: 15px 18px; gap: 10px; }
-  .stand { height: 250px; padding: 12px 0; } .stand canvas { height: 220px; } #rail { padding-top: 8px; gap: 4px; } #rail button { height: 58px; gap: 5px; } #rail img.logo { width: 38px; height: 38px; margin-bottom: 4px; }
-  #gate .in { padding: 16px 22px; gap: 10px; } #gate section { gap: 11px; } #gate .btn { min-height: 44px; } .steps { gap: 8px; }
-}
-@media (max-width: 900px) { .two { grid-template-columns: 200px minmax(0, 1fr); gap: 14px; } .stand { height: 230px; } .stand canvas { height: 200px; } }
+.low .scroll { padding: 12px 16px; }
+.low .log { height: 150px; }
+.low .board { padding: 10px; }
+.low .in > header { padding: 12px 22px; }
+.low .body { padding: 16px 20px; gap: 12px; }
+.low .card { padding: 15px 18px; gap: 10px; }
+.low .stand { height: 250px; padding: 12px 0; }
+.low .stand canvas { height: 220px; }
+.low #rail { padding-top: 8px; gap: 4px; }
+.low #rail button { height: 58px; gap: 5px; }
+.low #rail img.logo { width: 38px; height: 38px; margin-bottom: 4px; }
+.low #gate .in { padding: 16px 22px; gap: 10px; }
+.low #gate section { gap: 11px; }
+.low #gate .btn { min-height: 44px; }
+.low .steps { gap: 8px; }
+.slim #spacelist { width: 170px; padding: 12px 8px; }
+.slim .tiles { grid-template-columns: 1fr 1fr; }
+.slim .two { grid-template-columns: 200px minmax(0, 1fr); gap: 14px; }
+.slim .stand { height: 230px; }
+.slim .stand canvas { height: 200px; }
 
 #toast { position: fixed; left: calc(50% + 46px); bottom: 24px; transform: translateX(-50%); max-width: 520px; padding: 14px 20px; background: var(--paper); color: var(--ink); z-index: 9; }
 </style>
@@ -196,19 +238,14 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 
 <main id="camp" class="page" hidden>
   <div id="pins"></div>
-  <div class="top"><span id="daytime"></span>, <b id="hello"></b></div>
+  <div class="top"><span id="daytime"></span>, <b id="hello"></b><div class="spaces" id="spacetop"></div></div>
   <div id="noskin" class="px" hidden><span>You look like everyone else.</span><button class="btn go px" id="getskin">CHOOSE A SKIN</button></div>
-  <div id="zoom" class="px">
-    <button class="btn px" data-zoom="1" aria-label="Zoom in"><svg class="i" data-i="plus"></svg></button>
-    <button class="btn px" data-zoom="-1" aria-label="Zoom out"><svg class="i" data-i="minus"></svg></button>
-    <button class="btn px" data-zoom="0">FIRE</button>
-  </div>
 </main>
 
 <main id="worlds" class="page scroll wood" hidden>
   <div class="board px"><div class="in px">
     <header><div class="cap">GAMES · MINECRAFT</div><h1>The Game Lodge</h1></header>
-    <div class="body" id="list"></div>
+    <div class="lodge"><nav id="spacelist" aria-label="Your spaces"></nav><div class="body" id="list"></div></div>
   </div></div>
 </main>
 
@@ -236,17 +273,18 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
           </div>
           <div class="row" id="skinsave" hidden><button class="btn go px" id="save">WEAR IT</button><button class="btn px" id="drop">CANCEL</button></div>
           <div id="skinold">
-            <button class="way px" id="catalog"><b>PICK FROM THE CATALOG</b><span>Ready-made skins on Ely.by. One click there and it's on.</span></button>
+            <button class="way px" id="catalog"><b>PICK FROM THE CATALOG</b><span>Opens the Ely.by skin site. Download one there and it shows up here.</span></button>
             <button class="way px" id="upload"><b>USE MY OWN FILE</b><span>A .png skin from this computer.</span></button>
             <button class="link" id="bynick">Own Minecraft? Take your skin by nickname</button>
             <button class="link" id="reset">Go back to my Ely.by skin</button>
           </div>
-          <form id="skinnick" hidden><p class="dim" id="snhelp">You came in with a camp account, so tell us which Ely.by account is yours. No Ely.by? Go back and use your own file.</p><label for="sn" id="snlabel"></label><input id="sn" class="px" maxlength="16" placeholder="Nickname" autocomplete="off" autocapitalize="none" spellcheck="false">
-            <div class="row"><button class="btn go px" id="snfind"></button><button type="button" class="btn px" id="snback">BACK</button></div></form>
+          <form id="skinnick" hidden><label for="sn" id="snlabel">YOUR MINECRAFT NICKNAME</label><input id="sn" class="px" maxlength="16" placeholder="Nickname" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <div class="row"><button class="btn go px" id="snfind">SHOW IT</button><button type="button" class="btn px" id="snback">BACK</button></div></form>
           <div id="skinwait" hidden>
-            <ol class="steps"><li>The catalog is open in your browser. If it says Log in at the top, press it.</li><li>Find a skin you like and press its checkmark.</li><li>Come back. The skin shows up here by itself.</li></ol>
-            <p class="wait">Watching for your new skin</p>
-            <div class="row"><button class="btn px" id="again">OPEN THE CATALOG AGAIN</button><button class="btn px" id="picked">I PICKED ONE</button><button class="btn px" id="waitback">BACK</button></div>
+            <ol class="steps"><li>The catalog is open in your browser. Open a skin you like.</li><li>On its page find Download skin and press Original format.</li><li>Come back. The skin shows up here and you press Wear it.</li></ol>
+            <p class="dim" id="checkway">Signed in on Ely.by? Then just press the checkmark on a skin. It gets here by itself.</p>
+            <p class="wait">Waiting for your new skin</p>
+            <div class="row"><button class="btn px" id="again">OPEN THE CATALOG AGAIN</button><button class="btn px" id="pickfile">CHOOSE THE FILE</button><button class="btn px" id="waitback">BACK</button></div>
           </div>
           <input type="file" id="file" accept="image/png" hidden>
         </div>
@@ -256,23 +294,24 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 </main>
 
 <main id="mods" class="page scroll wood" hidden>
-  <div class="board px"><div class="in px"><header><div class="cap">MINECRAFT</div><h1>Mods</h1></header><div class="body" id="modlist"></div></div></div>
+  <div class="board px"><div class="in px"><header><div class="cap">MINECRAFT</div><h1>Make it yours</h1></header>
+    <div class="tabs"><div class="pick three px"><button class="px" data-sort="mod">MODS</button><button class="px" data-sort="resourcepack">RESOURCE PACKS</button><button class="px" data-sort="shader">SHADERS</button></div></div>
+    <div class="body" id="modlist"></div></div></div>
 </main>
 
 <main id="admin" class="page scroll stone" hidden>
   <div class="board px"><div class="in px">
-    <header><div class="cap">FOR THE CAMP'S ADMIN</div><h1>Manage the camp</h1></header>
-    <div class="tabs"><div class="pick px"><button class="px" data-part="worlds">WORLDS</button><button class="px" data-part="mods">MODS</button></div></div>
-    <div class="body" id="editmods" hidden>
-      <form class="row" id="modfind"><input id="mq" class="px inp grow" placeholder="Search on Modrinth" maxlength="100" autocomplete="off" spellcheck="false"><div class="pick px"><button type="button" class="px" data-kind="mod">MODS</button><button type="button" class="px" data-kind="shader">SHADERS</button></div><button class="btn go px" id="mgo">FIND</button></form>
-      <div class="err px" id="moderr" role="alert" hidden></div>
-      <div id="found"></div>
-      <div class="cap">APPROVED</div>
-      <div id="approved"></div>
-      <p class="dim">Your friends get exactly the version you approved. A newer one comes only when you press Update.</p>
-    </div>
+    <header id="ahead"></header><div id="strip"></div>
+    <div class="chips subs" id="subs" hidden></div>
+    <div class="tabs" id="parts"><div class="pick three px"><button class="px" data-part="spaces">SPACES</button><button class="px" data-part="mod">MODS</button><button class="px" data-part="shader">SHADERS</button></div></div>
     <div class="body" id="edit"></div>
-    <div class="savebar" id="worldsbar"><button class="btn px" id="addworld">ADD A WORLD</button><div class="grow"><div class="err px" id="adminerr" role="alert" hidden></div></div><button class="btn go px" id="saveworlds" disabled>SAVE</button></div>
+    <div class="savebar" id="keep" hidden></div>
+    <div class="body" id="editmods" hidden>
+      <div class="err px" id="moderr" role="alert" hidden></div>
+      <div class="chips"><button class="chip px" data-shelf="shop">Catalog</button><button class="chip px" data-shelf="approved" id="apcount"></button></div>
+      <div id="shop"></div>
+      <div id="approved"></div>
+    </div>
   </div></div>
 </main>
 
@@ -286,11 +325,15 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
           <div class="step"><button class="btn px" id="less" aria-label="Less memory"><svg class="i" data-i="minus"></svg></button><output id="mem"></output><button class="btn px" id="more" aria-label="More memory"><svg class="i" data-i="plus"></svg></button></div></div>
         <div class="set"><div id="l1">Open the game in a big window<p>Minecraft starts maximized.</p></div><button class="tog px" role="switch" aria-labelledby="l1" data-set="maximized"></button></div>
         <div class="set"><div>Mods, saves and screenshots<p>The folder of the camp's Minecraft.</p></div><button class="btn px" data-ask="folder">OPEN FOLDER</button></div>
-        <div class="set"><div>Launcher<p>For fine tuning: mods, Java, logs.</p></div><button class="btn px" data-ask="launcher">OPEN LAUNCHER</button></div>
+        <div class="set"><div>Launcher<p>For fine tuning: Java, logs.</p></div><button class="btn px" data-ask="launcher">OPEN LAUNCHER</button></div>
       </div>
       <div class="card px">
         <div class="cap">LANCAMP</div>
         <div class="set"><div>Language<p>Changes right away.</p></div><div class="langs"><button class="px" data-lang="ru" aria-label="Русский">RU</button><button class="px" data-lang="en" aria-label="English">EN</button></div></div>
+        <div class="set"><div>Size of the interface<p id="sizetext"></p></div>
+          <div class="step"><button class="btn px" id="smaller" aria-label="Smaller"><svg class="i" data-i="minus"></svg></button><output id="sizeout"></output><button class="btn px" id="bigger" aria-label="Bigger"><svg class="i" data-i="plus"></svg></button></div></div>
+        <div class="set"><div>Camera in the camp<p>Closer or farther. The interface stays as it is.</p></div>
+          <div class="step"><button class="btn px" id="farther" aria-label="Farther"><svg class="i" data-i="minus"></svg></button><output id="camout"></output><button class="btn px" id="closer" aria-label="Closer"><svg class="i" data-i="plus"></svg></button></div></div>
         <div class="set"><div id="l2">Close LANCamp when the game opens<p>Off: this window stays open while you play.</p></div><button class="tog px" role="switch" aria-labelledby="l2" data-set="closeOnPlay"></button></div>
         <div class="set"><div id="l3">Still picture<p>The fire stops moving.</p></div><button class="tog px" role="switch" aria-labelledby="l3" data-set="still"></button></div>
         <div class="set"><div>Updates<p id="ver"></p></div><button class="btn px" data-do="update">CHECK NOW</button></div>
@@ -386,6 +429,8 @@ const art = {
   wmax: ["#######", "#.....#", "#.....#", "#.....#", "#.....#", "#.....#", "#######"],
   wback: ["..#####", "..#...#", "#####.#", "#...#.#", "#...###", "#...#..", "#####.."],
   wclose: ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"],
+  back: ["...#...", "..##...", ".######", "#######", ".######", "..##...", "...#..."],
+  tent: ["....#....", "...###...", "...###...", "..##.##..", "..##.##..", ".##...##.", ".##...##.", "##.....##"],
   minus: ["......", "......", "......", "######", "......", "......", "......"],
 };
 function icon(name, svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")) {
@@ -397,7 +442,7 @@ function icon(name, svg = document.createElementNS("http://www.w3.org/2000/svg",
 }
 for (const s of all("[data-i]")) icon(s.dataset.i, s);
 
-let state = { screen: "" }, tab = "camp", worlds = [], live = false, conf = {}, toastTimer;
+let state = { screen: "" }, tab = "camp", spaces = [], live = false, conf = {}, toastTimer;
 function toast(text) {
   $("toast").textContent = text; $("toast").hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 4500);
@@ -407,50 +452,55 @@ async function ask(action, data) {
   return r.error || "";
 }
 
-/* ---- лагерь: картинка 720x450, увеличение только целое, чтобы пиксели были ровными ---- */
+let held = false; // пока кнопка мыши нажата, ничего не перерисовываем: иначе щелчок пропадёт
+addEventListener("pointerdown", () => held = true, true); for (const e of ["pointerup", "pointercancel", "blur"]) addEventListener(e, () => setTimeout(() => held = false), true);
+
+/* ---- лагерь: картинка 720x450 на весь экран, увеличение только целое, чтобы пиксели были ровными ---- */
 const spots = { lodge: [37.7, 46.7], fire: [50, 44.5], hall: [45, 36.4], cinema: [57, 36.1], chat: [62.4, 44.9], voice: [60.9, 54.1] };
-const cam = { zoom: 0, x: 50, y: 46 };
-let view = {};
+let scale = 1, auto = 1, lens = {};
+// Интерфейс растёт вместе с окном, а в настройках человек может сделать его ещё крупнее или мельче.
+function resize() {
+  auto = Math.min(Math.max(Math.min(innerWidth / 900, innerHeight / 620), 1), 1.75); const most = Math.max(1, Math.min(innerWidth / 800, innerHeight / 540));
+  scale = Math.round(Math.max(.8, Math.min(auto * (conf.size || 100) / 100, most)) * 100) / 100;
+  document.body.style.zoom = scale; document.body.style.height = innerHeight / scale + "px";
+  document.body.classList.toggle("low", innerHeight / scale < 700); document.body.classList.toggle("slim", innerWidth / scale < 900);
+  $("bigger").disabled = (conf.size || 100) >= 150 || auto * (conf.size || 100) / 100 >= most; // крупнее уже не поместится
+  layout();
+}
 function layout() {
   const camp = state.screen === "ready" && tab === "camp", left = $("rail").hidden ? 0 : 92, head = $("title").hidden ? 0 : 34;
-  const w = innerWidth - left, h = innerHeight - head, least = Math.max(1, Math.ceil(Math.max(w / 720, h / 450)));
-  if (!cam.zoom) cam.zoom = least + 1;
-  cam.zoom = Math.min(Math.max(cam.zoom, least), least + 3);
-  const gate = state.screen !== "ready", z = cam.zoom, W = 720 * z, H = 450 * z, fit = (v, size, full) => Math.min(Math.max(v, size / full * 50), 100 - size / full * 50);
-  cam.x = fit(cam.x, w, W); cam.y = fit(cam.y, h, H);
-  const x = Math.round(w / 2 - fit(gate ? 60 : cam.x, w, W) / 100 * W), y = Math.round(h / 2 - cam.y / 100 * H);
+  const w = innerWidth / scale - left, h = innerHeight / scale - head, dots = scale * devicePixelRatio;
+  // Один пиксель рисунка - целое число точек экрана, n. Обычное n зависит только от
+  // окна, а размер интерфейса на лагерь не влияет. Ближе или дальше - отдельная настройка.
+  const own = auto * devicePixelRatio, ow = innerWidth / auto - 92, oh = innerHeight / auto - 34;
+  const cover = Math.max(1, Math.ceil(Math.max(w / 720, h / 450) * dots - .001)); let usual = Math.max(1, Math.ceil(Math.max(ow / 720, oh / 450) * own - .001));
+  while (180 * (usual + 1) / own + 300 < ow && 130 * (usual + 1) / own + 140 < oh) usual++;
+  const n = Math.max(cover, usual + (conf.camera || 0)); lens = { n, cover, usual };
+  const z = n / dots, even = v => Math.round(v * dots) / dots;
+  const gate = state.screen !== "ready", W = 720 * z, H = 450 * z, fit = (v, size, full) => Math.min(Math.max(v, size / full * 50), 100 - size / full * 50);
+  const x = even(w / 2 - fit(gate ? 60 : 50, w, W) / 100 * W), y = even(h / 2 - fit(43, h, H) / 100 * H);
   Object.assign($("layer").style, { width: W + "px", height: H + "px", left: left + x + "px", top: head + y + "px" });
-  view = { W, H };
   for (const p of all(".pin", $("pins"))) {
     const [px, py] = spots[p.dataset.spot];
     p.style.left = x + px / 100 * W + "px"; p.style.top = y + py / 100 * H + (p.dataset.spot === "lodge" ? 4 : 0) + "px";
   }
   const bubble = document.querySelector(".bubble");
   if (bubble) bubble.style.left = Math.min(Math.max(-44, 137 - parseFloat(bubble.parentNode.style.left)), 100) + "px"; // не прятать под рейку
-  $("shade").hidden = camp; $("shade").className = gate ? "gate" : "";
+  if (camp && bubble) { // табличку, которую закрыла карточка мира, прячем целиком
+    const b = bubble.getBoundingClientRect();
+    for (const g of all(".pin .tag", $("pins"))) { const r = g.getBoundingClientRect(); g.style.visibility = r.left < b.right + 6 && r.right > b.left && r.top < b.bottom + 4 && r.bottom > b.top ? "hidden" : ""; }
+  }
+  $("shade").hidden = camp; $("shade").className = gate ? "gate" : ""; showLens();
 }
-addEventListener("resize", layout);
-let grab;
-$("camp").onpointerdown = e => {
-  if (e.target.closest("button")) return;
-  grab = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; $("camp").setPointerCapture(e.pointerId); $("camp").classList.add("drag");
-};
-$("camp").onpointermove = e => {
-  if (!grab) return;
-  cam.x = grab.cx - (e.clientX - grab.x) / view.W * 100; cam.y = grab.cy - (e.clientY - grab.y) / view.H * 100; layout();
-};
-$("camp").onpointerup = $("camp").onpointercancel = () => { grab = null; $("camp").classList.remove("drag"); };
-let lastWheel = 0;
-$("camp").onwheel = e => {
-  if (Date.now() - lastWheel < 120 || !e.deltaY) return;
-  lastWheel = Date.now(); cam.zoom += e.deltaY < 0 ? 1 : -1; layout();
-};
-for (const b of all("[data-zoom]")) b.onclick = () => {
-  if (b.dataset.zoom === "0") Object.assign(cam, { zoom: 0, x: 50, y: 46 }); else cam.zoom += +b.dataset.zoom;
-  layout();
-};
+addEventListener("resize", resize);
 
-/* ---- миры ---- */
+/* ---- пространства и миры ---- */
+const COLORS = ["#ff8a3d", "#7fd6a0", "#8a9bff", "#ffd05c", "#ff7f9f", "#5fd0e0", "#c58cff", "#e8dccb"];
+const paint = (e, color) => { e.style.setProperty("--sp", COLORS[color % 8] || COLORS[0]); return e; };
+const tent = () => { const i = icon("tent"); i.classList.add("tent"); return i; };
+const here = () => spaces.find(s => s.id === conf.lastSpace) || spaces.find(s => s.worlds.some(w => w.server === conf.lastWorld)) || spaces[0];
+function enter(s) { conf.lastSpace = s.id; drawWorlds(); ask("settings", { lastSpace: s.id }); }
+const spaceButton = s => { const b = paint(el("button", "spc px", tent(), el("span", "", s.name)), s.color); b.setAttribute("aria-pressed", s === here()); b.onclick = () => enter(s); return b; };
 function playButton(w, text) {
   const b = el("button", "btn px" + (w.checked && !w.online ? "" : " go"), icon("play"), text || t(w.checked && !w.online ? "TRY ANYWAY" : "PLAY"));
   b.setAttribute("aria-label", t("Play {0}", w.name));
@@ -459,7 +509,10 @@ function playButton(w, text) {
 }
 const inside = w => !w.checked ? t("Checking…") : !w.online ? t("Not answering right now") : w.players ? t("Players inside: {0}", w.players) : t("Nobody inside yet");
 function drawWorlds() {
-  $("list").replaceChildren(...worlds.map(w => {
+  const at = here(), worlds = at ? at.worlds : [];
+  $("spacelist").hidden = spaces.length < 2; $("spacelist").replaceChildren(...spaces.map(spaceButton));
+  $("spacetop").hidden = spaces.length < 2; $("spacetop").replaceChildren(...(spaces.length > 4 ? [at] : spaces).filter(Boolean).map(s => { const b = spaceButton(s); if (spaces.length > 4) b.onclick = () => go("worlds"); return b; }));
+  $("list").replaceChildren(at ? paint(el("div", "camp", tent(), el("div", "grow", el("h2", "", at.name), el("div", "people", at.all ? t("Open to the whole camp") : at.members.length ? t("Here: {0}", at.members.join(", ")) : ""))), at.color) : "", ...worlds.map(w => {
     const st = el("div", "state" + (w.checked ? w.online ? " on" : " off" : ""), t(w.checked ? w.online ? "Online" : "Offline" : "Checking…"));
     const copy = el("button", "btn px", t("COPY"));
     copy.onclick = async () => { try { await navigator.clipboard.writeText(w.server); toast(t("Address copied.")); } catch { toast(w.server); } };
@@ -470,8 +523,8 @@ function drawWorlds() {
     } else if (w.checked) card.append(el("div", "dim", t("The server is asleep or your internet is down.")));
     card.append(el("div", "row", playButton(w), el("div", "addr px", w.server, copy)));
     return card;
-  }), el("div", "card px empty", el("h2", "", t(worlds.length ? "More worlds later" : "No worlds for you yet")),
-      el("p", "dim", t(worlds.length ? "New worlds show up here by themselves." : "Ask the camp's owner to add you. The world will show up here by itself."))));
+  }), worlds.length ? "" : el("div", "card px empty", el("h2", "", t(at ? "No worlds here yet" : "No spaces for you yet")),
+      el("p", "dim", t(at ? "New worlds show up here by themselves." : "Ask the camp's owner to add you. The space will show up here by itself."))));
 
   const pin = (spot, ...kids) => { const p = el("div", "pin", ...kids); p.dataset.spot = spot; return p; };
   const soon = (spot, name) => pin(spot, el("div", "tag px", el("b", "", t(name)), t("soon")));
@@ -479,7 +532,7 @@ function drawWorlds() {
   const pins = [soon("hall", "TOWN HALL"), soon("cinema", "CINEMA"), soon("chat", "CHAT"), soon("voice", "VOICE")];
   if (up.length) pins.push(pin("fire", el("div", "tag fire px", el("b", "", t("THE FIRE IS WARM")), people ? t("{0} in the game", people) : t("worlds are ready"))));
   const w = worlds.find(w => w.server === conf.lastWorld) || worlds[0];
-  const box = el("div", "bubble px", el("div", "cap", t("THE GAME LODGE · MINECRAFT")), el("h2", "", w ? w.name : t("No worlds yet")));
+  const box = el("div", "bubble px", el("div", "cap", at && spaces.length > 1 ? at.name : t("THE GAME LODGE · MINECRAFT")), el("h2", "", w ? w.name : t("No worlds yet")));
   if (w) box.append(el("p", "", inside(w)), playButton(w)); else box.append(el("p", "", t("Ask the camp's owner to add you.")));
   if (worlds.length > 1) { const m = el("button", "link", t("All worlds ({0})", worlds.length)); m.style.color = "#7c2f2a"; m.onclick = () => go("worlds"); box.append(m); }
   pins.push(pin("lodge", box, el("div", "stem"), el("div", "stem")));
@@ -490,8 +543,8 @@ async function refresh() {
   if (state.screen !== "ready" || live || document.hidden) return;
   live = true;
   try {
-    const next = (await (await fetch("worlds")).json()).map(w => ({ ...w, names: w.names || [], checked: true }));
-    if (JSON.stringify(next) !== JSON.stringify(worlds)) { worlds = next; drawWorlds(); }
+    const next = (await (await fetch("spaces")).json()).map(s => ({ ...s, worlds: s.worlds.map(w => ({ ...w, names: w.names || [], checked: true })) }));
+    if (JSON.stringify(next) !== JSON.stringify(spaces) && !held) { spaces = next; drawWorlds(); }
   } catch {}
   live = false;
 }
@@ -517,7 +570,7 @@ function drawSkin() {
   else { f.fillStyle = "#8a7cf2"; f.fillRect(0, 0, 8, 3); f.fillStyle = "#d9a37c"; f.fillRect(0, 3, 8, 5); f.fillStyle = "#1b1838"; f.fillRect(1, 4, 2, 1); f.fillRect(5, 4, 2, 1); }
   const m = fresh ? "fresh" : mode;
   $("skintext").textContent = t(fresh ? "This is how it will look. Pick the arms that fit." : m === "wait" ? "Pick a skin on Ely.by:" : skin ? "Everyone in the camp sees this one. Want another?" : "You have no skin yet. Get one:");
-  $("skinnew").hidden = $("skinsave").hidden = m !== "fresh"; $("skinold").hidden = m !== ""; $("skinnick").hidden = m !== "nick" && m !== "elynick"; $("skinwait").hidden = m !== "wait"; $("reset").hidden = !skin || !linked;
+  $("skinnew").hidden = $("skinsave").hidden = m !== "fresh"; $("skinold").hidden = m !== ""; $("skinnick").hidden = m !== "nick"; $("checkway").hidden = !linked; $("skinwait").hidden = m !== "wait"; $("reset").hidden = !skin || !linked;
   $("noskin").hidden = !known || !!skin; $("turn").disabled = !s;
   $("wide").setAttribute("aria-pressed", !!fresh && !fresh.slim); $("slim").setAttribute("aria-pressed", !!fresh && fresh.slim);
 }
@@ -534,18 +587,20 @@ async function loadSkin() {
   const e = await ely(); if (e) { linked = e.found; drawSkin(); }
 }
 $("turn").onclick = () => { back = !back; drawSkin(); };
-$("upload").onclick = () => $("file").click();
+$("upload").onclick = $("pickfile").onclick = () => $("file").click();
 $("file").onchange = async () => {
-  const f = $("file").files[0]; $("file").value = ""; if (!f) return;
+  const f = $("file").files[0]; $("file").value = ""; if (f) tryOn(f);
+};
+async function tryOn(f) {
   skinError("");
   try {
     const img = await picture(f);
     if (img.width !== 64 || img.height !== 64 && img.height !== 32) return skinError(t("This picture is {0}x{1}. A skin is 64x64.", img.width, img.height));
     const c = el("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
     fresh = { img, file: f, slim: img.height === 64 && g.getImageData(54, 20, 1, 1).data[3] === 0 }; // у узких рук этот столбец пуст
-    drawSkin();
+    watch++; mode = ""; drawSkin();
   } catch { skinError(t("This is not a PNG picture.")); }
-};
+}
 $("wide").onclick = () => { fresh.slim = false; drawSkin(); };
 $("slim").onclick = () => { fresh.slim = true; drawSkin(); };
 $("drop").onclick = () => { fresh = null; skinError(""); drawSkin(); };
@@ -556,59 +611,43 @@ $("save").onclick = async () => {
   $("save").disabled = false; skinError(e); if (e) return;
   skin = { img: fresh.img, slim: fresh.slim }; fresh = null; known = true; mode = ""; drawSkin(); toast(t("New skin is on. If you are in the game, rejoin the world."));
 };
-// Аккаунт, созданный через Ely.by, связан с ним сам. Для аккаунта лагеря
-// спрашиваем ник на Ely.by и копируем скин оттуда: elyNick не пустой.
-let elyNick = "", linked = true;
-const ely = async nick => { try { const r = await fetch("elyskin" + (nick ? "?name=" + encodeURIComponent(nick) : "")); return r.ok ? await r.json() : null; } catch { return null; } };
+// Каталог - это сайт Ely.by. Скин приходит оттуда двумя путями: человек скачал
+// картинку (увидим её в папке загрузок) или нажал галочку, если его аккаунт связан с Ely.by.
+let linked = true;
+const ely = async () => { try { const r = await fetch("elyskin"); return r.ok ? await r.json() : null; } catch { return null; } };
 async function fromEly(b) { // надеть то, что сейчас надето на Ely.by
-  if (b) b.disabled = true; const e = await (elyNick ? ask("wearely", { name: elyNick }) : ask("resetskin")); if (b) b.disabled = false; skinError(e);
+  if (b) b.disabled = true; const e = await ask("resetskin"); if (b) b.disabled = false; skinError(e);
   if (e) return;
   watch++; mode = ""; skin = null; await loadSkin(); drawSkin();
   toast(t(skin ? "Your Ely.by skin is on. If you are in the game, rejoin the world." : "Your Ely.by skin will be here in about 5 minutes."));
 }
-$("reset").onclick = () => { elyNick = ""; fromEly($("reset")); }; $("picked").onclick = () => fromEly($("picked"));
-async function openCatalog(before) { // before - что надето сейчас, до каталога
-  const mine = ++watch; mode = "wait"; skinError(""); drawSkin();
-  const e = await ask("elyskins"); if (e) skinError(e);
-  for (let i = 0; i < 300 && mine === watch; i++) { // 20 минут
-    await new Promise(r => setTimeout(r, 4000));
-    if (mine !== watch) return;
-    const now = await ely(elyNick);
-    if (now && now.found && now.key !== before && now.key.trim() && mine === watch) return fromEly();
-  }
-}
-const askNick = kind => {
-  mode = kind; skinError("");
-  $("snlabel").textContent = t(kind === "nick" ? "YOUR MINECRAFT NICKNAME" : "YOUR ELY.BY NICKNAME");
-  $("snfind").textContent = t(kind === "nick" ? "SHOW IT" : "OPEN THE CATALOG");
-  $("snhelp").hidden = kind === "nick"; $("sn").value = kind === "nick" ? "" : elyNick; drawSkin(); $("sn").focus();
-};
+$("reset").onclick = () => fromEly($("reset"));
 $("catalog").onclick = async () => {
-  $("catalog").disabled = true; skinError(""); const now = await ely(); $("catalog").disabled = false;
-  if (!now) return skinError(t("Can't look that up right now. Try again."));
-  linked = now.found;
-  if (!linked) return askNick("elynick");
-  elyNick = ""; openCatalog(now.key);
+  const mine = ++watch; mode = "wait"; skinError(""); drawSkin();
+  const first = ely(), e = await ask("elyskins"); if (e) skinError(e);
+  const before = await first; if (before) { linked = before.found; if (mine === watch) drawSkin(); }
+  for (let i = 1; i < 600 && mine === watch; i++) { // 20 минут
+    await new Promise(r => setTimeout(r, 2000));
+    if (mine !== watch) return;
+    try { const r = await fetch("downloaded"); if (r.status === 200 && mine === watch) { const b = await r.blob(); if (mine === watch) return tryOn(b); } } catch {}
+    if (!linked || !before || i % 2) continue;
+    const now = await ely();
+    if (now && now.found && now.key !== before.key && now.key.trim() && mine === watch) return fromEly();
+  }
 };
 $("again").onclick = () => ask("elyskins");
 $("waitback").onclick = $("snback").onclick = () => { watch++; mode = ""; skinError(""); drawSkin(); };
-$("bynick").onclick = () => askNick("nick");
+const askNick = () => { mode = "nick"; skinError(""); $("sn").value = ""; drawSkin(); $("sn").focus(); };
+$("bynick").onclick = askNick;
 $("skinnick").onsubmit = async e => {
   e.preventDefault(); const name = $("sn").value.trim(); if (!name) return;
   const no = t("Can't look that up right now. Try again.");
   $("snfind").disabled = true; skinError("");
   try {
-    if (mode === "elynick") {
-      const now = await ely(name);
-      if (!now) skinError(no);
-      else if (!now.found) skinError(t("There is no {0} on Ely.by. Check the spelling.", name));
-      else { elyNick = name; openCatalog(now.key); }
-    } else {
-      const r = await fetch("skinof?name=" + encodeURIComponent(name));
-      if (r.status === 204) skinError(t("No skin found for {0}. Check the spelling.", name));
-      else if (!r.ok) skinError(no);
-      else { const file = await r.blob(); fresh = { img: await picture(file), file, slim: r.headers.get("X-Model") === "slim" }; drawSkin(); }
-    }
+    const r = await fetch("skinof?name=" + encodeURIComponent(name));
+    if (r.status === 204) skinError(t("No skin found for {0}. Check the spelling.", name));
+    else if (!r.ok) skinError(no);
+    else { const file = await r.blob(); fresh = { img: await picture(file), file, slim: r.headers.get("X-Model") === "slim" }; drawSkin(); }
   } catch { skinError(no); }
   $("snfind").disabled = false;
 };
@@ -616,6 +655,7 @@ $("getskin").onclick = () => go("profile");
 
 /* ---- настройки ---- */
 function drawSettings() {
+  const size = conf.size || 100; $("sizeout").textContent = size + "%"; $("sizetext").textContent = t("It also grows with the window."); $("smaller").disabled = size <= 70;
   rest();
   for (const b of all("[data-set]")) b.setAttribute("aria-checked", !!conf[b.dataset.set]);
   $("mem").textContent = conf.memory ? t("{0} GB", conf.memory / 1024) : t("AUTO");
@@ -628,6 +668,11 @@ async function change(part) {
   const e = await ask("settings", part); if (e) { conf = before; drawSettings(); toast(e); }
 }
 for (const b of all("[data-set]")) b.onclick = () => change({ [b.dataset.set]: !conf[b.dataset.set] });
+const grow = by => { change({ size: Math.min(150, Math.max(70, (conf.size || 100) + by)) }); resize(); };
+const showLens = () => { const by = lens.n - lens.usual; $("camout").textContent = by ? (by > 0 ? "+" : "") + by : t("AUTO"); $("farther").disabled = lens.n <= lens.cover; $("closer").disabled = by >= 5; };
+const move = by => { change({ camera: Math.min(5, Math.max(-3, lens.n - lens.usual + by)) }); layout(); };
+$("closer").onclick = () => move(1); $("farther").onclick = () => move(-1);
+$("smaller").onclick = () => grow(-10); $("bigger").onclick = () => grow(10);
 $("more").onclick = () => change({ memory: conf.memory ? conf.memory + 1024 : 2048 });
 $("less").onclick = () => change({ memory: conf.memory > 2048 ? conf.memory - 1024 : 0 });
 for (const b of all("[data-ask]")) b.onclick = async () => { const e = await ask(b.dataset.ask); if (e) toast(e); };
@@ -639,7 +684,7 @@ function go(name) {
   for (const b of all("[data-tab]")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   layout();
 }
-for (const b of all("[data-tab]")) b.onclick = () => { go(b.dataset.tab); if (tab === "mods" || tab === "admin") loadMods(); };
+for (const b of all("[data-tab]")) b.onclick = () => { go(b.dataset.tab); if (tab === "mods" || tab === "admin") loadMods(); if (tab === "admin") loadAdmin(); };
 
 const greet = h => $("daytime").textContent = t(h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
 async function draw(s) {
@@ -665,11 +710,11 @@ async function draw(s) {
     const h = new Date().getHours(), who = $("nick").textContent;
     greet(h);
     $("hello").textContent = $("nick").textContent = s.name;
-    if (who !== s.name) { skin = fresh = null; known = false; mode = elyNick = ""; linked = true; watch++; tab = "camp"; }
+    if (who !== s.name) { skin = fresh = null; known = false; mode = ""; linked = true; watch++; tab = "camp"; }
     try { conf = await (await fetch("settings")).json(); } catch {}
-    const old = Object.fromEntries(worlds.map(w => [w.server, w]));
-    worlds = (s.worlds || []).map(w => ({ names: [], ...old[w.server], ...w }));
-    drawSettings(); drawSkin(); drawWorlds(); refresh(); loadSkin(); loadAdmin(); loadMods();
+    const old = Object.fromEntries(spaces.flatMap(x => x.worlds).map(w => [w.server, w]));
+    spaces = (s.spaces || []).map(x => ({ ...x, worlds: x.worlds.map(w => ({ names: [], ...old[w.server], ...w })) }));
+    drawSettings(); resize(); drawSkin(); drawWorlds(); refresh(); loadSkin(); loadAdmin(); loadMods();
   }
   go(tab);
   if (!ready) all(`[data-screen="${s.screen}"] button`)[0]?.focus();
@@ -743,73 +788,441 @@ async function speak(to) {
   lang = to; conf.lang = to; drawLang(); $("n").oninput(); $("local").textContent = t($("form").hidden ? "I have a camp account" : "Back");
   await ask("settings", { lang: to }); // сообщения самой программы переведёт она
   if (state.screen === "browser") guide();
-  if (state.screen === "ready") { drawEdit(); drawMods(); greet(new Date().getHours()); if (mode.endsWith("nick")) askNick(mode); drawSettings(); drawSkin(); drawWorlds(); }
+  if (state.screen === "ready") { drawCamp(); shelves = {}; drawMods(); greet(new Date().getHours()); drawSettings(); drawSkin(); drawWorlds(); }
 }
 for (const b of all("[data-lang]")) b.onclick = () => speak(b.dataset.lang);
-/* ---- управление мирами: список целиком правится здесь и уходит на панель одной кнопкой ---- */
-let edit = [], campers = [], dirty = false;
-async function loadAdmin() {
-  if (dirty) return; // не затирать то, что ещё не сохранено
-  let a = {}; try { a = await (await fetch("admin")).json(); } catch {}
-  const yes = Array.isArray(a.worlds); $("adminbtn").hidden = !yes;
-  if (!yes) { if (tab === "admin") go("camp"); return; }
-  edit = a.worlds; campers = a.campers || []; drawEdit();
-}
-const touch = () => { dirty = true; $("saveworlds").disabled = false; $("adminerr").hidden = true; };
-function drawEdit() {
-  $("saveworlds").disabled = !dirty;
-  const field = (name, w, key, max, hint) => {
-    const i = el("input", "px inp"); i.value = w[key]; i.maxLength = max; i.placeholder = hint; i.spellcheck = false; i.autocomplete = "off";
-    i.oninput = () => { w[key] = i.value; touch(); };
-    return el("label", "", t(name), i);
-  };
-  $("edit").replaceChildren(...edit.map(w => {
-    const all2 = [["EVERYONE", true], ["ONLY CHOSEN", false]].map(([n, v]) => { const b = el("button", "px", t(n)); b.setAttribute("aria-pressed", w.all === v); b.onclick = () => { w.all = v; touch(); drawEdit(); }; return b; });
-    const del = el("button", "btn px bad", t("REMOVE")); del.onclick = () => { edit = edit.filter(x => x !== w); touch(); drawEdit(); };
-    const card = el("div", "card px", el("div", "fields", field("NAME", w, "name", 40, t("New world")), field("ADDRESS", w, "server", 80, "node1.dev.khandev.xyz:25566")),
-      el("div", "row", el("span", "", t("Who sees it")), el("div", "pick px", ...all2), el("span", "grow"), del));
-    if (!w.all) {
-      const has = n => w.players.some(p => p.toLowerCase() === n.toLowerCase());
-      const names = [...campers, ...w.players.filter(p => !campers.some(c => c.toLowerCase() === p.toLowerCase()))];
-      const add = el("input", "px"); add.placeholder = t("Nickname + Enter"); add.maxLength = 16; add.spellcheck = false; add.setAttribute("aria-label", t("Nickname + Enter"));
-      add.onkeydown = e => {
-        if (e.key !== "Enter") return;
-        const n = add.value.trim(); if (!/^[A-Za-z0-9_]{1,16}$/.test(n)) return adminError(t("Only English letters, digits and _"));
-        if (!has(n)) w.players.push(n); touch(); drawEdit();
-        $("edit").children[edit.indexOf(w)].querySelector(".chips input").focus();
-      };
-      card.append(el("div", "chips", ...names.map(n => {
-        const b = el("button", "chip px", n); b.setAttribute("aria-pressed", has(n));
-        b.onclick = () => { w.players = has(n) ? w.players.filter(p => p.toLowerCase() !== n.toLowerCase()) : [...w.players, n]; b.setAttribute("aria-pressed", has(n)); touch(); };
-        return b;
-      }), add));
-    }
-    return card;
-  }), el("p", "dim", t("This list decides who sees a world in LANCamp. To keep strangers out, also turn on the whitelist on the server itself.")));
-}
-const adminError = text => { $("adminerr").textContent = text; $("adminerr").hidden = !text; };
-$("addworld").onclick = () => {
-  edit.push({ name: "", server: "", all: true, players: [] }); touch(); drawEdit();
-  const c = $("edit").children[edit.length - 1]; c.scrollIntoView({ block: "center" }); c.querySelector("input").focus();
+/* ---- управление лагерем: пространства, миры в них и сервер каждого мира ---- */
+let camp = null, spot = { page: "list" }, campError = "", drawn = "", detail = null, draft = {};
+const GB = n => t("{0} GB", Math.round(n / 1024 * 10) / 10);
+const button = (text, cls, act) => { const b = el("button", "btn px" + (cls ? " " + cls : ""), t(text)); b.onclick = () => act(b); return b; };
+const linkButton = (text, act) => { const b = el("button", "link", t(text)); b.onclick = act; return b; };
+const input = (value, max, hint, on) => { const i = el("input", "px inp"); i.value = value; i.maxLength = max; i.placeholder = hint; i.setAttribute("aria-label", hint); i.spellcheck = false; i.autocomplete = "off"; if (on) i.oninput = () => on(i.value); return i; };
+const choose = (list, now, act, wide) => { // список: [значение, подпись]
+  const p = el("div", "pick px" + (list.length > 3 ? " four" : list.length > 2 ? " three" : ""));
+  p.append(...list.map(([v, name]) => { const b = el("button", "px", name); b.setAttribute("aria-pressed", v === now); b.onclick = () => act(v); return b; })); return p;
 };
-$("saveworlds").onclick = async () => {
-  $("saveworlds").disabled = true;
-  const e = await ask("admin", { worlds: edit }); adminError(e);
-  if (e) return $("saveworlds").disabled = false;
-  dirty = false; toast(t("Saved. Your friends will see it in a few seconds.")); loadAdmin(); refresh();
-};
+const labeled = (name, ...kids) => el("div", "lab", el("div", "cap", t(name)), ...kids);
+const typing = () => { const a = document.activeElement; return a && $("edit").contains(a) && (a.tagName === "INPUT" || a.tagName === "SELECT"); };
 
-/* ---- моды: одобренный список с выключателями, у админа - поиск и одобрение ---- */
-const GROUPS = { speed: "Speed", look: "Looks and shaders", handy: "Handy things", other: "Other" };
-let group = ""; // пусто - все
-let mods = null, found = [], part = "worlds", kind = "mod";
+async function loadAdmin(fresh) {
+  if (state.screen !== "ready") return;
+  let a; try { a = await (await fetch("camp" + (fresh ? "?fresh" : ""))).json(); } catch { return; }
+  if (a.admin === false) { $("adminbtn").hidden = true; camp = null; if (tab === "admin") go("camp"); return; }
+  if (a.spaces) { camp = a; campError = campError.sticky ? campError : ""; $("adminbtn").hidden = false; }
+  else if (!camp) { if ($("adminbtn").hidden) return; campError = a.error; }
+  settle(); if (!held && !typing()) drawCamp();
+}
+async function loadDetail() {
+  if (spot.page !== "world") return;
+  const { id, tab: sub } = spot, w = worldNow(); if (!w || w.stage && sub) return;
+  let d; try { d = await (await fetch("campworld?" + new URLSearchParams({ id, tab: sub === "settings" ? "" : sub || "" }))).json(); } catch { return; }
+  if (spot.id !== id || spot.tab !== sub) return;
+  if (d.error) { if (!detail) { campError = d.error; drawCamp(true); } return; }
+  detail = { id, tab: sub, ...d }; drawLog(); if (!held && !typing()) drawCamp();
+}
+let beat = 0;
+setInterval(() => {
+  if (tab !== "admin" || part !== "spaces" || state.screen !== "ready" || document.hidden) return;
+  beat++; loadAdmin();
+  if (spot.page === "world" && (!spot.tab || spot.tab === "players" && beat % 2 || spot.tab === "map" && detail && detail.work && detail.work.stage)) loadDetail();
+}, 4000);
+const worldNow = () => camp && camp.spaces.flatMap(s => s.worlds).find(w => w.id === spot.id);
+
+// op отправляет одну правку. Ответ с ошибкой показываем сверху, список перечитываем в любом случае.
+async function op(b, data, done) {
+  const text = b && b.textContent; if (b) { b.disabled = true; b.textContent = t("WAIT…"); }
+  let r; try { r = await post("camp", data); } catch { r = { error: t("Something went wrong. Try again.") }; }
+  if (b) { b.disabled = false; b.textContent = text; }
+  campError = r.error ? Object.assign(new String(r.error), { sticky: true }) : "";
+  if (!r.error && done) done(r);
+  await loadAdmin(true); if (!r.error) refresh();
+  if (r.error || !typing()) drawCamp(true);
+  return r;
+}
+
+/* Правки на странице копятся в dirt и уходят только по кнопке "Сохранить". */
+let dirt = {}, waiting = null; // waiting - куда человек хотел уйти, не сохранив
+const dirty = () => Object.keys(dirt).length > 0, val = (k, was) => k in dirt ? dirt[k] : was;
+function put(k, v, was, redraw) { if (JSON.stringify(v) === JSON.stringify(was)) delete dirt[k]; else dirt[k] = v; waiting = null; if (redraw) drawCamp(true); else drawSave(); }
+function walk(to, sure) {
+  if (dirty() && !sure) { waiting = to; return drawSave(); }
+  dirt = {}; waiting = null; asking = ""; spot = to; campError = ""; detail = null; drawCamp(true); $("edit").scrollTop = 0; if (to.page === "world") loadDetail();
+}
+const homeOf = { space: () => ({ page: "list" }), new: () => ({ page: "space", space: spot.space }), add: () => ({ page: "space", space: spot.space }), world: () => ({ page: "space", space: spot.space }) };
+const goBack = () => walk(homeOf[spot.page]());
+async function save(b) {
+  const { memory, ...rest } = dirt, to = waiting, id = spot.id; let r = {};
+  if (Object.keys(rest).length) r = await op(b, spot.page === "space" ? { op: "space.set", space: spot.space, ...rest } : { op: "world.set", id, ...rest });
+  if (!r.error && memory) r = await op(b, { op: "world.size", id, memory });
+  if (r.error) return;
+  if (rest.space) spot.space = rest.space;
+  dirt = {}; waiting = null; toast(t(memory ? "Saved. Restart the world when nobody plays." : "Saved."));
+  if (to) walk(to, true); else drawCamp(true);
+}
+function drawSave() {
+  const bar = $("keep"), inside = part === "spaces" && camp, page = inside ? spot.page : "", mine = page === "space" || page === "world" && spot.tab === "settings";
+  bar.hidden = !mine && page !== "new" && page !== "add"; if (bar.hidden) return;
+  bar.classList.toggle("ask", !!waiting);
+  if (!mine) return bar.replaceChildren(el("div", "grow"), button("CANCEL", "", goBack), page === "new" ? button("CREATE THE WORLD", "go", createWorld) : button("ADD", "go", addWorld));
+  const ok = button("SAVE", "go", save), no = button(waiting ? "DON'T SAVE" : "UNDO", "", () => { const to = waiting; dirt = {}; waiting = null; if (to) walk(to, true); else drawCamp(true); });
+  ok.disabled = no.disabled = !dirty();
+  bar.replaceChildren(el("div", "grow", t(waiting ? "Save the changes before you go?" : dirty() ? "There are unsaved changes" : "Everything is saved")), no, ok);
+}
+
+const STATES = { running: ["on", "On"], starting: ["busy", "Turning on…"], stopping: ["busy", "Turning off…"], offline: ["", "Off"], gone: ["off", "Deleted in Pelican"] };
+function stateOf(w) {
+  const m = moving[w.id]; if (m) return m.done ? m.how === "off" ? ["", t("Off")] : ["on", t("On")] : ["busy", t(MOVES[m.how].now) + "…"];
+  if (w.stage) return w.error ? ["off", t("Not finished")] : ["busy", t("Being built…")];
+  if (resting(w)) return ["", t("Off")];
+  if (w.state === "unknown") return w.online ? ["on", t("On")] : ["", t(w.linked ? "Pelican doesn't know" : "Not answering")];
+  const [cls, text] = STATES[w.state] || ["", "Off"]; return [cls, t(text)];
+}
+const stateTag = w => { const [cls, text] = stateOf(w); return el("div", "state " + cls, text + (w.online && !moving[w.id] ? " · " + t("{0} of {1}", w.players, w.max) : "")); };
+
+/* Включение и выключение. Отвечаем на нажатие сразу, полоса идёт по обычному времени, а
+   "готово" говорим, только когда сервер правда ответил. Не вышло - показываем ошибку. */
+const wentOut = {}; // мир уже погас, а Pelican узнает об этом секунд через двадцать
+const resting = w => w.state === "stopping" && !w.online && wentOut[w.id];
+const moving = {}, usual = { on: 26, off: 7, again: 32 }; // сколько секунд это обычно занимает, уточняется по ходу
+const MOVES = { on: { op: "start", now: "Turning on", done: "The world is on. Come in!" }, off: { op: "stop", now: "Turning off", done: "The world is off." }, again: { op: "restart", now: "Restarting", done: "The world is back. Come in!" } };
+function phase(m) {
+  const s = (Date.now() - m.at) / 1000;
+  if (m.done) return MOVES[m.how].done;
+  if (m.how === "off" || m.how === "again" && !m.gone) return s < 2 ? "Telling the players goodbye…" : "Saving the world…";
+  return s < 4 && m.how === "on" ? "Waking the server up…" : s < usual[m.how] * 1.6 ? "Loading the world…" : "Almost there, big worlds take longer…";
+}
+async function turn(w, how) {
+  moving[w.id] = { how, at: Date.now() }; if (how !== "off") delete stale[w.id]; drawCamp(true);
+  const r = await op(null, { op: "world." + MOVES[how].op, id: w.id });
+  if (r.error) { delete moving[w.id]; drawCamp(true); }
+}
+function settle() { // сверяем то, что показываем, с тем, что есть
+  for (const [id, m] of Object.entries(moving)) {
+    const w = camp && camp.spaces.flatMap(s => s.worlds).find(w => w.id === id), s = (Date.now() - m.at) / 1000;
+    if (!w) { delete moving[id]; continue; }
+    if (m.done) continue;
+    if (!w.online) m.gone = true;
+    const ok = m.how === "on" ? w.online : m.how === "off" ? !w.online && w.state !== "running" : w.online && m.gone;
+    if (ok && s > 1.5) {
+      usual[m.how] = Math.min(90, Math.max(4, (usual[m.how] + s) / 2)); m.done = Date.now(); if (m.how === "off") wentOut[id] = m.done; else delete wentOut[id];
+      setTimeout(() => { delete moving[id]; if (!typing()) drawCamp(true); }, 3000); if (!typing()) drawCamp(true);
+    } else if (m.how !== "off" && s > 35 && w.state === "offline" || s > 240) {
+      delete moving[id]; campError = Object.assign(new String(t(m.how === "off" ? "{0} doesn't turn off. Try again, or stop it in Pelican." : "{0} didn't turn on. The end of the console usually shows why.", w.name)), { sticky: true });
+      drawCamp(true);
+    }
+  }
+}
+setInterval(() => { if (Object.values(moving).some(m => !m.done)) { loadAdmin(); for (const p of document.querySelectorAll("[data-move]")) { const m = moving[p.dataset.move]; if (m) p.textContent = t(phase(m)); } } }, 1000);
+function moveBar(m) { // анимация продолжается с того же места, даже если страницу перерисовали
+  const bar = el("div", m.done ? "full" : ""), box = el("div", "mem px run" + (m.done ? " done" : ""), bar);
+  if (!m.done) { bar.style.animationDuration = usual[m.how] * 2.2 + "s"; bar.style.animationDelay = (m.at - Date.now()) / 1000 + "s"; }
+  return box;
+}
+function moveStrip(w) {
+  const m = moving[w.id]; if (!m) return "";
+  const text = el("p", "", t(phase(m))); text.dataset.move = w.id;
+  return el("div", "strip" + (m.done ? " done" : ""), el("div", "row", text), moveBar(m));
+}
+function power(w) {
+  const m = moving[w.id];
+  if (m && !m.done) { const b = button(MOVES[m.how].now, "", () => {}); b.disabled = true; b.classList.add("busy"); b.append(el("i", ""), el("i", ""), el("i", "")); return b; }
+  if (w.stage || !w.linked) return "";
+  if (m ? m.how === "off" : w.state === "offline" || resting(w)) { const b = button("TURN ON", "go", () => turn(w, "on")); b.disabled = !!m || w.state !== "offline" && Date.now() - wentOut[w.id] < 8000; return b; }
+  if (m || w.state === "running") return button("TURN OFF", "", () => turn(w, "off"));
+  const b = button(w.state === "stopping" ? "Turning off" : w.state === "starting" ? "Turning on" : "WAIT…", "", () => {}); b.disabled = true; b.classList.add("busy"); b.append(el("i", ""), el("i", ""), el("i", "")); return b;
+}
+
+const SUBS = [["", "Overview"], ["players", "Players"], ["plugins", "Plugins"], ["map", "Map"], ["settings", "Settings"]];
+function drawHead(sp, w) {
+  const inside = part === "spaces" && camp && spot.page !== "list" && sp, head = $("ahead"), b = button("BACK", "back", goBack); b.prepend(icon("back"));
+  const cap = w || spot.page === "new" || spot.page === "add" ? sp && sp.name : t("SPACE"), title = w ? w.name : spot.page === "new" ? t("New world") : spot.page === "add" ? t("A server that already runs") : sp && sp.name;
+  $("strip").replaceChildren(w ? moveStrip(w) : "");
+  $("parts").hidden = !!inside; $("subs").hidden = !w || !!w.stage || !w.linked;
+  head.replaceChildren(...inside ? [b, el("div", "grow", el("div", "cap", cap), el("h1", "", title)), ...w ? [stateTag(w), power(w)] : []] : [el("div", "", el("div", "cap", t("FOR THE CAMP'S ADMIN")), el("h1", "", t("Manage the camp")))]);
+  if (!$("subs").hidden) $("subs").replaceChildren(...SUBS.map(([v, n]) => { const c = el("button", "chip px", t(n)); c.setAttribute("aria-pressed", (spot.tab || "") === v); c.onclick = () => (spot.tab || "") !== v && walk({ ...spot, tab: v }); return c; }));
+}
+function drawCamp(force) {
+  if (part !== "spaces") { drawHead(); return drawSave(); }
+  if (!camp && !campError) return;
+  const key = JSON.stringify([camp, spot, String(campError), detail && { ...detail, console: 0 }, lang, asking, file, moving]);
+  if (key === drawn && !force) return;
+  drawn = key;
+  const top = $("edit").scrollTop, log = $("edit").querySelector(".log"), low = !log || log.scrollTop + log.clientHeight > log.scrollHeight - 30, was = log && log.scrollTop;
+  const kids = [];
+  if (campError) kids.push(el("div", "err px", String(campError)));
+  if (camp && camp.panel) kids.push(el("div", "err px", t(camp.panel)));
+  const w = spot.page === "world" && worldNow(), sp = camp && camp.spaces.find(s => w ? s.worlds.includes(w) : s.id === spot.space);
+  if (w) spot.space = sp.id;
+  const known = sp && (spot.page !== "world" || w), page = known ? spot.page : "list";
+  kids.push(...!camp ? [] : page === "world" ? worldPage(sp, w) : page === "new" ? newPage() : page === "add" ? addPage() : page === "space" ? spacePage(sp) : listPage());
+  drawHead(known && sp, known && w); $("edit").replaceChildren(...kids); $("edit").scrollTop = top; drawSave();
+  drawLog(); const now = $("edit").querySelector(".log"); if (now) now.scrollTop = low ? now.scrollHeight : was;
+}
+
+function listPage() {
+  const rows = camp.spaces.map(s => {
+    const open = el("button", "open grow", el("h2", "", s.name), el("div", "people", s.all ? t("Open to the whole camp") : s.members.length ? s.members.join(", ") : t("Nobody is here yet"))); open.onclick = () => walk({ page: "space", space: s.id });
+    const card = paint(el("div", "card px", el("div", "camp", tent(), open, button("OPEN", "", () => walk({ page: "space", space: s.id })))), s.color);
+    card.append(...s.worlds.map(w => worldRow(s, w)), el("div", "row", button("NEW WORLD", s.worlds.length ? "" : "go", () => { draft = {}; walk({ page: "new", space: s.id }); })));
+    return card;
+  });
+  const name = input("", 40, t("Name of the new space"));
+  const make = b => { if (!name.value.trim()) return name.focus(); const n = name.value; name.value = ""; name.blur(); op(b, { op: "space.add", name: n }, r => walk({ page: "space", space: r.id })); };
+  name.onkeydown = e => { if (e.key === "Enter") make(add); };
+  const add = button("CREATE", "go", make), out = [];
+  if (!rows.length) out.push(el("p", "dim", t("A space is a group of friends with their own worlds. Each person sees only the spaces they are in.")));
+  out.push(...rows, el("div", "card px", el("div", "cap", t("NEW SPACE")), el("div", "said", name, add)));
+  if (camp.loose.length && camp.spaces.length) out.push(el("div", "card px", el("div", "cap", t("SERVERS WITHOUT A SPACE")), el("p", "dim", t("They run in Pelican, but nobody sees them here. Pick a space.")),
+    ...camp.loose.map(l => el("div", "wrow", el("div", "grow", l.name + " · " + l.port), el("div", "chips", ...camp.spaces.map(s => { const b = el("button", "chip px", s.name); b.onclick = () => op(null, { op: "world.add", space: s.id, panel: l.id }); return b; }))))));
+  if (camp.machine) out.push(machine());
+  return out;
+}
+function machine() {
+  const m = camp.machine, bar = el("div", ""), box = el("div", "mem px", bar); bar.style.width = Math.min(100, m.busy / m.total * 100) + "%";
+  return el("div", "card px", el("div", "row", el("div", "cap grow", t("MACHINE") + " · " + m.name), el("span", "", t("{0} of {1} GB in use", Math.round(m.busy / 102.4) / 10, Math.round(m.total / 102.4) / 10))), box,
+    el("p", "dim", t(m.unlimited ? "One of the worlds has no memory limit. Open it and pick a size, or it can take the whole machine." : "Only worlds that are on use memory. Turn off the ones nobody plays.")));
+}
+function worldRow(s, w) {
+  const open = el("button", "open grow", el("b", "", w.name), stateTag(w)); open.onclick = () => walk({ page: "world", space: s.id, id: w.id });
+  const row = el("div", "wrow", open, w.names.length && !moving[w.id] ? el("div", "people", w.names.join(", ")) : "", power(w));
+  return moving[w.id] ? el("div", "", row, moveStrip(w)) : row;
+}
+
+function spacePage(s) {
+  const members = val("members", s.members), all = val("all", s.all);
+  const name = input(val("name", s.name), 40, t("Name"), v => put("name", v, s.name));
+  const dots = el("div", "dots", ...COLORS.map((_, i) => { const b = paint(el("button", "px", icon("tent")), i); b.setAttribute("aria-label", t("Color {0}", i + 1)); b.setAttribute("aria-pressed", i === val("color", s.color)); b.onclick = () => put("color", i, s.color, true); return b; }));
+  const who = el("div", "card px", el("div", "row", el("div", "cap grow", t("WHO IS HERE")), choose([[false, t("ONLY CHOSEN")], [true, t("EVERYONE")]], all, v => put("all", v, s.all, true))));
+  if (all) who.append(el("p", "dim", t("Anyone who signs in to LANCamp gets into this space and its worlds.")));
+  else {
+    const has = n => members.some(p => p.toLowerCase() === n.toLowerCase()), sameSet = m => m.length === s.members.length && m.every(n => s.members.includes(n));
+    const set = m => put("members", sameSet(m) ? s.members : m, s.members, true);
+    const add = el("input", "px"); add.placeholder = t("Nickname + Enter"); add.maxLength = 16; add.spellcheck = false; add.setAttribute("aria-label", t("Nickname + Enter"));
+    add.onkeydown = e => {
+      if (e.key !== "Enter") return;
+      const n = add.value.trim(); if (!n) return;
+      campError = /^[A-Za-z0-9_]{1,16}$/.test(n) ? "" : t("Only English letters, digits and _"); if (campError) return drawCamp(true);
+      if (has(n)) drawCamp(true); else set([...members, n]);
+      $("edit").querySelector(".chips input")?.focus();
+    };
+    const news = members.filter(m => !camp.campers.some(c => c.toLowerCase() === m.toLowerCase()));
+    who.append(el("div", "chips", ...[...camp.campers, ...news].map(n => {
+      const b = el("button", "chip px", n); b.setAttribute("aria-pressed", has(n));
+      b.onclick = () => set(has(n) ? members.filter(p => p.toLowerCase() !== n.toLowerCase()) : [...members, n]);
+      return b;
+    }), add));
+    if (news.length) who.append(el("p", "dim", t("Haven't signed in to LANCamp yet: {0}. The worlds will let them in as soon as they do.", news.join(", "))));
+  }
+  const out = [el("div", "fields", labeled("NAME", name), labeled("COLOR", dots)), who,
+    el("div", "card px", el("div", "cap", t("WORLDS")), ...s.worlds.map(w => worldRow(s, w)), el("div", "row", button("NEW WORLD", s.worlds.length ? "" : "go", () => { draft = {}; walk({ page: "new", space: s.id }); }), linkButton("Add a server that already runs", () => { draft = {}; walk({ page: "add", space: s.id }); })))];
+  if (!s.worlds.length) out.push(el("div", "row", button("REMOVE THE SPACE", "bad", b => op(b, { op: "space.remove", space: s.id }, () => walk({ page: "list" }, true)))));
+  return out;
+}
+
+const SIZES = [[2048, "Up to 3 people"], [3072, "Up to 6 people"], [4096, "Up to 10 people"], [6144, "Big build"]];
+const sizePick = (now, act) => choose(SIZES.map(([m]) => [m, GB(m)]), now, act);
+const MODES = [["survival", "SURVIVAL"], ["creative", "CREATIVE"], ["hardcore", "HARDCORE"]], HARD = [["peaceful", "PEACEFUL"], ["easy", "EASY"], ["normal", "NORMAL"], ["hard", "HARD"]];
+const need = () => { const i = $("edit").querySelector("input"); if (i) i.focus(); };
+function createWorld(b) {
+  const d = draft, space = spot.space; if (!d.name.trim()) return need();
+  op(b, { op: "world.create", space, name: d.name, memory: d.memory, mode: d.mode, difficulty: d.difficulty }, r => { draft = {}; walk({ page: "world", space, id: r.id }); });
+}
+function newPage() {
+  const d = draft = { memory: 3072, mode: "survival", difficulty: "normal", name: "", ...draft }, pick = k => v => { d[k] = v; drawCamp(true); };
+  const name = input(d.name, 40, t("For example: Island"), v => d.name = v); name.onkeydown = e => { if (e.key === "Enter") createWorld(); };
+  return [labeled("NAME", name),
+    labeled("SIZE", sizePick(d.memory, pick("memory")), el("p", "dim", t(SIZES.find(x => x[0] === d.memory)[1]) + ". " + t("You can change it later."))),
+    labeled("MODE", choose(MODES.map(([v, n]) => [v, t(n)]), d.mode, pick("mode"))), labeled("DIFFICULTY", choose(HARD.map(([v, n]) => [v, t(n)]), d.difficulty, pick("difficulty"))),
+    el("p", "dim", t("LANCamp does the rest: a port, the server, sign-in with camp accounts, a whitelist from this space and a backup every night.")),
+    el("p", "dim", t("Have a map of your own? Create the world first, then open its Map tab."))];
+}
+const addWorld = b => { const space = spot.space; op(b, { op: "world.add", space, name: draft.name || "", server: draft.server || "" }, () => { draft = {}; walk({ page: "space", space }); }); };
+function addPage() {
+  const d = draft, name = input(d.name || "", 40, t("New world"), v => d.name = v), addr = input(d.server || "", 80, "node1.dev.khandev.xyz:25566", v => d.server = v);
+  return [el("div", "fields", labeled("NAME", name), labeled("ADDRESS", addr)), el("p", "dim", t("If it lives in your Pelican, LANCamp finds it by the address and you can turn it on and off here."))];
+}
+
+const STEPS = [["port", "A free port"], ["install", "Installing the Minecraft server"], ["settings", "Settings, whitelist and backups"], ["start", "Turning it on"], ["wait", "Making the world"]];
+const ago = ms => { const m = Math.floor(ms / 60000), h = Math.floor(m / 60); return h >= 48 ? t("{0} d {1} h", Math.floor(h / 24), h % 24) : h ? t("{0} h {1} min", h, m % 60) : t("{0} min", m); };
+const when = at => new Date(at).toLocaleString(lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const MB = n => t("{0} MB", n < 1e7 ? Math.round(n / 104857.6) / 10 : Math.round(n / 1048576));
+function worldPage(s, w) {
+  if (w.stage) {
+    const at = STEPS.findIndex(x => x[0] === w.stage);
+    const card = el("div", "card px", el("h2", "", t(w.error ? "It stopped halfway" : "The world is being built")), el("ol", "todo", ...STEPS.map(([, text], i) => el("li", i < at ? "did" : i > at ? "" : w.error ? "bad" : "now", t(text)))),
+      w.error ? el("div", "err px", t(w.error)) : el("p", "dim", t("It takes a few minutes. You can close LANCamp, the camp finishes without you.")),
+      w.error ? el("div", "row", button("GO ON", "go", b => op(b, { op: "world.retry", id: w.id }))) : "");
+    return w.error ? [card, logCard(w), removeCard(s, w)] : [card];
+  }
+  if (!w.linked) return [el("div", "card px", el("p", "dim", t(w.panel && w.state !== "gone" ? "Can't see this server in Pelican right now." : w.state === "gone" ? "Somebody deleted this server in Pelican." : "This server isn't in your Pelican, so here you can only show it to friends.")), el("div", "addr px", w.server)), removeCard(s, w)];
+  const d = detail && detail.id === w.id && (detail.tab || "") === (spot.tab || "") ? detail : null;
+  return { players: playersPage, plugins: pluginsPage, map: mapPage, settings: settingsPage }[spot.tab]?.(s, w, d) || overPage(s, w, d);
+}
+function overPage(s, w, d) {
+  const last = d && d.backups.find(b => b.ready), tile = (cap, big, small) => el("div", "tile px", el("div", "cap", t(cap)), el("b", "", big), el("p", "", small)), on = w.state === "running";
+  return [el("div", "tiles", tile("STATE", stateOf(w)[1], on && w.uptime ? t("for {0}", ago(w.uptime)) : ""), tile("PLAYERS", w.online ? t("{0} of {1}", w.players, w.max) : "-", w.names.join(", ")),
+    tile("MEMORY", w.limit ? GB(w.limit) : t("No limit"), on && w.used ? t("in use {0} · CPU {1}%", GB(w.used / 1048576), Math.round(w.cpu)) : ""), tile("BACKUP", !d ? "…" : last ? when(last.at) : t("None yet"), d && d.backups.some(b => !b.ready) ? t("one is being made") : "")),
+    el("div", "row", on ? restart(w) : "", button("BACK UP NOW", "", b => op(b, { op: "world.backup", id: w.id }, () => { toast(t("The backup is on its way. The camp also makes one every night.")); setTimeout(loadDetail, 1500); })),
+      camp.url ? button("OPEN IN PELICAN", "", async () => { const e = await ask("panel", { url: camp.url + "/server/" + w.panel.slice(0, 8) }); if (e) toast(e); }) : ""), logCard(w)];
+}
+let stale = {}; // миры, где поменяли плагины и ещё не перезапустили
+const restart = (w, cls) => moving[w.id] ? "" : button("RESTART", cls || "", () => turn(w, "again"));
+
+function settingsPage(s, w) {
+  const home = val("space", s.id), guard = val("guard", w.guard);
+  return [labeled("NAME", input(val("name", w.name), 40, t("Name"), v => put("name", v, w.name))),
+    labeled("SIZE", sizePick(val("memory", w.limit), m => put("memory", m, w.limit, true)), el("p", "dim", t("Works after a restart."))),
+    el("div", "card px", el("div", "set", el("div", "", t("Let in only people of this space"), el("p", "", t(guard ? "LANCamp keeps the whitelist by itself. Names you added on the server by hand stay." : "Off: the whitelist lives on the server, you change it by hand."))), toggle(guard, t("Let in only people of this space"), v => put("guard", v, w.guard, true))),
+      el("div", "set", el("div", "", t("Address")), el("div", "addr px", w.server))),
+    camp.spaces.length < 2 ? "" : labeled("SPACE", el("div", "chips", ...camp.spaces.map(x => { const b = el("button", "chip px", x.name); b.setAttribute("aria-pressed", x.id === home); b.onclick = () => put("space", x.id, s.id, true); return b; }))),
+    removeCard(s, w)];
+}
+function removeCard(s, w) {
+  const home = () => walk({ page: "space", space: s.id }, true), box = el("div", "card px", el("div", "cap", t("REMOVE")));
+  if (!w.stage) box.append(el("div", "set", el("div", "", t("Take it out of the space"), el("p", "", t("Friends stop seeing it. The server and the world stay."))), button("TAKE OUT", "", b => op(b, { op: "world.unlist", id: w.id }, home))));
+  if (w.panel || w.stage) {
+    const typed = input("", 40, w.name), sure = button("DELETE FOREVER", "bad", b => op(b, { op: "world.delete", id: w.id, text: typed.value }, home)); sure.disabled = true;
+    typed.oninput = () => sure.disabled = typed.value.trim().toLowerCase() !== w.name.trim().toLowerCase();
+    box.append(el("div", "set", el("div", "", t("Delete it forever"), el("p", "", t("The world and all its backups are gone for good. Type its name to confirm."))), el("div", "said", typed, sure)));
+  }
+  return box;
+}
+function logCard(w) {
+  if (!w.panel) return "";
+  const line = input(draft.line || "", 500, t("Command, for example: say Hello"), v => draft.line = v), send = async b => { const text = line.value.trim(); if (!text) return; const r = await op(b, { op: "world.command", id: w.id, text }); if (!r.error) { draft.line = ""; line.value = ""; setTimeout(loadDetail, 700); } };
+  const go = button("SEND", "", send); line.onkeydown = e => { if (e.key === "Enter") send(go); };
+  const box = el("div", "log px"); box.setAttribute("tabindex", "0"); box.setAttribute("aria-label", t("Console"));
+  return el("div", "card px", el("div", "cap", t("CONSOLE")), box, el("div", "said", line, go));
+}
+function drawLog() {
+  const box = $("edit").querySelector(".log"); if (!box) return;
+  const text = detail && detail.console ? detail.console.join("\n") || t("Empty so far.") : t("Loading…"); if (box.textContent === text) return;
+  const low = box.scrollTop + box.clientHeight > box.scrollHeight - 30; box.textContent = text; if (low) box.scrollTop = box.scrollHeight;
+}
+
+/* ---- игроки ---- */
+let asking = ""; // раскрытая строка: "ник действие"
+const actOn = (w, player, act, b, text) => op(b, { op: "player", id: w.id, player, act, text: text || "" }, () => { asking = ""; toast(t({ op: "{0} is an operator now.", deop: "{0} is not an operator anymore.", kick: "{0} is kicked.", ban: "{0} is banned.", unban: "{0} is not banned anymore." }[act] || "Done.", player)); loadDetail(); });
+function playersPage(s, w, d) {
+  if (!d) return [el("p", "dim", t("Loading…"))];
+  const row = p => {
+    const tags = [p.online && ["on", "In the game"], p.op && ["busy", "Operator"], p.banned && ["off", "Banned"], !p.listed && !p.banned && w.guard && p.here && ["", "Hasn't signed in yet"], !p.here && p.listed && ["", "Added on the server by hand"]].filter(Boolean);
+    const open = asking.split(" "), mine = open[0] === p.name, flip = what => () => { asking = asking === p.name + " " + what ? "" : p.name + " " + what; drawCamp(true); $("edit").querySelector(".why input")?.focus(); };
+    const card = el("div", "card px tight", el("div", "m", el("div", "grow", el("h2", "", p.name), el("div", "tags", ...tags.map(([c, n]) => el("span", "state " + c, t(n))), p.reason && p.banned ? el("span", "people", p.reason) : "")),
+      button(p.op ? "TAKE OP" : "GIVE OP", "", b => actOn(w, p.name, p.op ? "deop" : "op", b)), p.online ? button("KICK", "", flip("kick")) : "", p.banned ? button("UNBAN", "", b => actOn(w, p.name, "unban", b)) : button("BAN", "bad", flip("ban")), p.online ? button("MORE", "", flip("more")) : ""));
+    if (mine && open[1] !== "more") {
+      const why = input("", 100, t("Reason, if you want")), sure = button(open[1] === "ban" ? "BAN" : "KICK", "bad", b => actOn(w, p.name, open[1], b, why.value)); why.onkeydown = e => { if (e.key === "Enter") sure.click(); };
+      card.append(el("div", "said why", why, sure, button("CANCEL", "", flip(open[1]))));
+    } else if (mine) card.append(el("div", "chips", ...[["survival", "Survival"], ["creative", "Creative"], ["spectator", "Spectator"], ["here", "Bring to me"], ["there", "Go to them"]].map(([a, n]) => { const b = el("button", "chip px", t(n)); b.onclick = () => actOn(w, p.name, a); return b; })));
+    return card;
+  };
+  const nick = input("", 16, t("Another nickname")), other = act => b => /^[A-Za-z0-9_]{1,16}$/.test(nick.value.trim()) ? actOn(w, nick.value.trim(), act, b) : nick.focus();
+  return [...d.players.length ? d.players.map(row) : [el("p", "dim", t("Nobody is here yet"))],
+    el("div", "card px", el("div", "cap", t("SOMEONE ELSE")), el("div", "said", nick, button("GIVE OP", "", other("op")), button("BAN", "bad", other("ban")))),
+    el("p", "dim", t("Who can enter is set on the page of the space. An operator can use any command in the game."))];
+}
+
+/* ---- свои файлы: карта и плагины ---- */
+let file = null; // что сейчас отправляется или выбрано: { id, kind, stage, done, total, error, pick }
+const pickFile = (accept, done) => { const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.onchange = () => i.files[0] && done(i.files[0]); i.click(); };
+async function sendFile(w, kind, f) {
+  file = { id: w.id, kind, name: f.name, stage: "read", done: 0, total: 0 }; drawCamp(true);
+  const failed = e => { file = { id: w.id, kind, error: e }; drawCamp(true); };
+  let r; try { r = await (await fetch("send?" + new URLSearchParams({ id: w.id, kind, name: f.name }), { method: "POST", body: f })).json(); } catch { r = { error: t("Something went wrong. Try again.") }; }
+  if (r.error) return failed(r.error);
+  follow(w.id, kind);
+}
+async function follow(id, kind) {
+  for (;;) {
+    let s; try { s = await (await fetch("sending")).json(); } catch { s = null; }
+    if (s && !s.stage) {
+      file = s.error ? { id, kind, error: s.error } : null;
+      if (!s.error) { if (kind === "plugin") stale[id] = 1; toast(t(kind === "map" ? "The map is in place. The world is turning on." : "The plugin is on the server.")); }
+      loadAdmin(true); if (spot.id === id) loadDetail(); return drawCamp(true);
+    }
+    if (s) { file = { ...s, id, kind }; const box = $("edit").querySelector(".going"); if (box && spot.id === id && tab === "admin") box.replaceWith(going()); else if (spot.id === id) drawCamp(); }
+    await new Promise(r => setTimeout(r, 700));
+  }
+}
+function going() {
+  const f = file, bar = el("div", ""), text = { read: "Reading the file…", pack: "Getting the map ready…", send: "On its way to the server: {0} of {1}", apply: "Putting the map in place. The world is off for about a minute…" }[f.stage] || "Working…";
+  bar.style.width = (f.stage === "apply" ? 100 : f.total ? f.done / f.total * 100 : 3) + "%";
+  return el("div", "going", el("p", "", t(text, MB(f.done || 0), MB(f.total || 0))), el("div", "mem px", bar), el("p", "dim", t("Don't close LANCamp until it's done.")));
+}
+const mineFile = (w, kind) => file && file.id === w.id && file.kind === kind ? file : null;
+
+function mapPage(s, w, d) {
+  const f = mineFile(w, "map"), work = d && d.work && d.work.stage, card = el("div", "card px", el("h2", "", t("Your own map")));
+  if (f && f.stage) card.append(going());
+  else if (f && f.pick) card.append(el("p", "", t("Replace the map of {0} with {1}?", w.name, f.pick.name)), el("p", "dim", t("The world turns off for about a minute. The current map stays on the server, you can bring it back.")), el("div", "row", button("REPLACE", "go", () => sendFile(w, "map", f.pick)), button("CANCEL", "", () => { file = null; drawCamp(true); })));
+  else if (work) card.append(el("p", "wait", t("The map is being changed")));
+  else card.append(el("p", "dim", t("A .zip with a Minecraft Java map: a downloaded one, your single-player save or a world from another server.")), f && f.error ? el("div", "err px", f.error) : "", d && d.work && d.work.error && !f ? el("div", "err px", t(d.work.error)) : "",
+    el("div", "row", button("CHOOSE A .ZIP", "go", () => pickFile(".zip", x => { file = { id: w.id, kind: "map", pick: x }; drawCamp(true); }))));
+  const out = [card];
+  if (d && d.previous && !work && !(f && f.stage)) out.push(el("div", "card px", el("div", "set", el("div", "", t("The previous map"), el("p", "", t("It is still on the server. The two maps swap places."))), asking === "swap" ? el("div", "row", button("SWAP", "go", b => op(b, { op: "map.back", id: w.id }, () => { asking = ""; toast(t("The maps are swapping. The world is off for about a minute.")); loadDetail(); })), button("CANCEL", "", () => { asking = ""; drawCamp(true); })) : button("BRING IT BACK", "", () => { asking = "swap"; drawCamp(true); }))));
+  out.push(el("p", "dim", t("Your single-player saves are in the saves folder: Settings, Open folder. Pack the folder of the world into a .zip.")));
+  return out;
+}
+
+function pluginsPage(s, w, d) {
+  const f = mineFile(w, "plugin"), list = d && d.plugins || [], out = [], act = (data, text) => b => op(b, { id: w.id, ...data }, () => { stale[w.id] = 1; toast(text); loadDetail(); });
+  if (stale[w.id]) out.push(el("div", "card px note", el("div", "set", el("div", "", t("Plugins changed"), el("p", "", t("They start working after a restart."))), w.state === "running" ? restart(w, "go") : "")));
+  out.push(el("div", "row", el("div", "cap grow", t("ON THE SERVER")), button("ADD MY .JAR", "", () => pickFile(".jar", x => sendFile(w, "plugin", x)))));
+  if (f) out.push(f.stage ? going() : el("div", "err px", f.error));
+  out.push(...!d ? [el("p", "dim", t("Loading…"))] : list.length ? list.map(p => el("div", "card px m tight", el("div", "grow", p.project ? titleLink("plugin", { id: p.project, slug: p.slug, title: p.title }) : el("h2", "", p.title), el("small", "", [p.number, MB(p.size)].filter(Boolean).join(" · "))),
+    p.project ? button("UPDATE", "", act({ op: "plugin.add", text: p.project }, t("{0} is up to date.", p.title))) : "", button("REMOVE", "bad", act({ op: "plugin.remove", text: p.file }, t("{0} is removed.", p.title))))) : [el("p", "dim", t("No plugins yet. Pick some below."))]);
+  out.push(el("div", "cap", t("CATALOG")), shelf("plugins", "plugin", h => {
+    const now = worldNow(), have = detail && detail.plugins && detail.plugins.some(p => p.project === h.id), b = button(have ? "ADDED" : "ADD", have ? "" : "go", x => op(x, { op: "plugin.add", id: now.id, text: h.id }, () => { stale[now.id] = 1; toast(t("{0} is on the server. Restart the world to turn it on.", h.title)); loadDetail(); })); b.disabled = !!have; return b;
+  }));
+  return out;
+}
+
+/* ---- каталог Modrinth: поиск, разделы, страницы ---- */
+const TAGS = { economy: "Economy", minigame: "Mini-games", optimization: "Speed", utility: "Handy", decoration: "Decoration", "game-mechanics": "Mechanics", equipment: "Gear", food: "Food", mobs: "Mobs", magic: "Magic", technology: "Tech", adventure: "Adventure", worldgen: "World", storage: "Storage", social: "Social", transportation: "Travel", management: "Management", library: "Libraries",
+  "vanilla-like": "Like vanilla", realistic: "Realistic", "semi-realistic": "Half realistic", simplistic: "Simple", themed: "Themed", tweaks: "Small changes", combat: "PvP", modded: "For mods", audio: "Sounds", fonts: "Fonts", gui: "Interface", blocks: "Blocks", items: "Items", "16x": "16x", "32x": "32x", "64x": "64x", "128x": "128x",
+  fantasy: "Fantasy", cartoon: "Cartoon", potato: "Weakest PC", low: "Weak PC", medium: "Average PC", high: "Strong PC" };
+const SHELF = { mod: ["optimization", "utility", "decoration", "game-mechanics", "equipment", "food", "mobs", "magic", "technology", "adventure", "worldgen", "storage", "social", "transportation", "management", "library"],
+  plugin: ["utility", "management", "game-mechanics", "economy", "social", "minigame", "optimization", "worldgen", "adventure", "equipment", "transportation", "technology"],
+  resourcepack: ["vanilla-like", "realistic", "simplistic", "themed", "tweaks", "combat", "audio", "gui", "fonts", "blocks", "items", "16x", "32x", "64x", "128x"], shader: ["vanilla-like", "realistic", "semi-realistic", "fantasy", "cartoon", "potato", "low", "medium", "high"] };
+const ORDER = [["relevance", "Best match"], ["downloads", "Most downloaded"], ["follows", "Most loved"], ["updated", "Just updated"], ["newest", "Newest"]];
+const many = n => n >= 1e6 ? t("{0}M", (n / 1e6).toFixed(1).replace(".", lang === "ru" ? "," : ".")) : n >= 1e3 ? t("{0}K", Math.round(n / 1e3)) : String(n);
+const pic = url => { const i = el("img", "pic px"); i.alt = ""; i.loading = "lazy"; i.src = url ? "icon?u=" + encodeURIComponent(url) : "ui/logo.svg"; i.onerror = () => { i.onerror = null; i.src = "ui/logo.svg"; }; return i; };
+const titleLink = (kind, h) => { const b = el("button", "open", el("h2", "", el("b", "", h.title))); b.title = t("Open its page on Modrinth"); b.onclick = async () => { const e = await ask("modpage", { kind, slug: h.slug || h.id }); if (e) toast(e); }; return b; };
+let shelves = {};
+function shelf(key, kind, action) { // action(h) даёт кнопку справа
+  if (shelves[key]) { shelves[key].paint(); return shelves[key].root; }
+  const q = { q: "", cat: "", sort: "downloads", page: 0 }; let data = null, error = "", turn = 0;
+  const text = input("", 100, t("Search on Modrinth")), order = el("select", "px inp"), form = el("form", "find", text, order, el("button", "btn go px", t("FIND"))), cats = el("div", "chips"), body = el("div", "shelf"), root = el("div", "shelf", form, cats, body);
+  order.setAttribute("aria-label", t("Order")); order.append(...ORDER.map(([v, n]) => { const o = el("option", "", t(n)); o.value = v; return o; })); order.value = q.sort;
+  const load = async () => {
+    const mine = ++turn; error = ""; body.style.opacity = .5;
+    let r; try { r = await (await fetch("browse?" + new URLSearchParams({ kind, ...q }))).json(); } catch { r = { error: t("Something went wrong. Try again.") }; }
+    if (mine !== turn) return; body.style.opacity = 1;
+    if (r.error) { error = r.error; data = null; } else data = r;
+    draw();
+  };
+  const jump = (n, b) => { q.page = n; load().then(() => form.scrollIntoView({ block: "start" })); };
+  const draw = () => {
+    cats.replaceChildren(...["", ...SHELF[kind]].map(c => { const b = el("button", "chip px", t(c ? TAGS[c] : "All")); b.setAttribute("aria-pressed", c === q.cat); b.onclick = () => { q.cat = c; q.page = 0; load(); draw(); }; return b; }));
+    body.replaceChildren(...error ? [el("div", "err px", error)] : !data ? [el("p", "dim", t("Loading…"))] : !data.hits.length ? [el("p", "dim", t("Nothing found for our Minecraft version."))] : [
+      ...data.hits.map(h => el("div", "card px m tight", pic(h.icon), el("div", "grow", titleLink(kind, h), el("p", "dim", h.about), el("small", "", [h.author, t("downloads: {0}", many(h.downloads)), ...h.tags.filter(x => TAGS[x]).slice(0, 3).map(x => t(TAGS[x]))].join(" · "))), action(h))),
+      data.pages > 1 ? el("div", "pager", ...[["BACK", -1], ["NEXT", 1]].map(([n, by]) => { const b = button(n, "", () => jump(q.page + by)); b.disabled = q.page + by < 0 || q.page + by >= data.pages; return b; }).toSpliced(1, 0, el("span", "", t("Page {0} of {1}", q.page + 1, data.pages)))) : ""]);
+  };
+  form.onsubmit = e => { e.preventDefault(); q.q = text.value.trim(); q.page = 0; if (q.q && order.value === "downloads" && !order.dataset.mine) order.value = "relevance"; if (!q.q && !order.dataset.mine) order.value = "downloads"; q.sort = order.value; load(); };
+  order.onchange = () => { order.dataset.mine = 1; q.sort = order.value; q.page = 0; load(); };
+  shelves[key] = { root, paint: draw }; draw(); load(); return root;
+}
+
+/* ---- моды, ресурс-паки, шейдеры ---- */
+const GROUPS = { speed: "Speed", look: "Looks", handy: "Handy things", other: "Other" };
+let group = "", mods = null, packs = [], part = "spaces", side = "shop", sort = "mod"; // group: пусто - все
 async function loadMods() {
   if (state.screen !== "ready") return;
-  try { mods = await (await fetch("mods")).json(); } catch {}
+  try { [mods, packs] = await Promise.all(["mods", "packs"].map(async u => (await fetch(u)).json())); } catch {}
   drawMods();
 }
 const about = m => m.about ? el("p", "dim", t(m.about)) : "";
-const modHead = (m, ...more) => el("div", "grow", el("h2", "", m.title), about(m), ...more);
+const modHead = (m, ...more) => el("div", "grow", titleLink(m.kind, m), about(m), ...more);
 function toggle(on, label, change) {
   const b = el("button", "tog px"); b.setAttribute("role", "switch"); b.setAttribute("aria-label", label); b.setAttribute("aria-checked", on);
   b.onclick = () => { on = !on; b.setAttribute("aria-checked", on); change(on); };
@@ -826,55 +1239,58 @@ function groupTabs(list) {
     b.onclick = () => { group = g; drawMods(); }; return b;
   }));
 }
+const say = (h, p) => el("div", "card px empty", el("h2", "", t(h)), el("p", "dim", t(p)));
 function drawMods() {
-  const list = mods && mods.mods || [];
-  const say = (h, p) => el("div", "card px empty", el("h2", "", t(h)), el("p", "dim", t(p)));
-  $("modlist").replaceChildren(...!mods || !mods.ok ? [say("Can't load the mods right now", "Check your internet and open this page again.")] :
+  const everything = mods && mods.mods || [], list = everything.filter(m => m.kind === sort);
+  const card = m => el("div", "card px m", modHead(m, el("small", "", m.number)), toggle(m.mine, m.title, on => { m.mine = on; conf.mods = { ...conf.mods, [m.id]: on }; ask("settings", { mods: { [m.id]: on } }).then(e => e && toast(e)); }));
+  $("modlist").replaceChildren(...sort === "resourcepack" ? packPage() : !mods || !mods.ok ? [say("Can't load the mods right now", "Check your internet and open this page again.")] :
     !mods.fits ? [say("The mods are being updated", "The game got a new version. The mods come back when the camp's admin approves new ones.")] :
-    !list.length ? [say("No mods yet", "They show up here when the camp's admin approves some.")] :
-    [el("p", "dim", t("Turn on what you like. LANCamp downloads it when you press Play.")), groupTabs(list), ...inGroups(list).flatMap(([g, part]) => [el("div", "cap", t(GROUPS[g]).toUpperCase()), ...part.map(m =>
-      el("div", "card px m", modHead(m, el("small", "", (m.kind === "shader" ? t("Shader") + " · " : "") + m.number), m.kind === "shader" && m.mine ? el("p", "", t("Then pick it in the game: Video Settings, Shader Packs.")) : ""),
-        toggle(m.mine, m.title, on => { m.mine = on; conf.mods = { ...conf.mods, [m.id]: on }; ask("settings", { mods: { [m.id]: on } }).then(e => e && toast(e)); })))])]);
+    !list.length ? [sort === "mod" ? say("No mods yet", "They show up here when the camp's admin approves some.") : say("No shaders yet", "They show up here when the camp's admin approves some.")] :
+    sort === "shader" ? [el("p", "dim", t("Shaders make light, water and shadows beautiful, but need a good video card. Turn one on, then pick it in the game: Video Settings, Shader Packs.")), ...list.map(card)] :
+    [el("p", "dim", t("Turn on what you like. LANCamp downloads it when you press Play.")), groupTabs(list), ...inGroups(list).flatMap(([g, part]) => [el("div", "cap", t(GROUPS[g]).toUpperCase()), ...part.map(card)])]);
+  for (const b of all("[data-sort]")) b.setAttribute("aria-pressed", b.dataset.sort === sort);
 
   for (const b of all("[data-part]")) b.setAttribute("aria-pressed", b.dataset.part === part);
-  for (const b of all("[data-kind]")) b.setAttribute("aria-pressed", b.dataset.kind === kind);
-  $("editmods").hidden = part !== "mods"; $("edit").hidden = $("worldsbar").hidden = part === "mods";
-  $("found").replaceChildren(...found.map(h => {
-    const have = list.some(m => m.id === h.id), b = el("button", "btn px" + (have ? "" : " go"), t(have ? "APPROVED" : "APPROVE")); b.disabled = have;
-    b.onclick = () => modOp(b, { op: "approve", id: h.id });
-    return el("div", "card px m tight", modHead(h), b);
-  }));
-  $("approved").replaceChildren(...list.map(m => {
-    const up = el("button", "btn px", t("UPDATE")), del = el("button", "btn px bad", t("REMOVE"));
-    up.onclick = () => modOp(up, { op: "approve", id: m.id }); del.onclick = () => modOp(del, { op: "remove", id: m.id });
+  $("editmods").hidden = part === "spaces"; $("edit").hidden = part !== "spaces";
+  if (part === "spaces" || $("adminbtn").hidden || tab !== "admin") return;
+  const mine = everything.filter(m => m.kind === part);
+  $("apcount").textContent = t("Approved: {0}", mine.length);
+  for (const b of all("[data-shelf]")) { b.setAttribute("aria-pressed", b.dataset.shelf === side); $(b.dataset.shelf).hidden = b.dataset.shelf !== side; }
+  $("approved").replaceChildren(...mine.length ? [el("p", "dim", t("Your friends get exactly the version you approved. A newer one comes only when you press Update.")), ...mine.map(m => {
+    const up = button("UPDATE", "", () => modOp(up, { op: "approve", id: m.id })), del = button("REMOVE", "bad", () => modOp(del, { op: "remove", id: m.id }));
     return el("div", "card px tight", el("div", "m", modHead(m, el("small", "", m.number)), up, del),
       el("div", "m", el("span", "grow", t("On for everyone from the start")), toggle(m.on, t("On for everyone from the start"), on => modOp(null, { op: "set", id: m.id, on }))),
-      el("div", "chips", ...Object.keys(GROUPS).map(g => {
+      part === "shader" ? "" : el("div", "chips", ...Object.keys(GROUPS).map(g => {
         const b = el("button", "chip px", t(GROUPS[g])); b.setAttribute("aria-pressed", groupIn(m) === g);
         b.onclick = () => modOp(null, { op: "set", id: m.id, group: g }); return b;
       })));
+  })] : [el("p", "dim", t("Nothing yet. Find something in the catalog and press Approve."))]);
+  $("shop").replaceChildren(shelf("admin " + part, part, h => {
+    const have = (mods && mods.mods || []).some(m => m.id === h.id), b = button(have ? "TAKE BACK" : "APPROVE", have ? "bad" : "go", () => modOp(b, { op: have ? "remove" : "approve", id: h.id }, h.title)); return b;
   }));
 }
+async function packOp(b, data, text) {
+  b.disabled = true; b.textContent = t("WAIT…"); const e = await ask("pack", data); await loadMods(); toast(e || text);
+}
+function packPage() {
+  return [packs.length ? el("div", "cap", t("YOURS")) : "", ...packs.map(p => { const del = button("REMOVE", "bad", () => packOp(del, { id: p.id, remove: true }, t("{0} goes away the next time you press Play.", p.title))); return el("div", "card px m tight", pic(p.icon), modHead({ ...p, kind: "resourcepack" }, el("small", "", p.number)), del); }),
+    el("div", "cap", t("CATALOG")), el("p", "dim", t("Resource packs change how the game looks and sounds, only for you. Take any. It turns on when you press Play.")),
+    shelf("packs", "resourcepack", h => { const have = packs.some(p => p.id === h.id), b = button(have ? "ADDED" : "ADD", have ? "" : "go", () => packOp(b, { id: h.id }, t("{0} is added. It turns on when you press Play.", h.title))); b.disabled = have; return b; })];
+}
 const modError = e => { $("moderr").textContent = e; $("moderr").hidden = !e; };
-async function modOp(b, data) {
+async function modOp(b, data, title) {
   const text = b && b.textContent; if (b) { b.disabled = true; b.textContent = t("WAIT…"); } modError("");
   const before = mods && mods.mods.find(m => m.id === data.id), e = await ask("adminmods", data);
   if (b) { b.disabled = false; b.textContent = text; }
-  modError(e); await loadMods(); if (e) return;
+  modError(e); if (e) $("editmods").scrollTop = 0; await loadMods(); if (e) return;
   const now = mods.mods.find(m => m.id === data.id);
+  if (data.op === "remove") toast(t("{0} is not approved anymore. It leaves everyone's game at the next start.", title || before && before.title || ""));
   if (data.op === "approve" && before && now) toast(before.number === now.number ? t("{0} is already the newest.", now.title) : t("{0} is updated to {1}.", now.title, now.number));
   else if (data.op === "approve" && now) toast(t("{0} is approved.", now.title));
 }
-$("modfind").onsubmit = async e => {
-  e.preventDefault(); $("mgo").disabled = true; modError("");
-  try {
-    const r = await (await fetch("adminmods?" + new URLSearchParams({ q: $("mq").value.trim(), kind }))).json();
-    if (r.error) modError(r.error); else { found = r.hits || []; if (!found.length) modError(t("Nothing found for our Minecraft version.")); }
-  } catch { modError(t("Something went wrong. Try again.")); }
-  $("mgo").disabled = false; drawMods();
-};
-for (const b of all("[data-part]")) b.onclick = () => { part = b.dataset.part; drawMods(); };
-for (const b of all("[data-kind]")) b.onclick = () => { kind = b.dataset.kind; found = []; drawMods(); };
+for (const b of all("[data-sort]")) b.onclick = () => { sort = b.dataset.sort; drawMods(); $("modlist").scrollTop = 0; };
+for (const b of all("[data-part]")) b.onclick = () => { part = b.dataset.part; modError(""); drawMods(); drawCamp(true); $("editmods").scrollTop = 0; };
+for (const b of all("[data-shelf]")) b.onclick = () => { side = b.dataset.shelf; drawMods(); $("editmods").scrollTop = 0; };
 
 /* ---- рамка окна: если программа отдала нам заголовок, рисуем свой ---- */
 async function frame() {
@@ -896,7 +1312,7 @@ async function frame() {
   say("state");
 }
 
-drawLang(); layout(); frame(); poll();
+drawLang(); resize(); frame(); poll();
 </script>
 </body>
 </html>

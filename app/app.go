@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -8,9 +9,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,7 +23,7 @@ import (
 // Когда собрана программа (unix-время), задаётся при сборке через -ldflags.
 var built = "0"
 
-const version = "2.5.1"
+const version = "2.7.0"
 
 //go:embed page.html
 var pageHTML string
@@ -36,7 +39,7 @@ type view struct {
 	Name     string  `json:"name"`
 	Done     int64   `json:"done"`
 	Total    int64   `json:"total"`
-	Worlds   []world `json:"worlds"`
+	Spaces   []space `json:"spaces"`
 	Notice   string  `json:"notice"`
 	NoticeID int     `json:"noticeId"` // одинаковое сообщение можно показать дважды
 	Bytes    bool    `json:"bytes"`    // Done и Total - байты, показывать как МБ
@@ -56,13 +59,18 @@ type app struct {
 
 	warn string // что сказать, когда вернёмся на главный экран
 
-	ely  *elyLogin // вход через Ely.by, который идёт в браузере
-	port int       // порт нашей страницы на 127.0.0.1
+	ely     *elyLogin            // вход через Ely.by, который идёт в браузере
+	catalog map[string]time.Time // что лежало в загрузках, когда открыли каталог скинов
+	sent    sending              // файл, который сейчас уходит на сервер
+	port    int                  // порт нашей страницы на 127.0.0.1
 
 	quit   chan struct{}
 	once   sync.Once
 	unlock func()
 }
+
+// Страница сервера в Pelican.
+var panelRe = regexp.MustCompile(`^https://[a-z0-9.-]+\.khandev\.xyz(/server/[a-z0-9]+)?$`)
 
 func newApp(dir string) *app {
 	return &app{
@@ -165,7 +173,7 @@ func (a *app) next() error {
 	case a.autoplay:
 		return a.play()
 	default:
-		v := view{Screen: "ready", Name: name, Worlds: loadWorlds(a.dir, name)}
+		v := view{Screen: "ready", Name: name, Spaces: loadSpaces(a.dir, a.kit)}
 		if a.warn != "" {
 			v.Notice, v.NoticeID, a.warn = a.warn, int(time.Now().UnixMilli()), ""
 		}
@@ -239,15 +247,15 @@ func (a *app) update(repair bool) error {
 	return nil
 }
 
-// worldsNow - список миров с состоянием серверов. Заодно подхватывает новые миры.
-func (a *app) worldsNow() []worldStatus {
-	list := loadWorlds(a.dir, player(a.kit))
+// spacesNow - пространства с состоянием серверов. Заодно подхватывает новые.
+func (a *app) spacesNow() []spaceStatus {
+	list := loadSpaces(a.dir, a.kit)
 	a.mu.Lock()
 	if a.v.Screen == "ready" {
-		a.v.Worlds = list
+		a.v.Spaces = list
 	}
 	a.mu.Unlock()
-	return pingAll(list)
+	return pingSpaces(list)
 }
 
 // installKit: скачать, распаковать рядом, перенести на место, записать версию.
@@ -340,6 +348,7 @@ func (a *app) serve() error {
 	go srv.Serve(ln)
 	defer srv.Close()
 
+	cleanSends(a.dir)
 	a.run(a.start)
 	link := "http://" + addr + path + "/"
 	if shown := openWindow(link, a.dir, a.quit); shown {
@@ -416,7 +425,7 @@ func (a *app) handler(addr, path string) http.Handler {
 			a.run(func() error { return a.update(true) })
 		case "settings":
 			s := loadSettings(a.dir)
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || s.Memory < 0 || s.Memory > maxMemory() || (s.Lang != "" && s.Lang != "ru" && s.Lang != "en") {
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || s.Memory < 0 || s.Memory > maxMemory() || (s.Size != 0 && (s.Size < 70 || s.Size > 150)) || s.Camera < -3 || s.Camera > 5 || (s.Lang != "" && s.Lang != "ru" && s.Lang != "en") {
 				http.Error(w, "bad request", http.StatusBadRequest)
 				return
 			}
@@ -444,20 +453,55 @@ func (a *app) handler(addr, path string) http.Handler {
 			}
 			answer(w, err)
 			return
-		case "admin":
-			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		case "camp": // правка лагеря: ответ страница разбирает сама
+			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<18))
 			if err == nil {
-				_, err = adminWorlds(a.kit, data)
+				data, err = adminCall(a.kit, http.MethodPost, "/admin/camp", data)
 			}
-			answer(w, err)
+			if err != nil {
+				answer(w, err)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(data)
 			return
-		case "wearely":
-			var in struct{ Name string }
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || !nickRe.MatchString(in.Name) {
+		case "send": // своя карта или плагин
+			answer(w, a.receive(w, r))
+			return
+		case "pack":
+			var in struct {
+				ID     string
+				Remove bool
+			}
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
 				http.Error(w, "bad request", http.StatusBadRequest)
 				return
 			}
-			answer(w, wearEly(a.kit, in.Name))
+			if in.Remove {
+				answer(w, a.removePack(in.ID))
+			} else {
+				answer(w, a.addPack(in.ID))
+			}
+			return
+		case "modpage":
+			var in struct{ Kind, Slug string }
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			link, err := modrinthPage(in.Kind, in.Slug)
+			if err == nil {
+				err = openBrowser(link)
+			}
+			answer(w, err)
+			return
+		case "panel":
+			var in struct{ URL string }
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || !panelRe.MatchString(in.URL) {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			answer(w, openBrowser(in.URL))
 			return
 		case "folder":
 			answer(w, openFolder(a.gameFolder()))
@@ -466,6 +510,10 @@ func (a *app) handler(addr, path string) http.Handler {
 			answer(w, a.openLauncher())
 			return
 		case "elyskins":
+			seen := pictures(downloadDirs())
+			a.mu.Lock()
+			a.catalog = seen
+			a.mu.Unlock()
 			answer(w, openBrowser("https://ely.by/skins"))
 			return
 		case "uninstall":
@@ -532,27 +580,50 @@ func (a *app) handler(addr, path string) http.Handler {
 // get - то, что страница читает: картинки, шрифты, миры, скин, настройки.
 func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 	switch action {
-	case "worlds":
-		writeJSON(w, a.worldsNow())
+	case "spaces":
+		writeJSON(w, a.spacesNow())
 	case "mods":
 		writeJSON(w, a.modsPage())
-	case "adminmods": // поиск на Modrinth
-		q := r.URL.Query()
-		data, err := searchMods(a.kit, q.Get("q"), q.Get("kind"))
+	case "browse": // каталог Modrinth
+		out, err := a.browse(r.URL.Query())
 		if err != nil {
 			answer(w, err)
 			break
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(data)
-	case "admin": // список миров с никами, если этот человек - админ лагеря
-		data, err := adminWorlds(a.kit, nil)
-		if err != nil {
+		writeJSON(w, out)
+	case "icon":
+		icon(w, r.URL.Query().Get("u"))
+	case "sending":
+		writeJSON(w, a.sendState())
+	case "packs":
+		writeJSON(w, loadPacks(a.dir))
+	case "camp", "campworld": // управление лагерем, если этот человек - админ
+		path := "/admin/camp"
+		if action == "campworld" {
+			path = "/admin/world?" + url.Values{"id": {r.URL.Query().Get("id")}, "tab": {r.URL.Query().Get("tab")}}.Encode()
+		} else if r.URL.Query().Has("fresh") {
+			path += "?fresh"
+		}
+		data, err := adminCall(a.kit, http.MethodGet, path, nil)
+		if errors.Is(err, errNotAdmin) {
 			writeJSON(w, map[string]any{"admin": false})
 			break
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(data)
+		if err != nil {
+			answer(w, err)
+			break
+		}
+		writeJSON(w, translated(data))
+	case "downloaded": // скин, который человек только что скачал в каталоге
+		a.mu.Lock()
+		seen := a.catalog
+		a.mu.Unlock()
+		if data := freshSkin(downloadDirs(), seen); data != nil && seen != nil {
+			w.Header().Set("Content-Type", "image/png")
+			w.Write(data)
+			break
+		}
+		w.WriteHeader(http.StatusNoContent)
 	case "settings":
 		writeJSON(w, struct {
 			settings
@@ -571,13 +642,7 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 		image, model, err := skinOf(nick)
 		writeSkin(w, image, model, err)
 	case "elyskin": // сменился ли скин на Ely.by, пока человек выбирает его в каталоге
-		var ref skinRef
-		var err error
-		if nick := r.URL.Query().Get("name"); nickRe.MatchString(nick) {
-			ref, err = playerSkin(elyURL+"/api", elyURL+"/sessionserver", nick)
-		} else {
-			ref, err = elySkin(a.kit)
-		}
+		ref, err := elySkin(a.kit)
 		if err != nil && !errors.Is(err, errNoPlayer) {
 			http.Error(w, "ely.by", http.StatusBadGateway)
 			break
@@ -614,6 +679,35 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 		w.Write(data)
 	}
 	return true
+}
+
+// translated переводит сообщения сервера внутри ответа: что не так с панелью и с миром.
+func translated(data []byte) any {
+	var v any
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	if d.Decode(&v) != nil {
+		return map[string]any{}
+	}
+	var walk func(any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case []any:
+			for _, x := range v {
+				walk(x)
+			}
+		case map[string]any:
+			for k, x := range v {
+				if s, ok := x.(string); ok && (k == "error" || k == "panel") {
+					v[k] = tr(s)
+				} else if k != "console" {
+					walk(x)
+				}
+			}
+		}
+	}
+	walk(v)
+	return v
 }
 
 func writeSkin(w http.ResponseWriter, image []byte, model string, err error) {

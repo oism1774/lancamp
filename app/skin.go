@@ -112,22 +112,6 @@ func elySkin(kit string) (skinRef, error) {
 	return profileSkin(elyURL + "/sessionserver/session/minecraft/profile/" + url.PathEscape(strings.ReplaceAll(id, "-", "")))
 }
 
-// wearEly надевает скин, который сейчас на игроке Ely.by с этим ником.
-func wearEly(kit, nick string) error {
-	ref, err := playerSkin(elyURL+"/api", elyURL+"/sessionserver", nick)
-	if errors.Is(err, errNoPlayer) || (err == nil && ref.URL == "") {
-		return errors.New("There is no skin on this Ely.by account yet.")
-	}
-	var image []byte
-	if err == nil {
-		image, err = ref.image()
-	}
-	if err != nil {
-		return errors.New("Can't look that up right now. Try again.")
-	}
-	return uploadSkin(kit, image, ref.Model == "slim")
-}
-
 func playerSkin(api, session, nick string) (skinRef, error) {
 	id, err := playerID(api, nick)
 	if err != nil {
