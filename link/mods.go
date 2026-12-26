@@ -44,8 +44,9 @@ type approvedMod struct {
 	Slug  string `json:"slug"`
 	Title string `json:"title"`
 	About string `json:"about"`
-	Kind  string `json:"kind"` // mod или shader
-	On    bool   `json:"on"`   // включён сразу у всех
+	Kind  string `json:"kind"`  // mod или shader
+	On    bool   `json:"on"`    // включён сразу у всех
+	Group string `json:"group"` // раздел во вкладке: speed, look, handy, other
 }
 
 type modList struct {
@@ -177,11 +178,35 @@ type modVersion struct {
 }
 
 type modProject struct {
-	ID          string `json:"id"`
-	Slug        string `json:"slug"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Type        string `json:"project_type"`
+	ID          string   `json:"id"`
+	Slug        string   `json:"slug"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Type        string   `json:"project_type"`
+	Categories  []string `json:"categories"`
+}
+
+var groups = []string{"speed", "look", "handy", "other"}
+
+// groupOf угадывает раздел по категориям Modrinth. Хозяин может поменять его сам.
+func groupOf(p modProject) string {
+	is := func(names ...string) bool {
+		for _, n := range names {
+			if has(p.Categories, n) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case p.Type == "shader" || p.Slug == "iris" || is("decoration"):
+		return "look"
+	case p.Slug == "sodium" || p.Slug == "ferrite-core" || is("optimization"):
+		return "speed"
+	case is("utility", "management", "storage", "social", "transportation"):
+		return "handy"
+	}
+	return "other"
 }
 
 var (
@@ -229,7 +254,7 @@ func (m *mods) approve(old modList, id string) (modList, error) {
 		if p.Type == "shader" {
 			kind = "shader"
 		}
-		l.Mods = append(l.Mods, approvedMod{ID: p.ID, Slug: p.Slug, Title: p.Title, About: p.Description, Kind: kind})
+		l.Mods = append(l.Mods, approvedMod{ID: p.ID, Slug: p.Slug, Title: p.Title, About: p.Description, Kind: kind, Group: groupOf(p)})
 	}
 	l.prune()
 	if err := l.check(); err != nil {
@@ -441,6 +466,9 @@ func (m *mods) answer() map[string]any {
 	for _, a := range l.Mods {
 		ids := map[string]bool{}
 		l.closure(a.ID, ids)
+		if a.Group == "" { // одобрен до того, как появились разделы
+			a.Group = groupOf(modProject{Slug: a.Slug, Type: a.Kind})
+		}
 		s := sentMod{approvedMod: a, Number: l.Files[a.ID].Number, Files: []sentFile{}}
 		for id := range ids {
 			f := l.Files[id]
@@ -500,6 +528,7 @@ func (s *server) changeMods(w http.ResponseWriter, r *http.Request, who string) 
 		Op, ID string
 		On     *bool
 		About  *string
+		Group  string
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in) != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -524,6 +553,9 @@ func (s *server) changeMods(w http.ResponseWriter, r *http.Request, who string) 
 			}
 			if a.ID == in.ID && in.On != nil {
 				a.On = *in.On
+			}
+			if a.ID == in.ID && has(groups, in.Group) {
+				a.Group = in.Group
 			}
 			if a.ID == in.ID && in.About != nil {
 				if a.About = strings.TrimSpace(*in.About); len([]rune(a.About)) > 200 {

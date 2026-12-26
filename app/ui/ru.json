@@ -57,5 +57,6 @@
 "More FPS.":"Больше FPS.","The game uses less memory.":"Игра ест меньше памяти.","Lets you turn on shaders in the video settings.":"Даёт включать шейдеры в настройках графики.",
 "Adding mods":"Добавляю моды","The new mods didn't download, so the game starts without the changes.":"Новые моды не скачались, поэтому игра запустилась без изменений.",
 "Modrinth doesn't have this mod.":"На Modrinth нет такого мода.","Modrinth isn't answering. Try again later.":"Modrinth не отвечает. Попробуй позже.","{0} is not a mod or a shader.":"{0} - не мод и не шейдер.","{0} has no version for Minecraft {1} yet.":"{0} ещё не вышел для Minecraft {1}.","{0} has a file LANCamp can't use.":"У {0} файл, который LANCamp не может поставить.",
-"{0} needs another version of {1}. Update {2} first or remove it.":"{0} не работает с этой версией {1}. Сначала обнови {2} или убери его.","{0} and {1} don't work together.":"{0} и {1} не уживаются вместе."
+"{0} needs another version of {1}. Update {2} first or remove it.":"{0} не работает с этой версией {1}. Сначала обнови {2} или убери его.","{0} and {1} don't work together.":"{0} и {1} не уживаются вместе.",
+"Fire sound":"Звук костра","All":"Все","Speed":"Скорость","Looks and shaders":"Графика и шейдеры","Handy things":"Удобства","Other":"Другое"
 }

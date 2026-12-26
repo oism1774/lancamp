@@ -28,6 +28,7 @@ type mod struct {
 	Title  string    `json:"title"`
 	About  string    `json:"about"`
 	Kind   string    `json:"kind"`
+	Group  string    `json:"group"`
 	Number string    `json:"number"`
 	On     bool      `json:"on"`
 	Files  []modFile `json:"files"`

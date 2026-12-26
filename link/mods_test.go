@@ -94,6 +94,10 @@ func TestMods(t *testing.T) {
 	if err != nil || l.Files["bliss"].Dir != "shaderpacks" || l.Mods[3].Kind != "shader" {
 		t.Error(err, l)
 	}
+	if g := l.Mods[0].Group + l.Mods[1].Group + l.Mods[2].Group + l.Mods[3].Group; g != "speedspeedlooklook" {
+		t.Error("groups", g)
+	}
+	l.Mods[0].Group = "" // список, сохранённый прошлой версией
 	if err := m.save(l); err != nil {
 		t.Fatal(err)
 	}
@@ -105,6 +109,9 @@ func TestMods(t *testing.T) {
 		}
 	}
 	json.Unmarshal(b, &out)
+	if !strings.Contains(string(b), `"slug":"sodium"`) || strings.Contains(string(b), `"group":""`) {
+		t.Error("old list", string(b))
+	}
 	if len(out.Mods) != 4 || len(out.Mods[1].Files) != 1 || len(out.Mods[3].Files) != 4 { // шейдер, iris, sodium, api
 		t.Error(string(b))
 	}

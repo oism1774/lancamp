@@ -156,7 +156,7 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 /* управление мирами */
 .inp { font: 22px/1 var(--text); letter-spacing: 0; width: 100%; height: 44px !important; margin: 0 !important; } .fields { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; } .fields label { display: flex; flex-direction: column; gap: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; } .chip { min-height: 36px; padding: 0 12px; border: 0; background: #15162e; box-shadow: inset 0 0 0 2px #373a66; color: #b4b6da; font-size: 20px; cursor: pointer; }
-.chip[aria-pressed=true] { background: #7a3a14; box-shadow: inset 0 0 0 2px var(--ember); color: #ffe2c0; } .chips input { width: 190px; height: 36px !important; margin: 0 !important; font-size: 20px !important; }
+#modlist .chip { background: #1d1520; box-shadow: inset 0 0 0 2px #4a3540; color: #cdbfb0; } #modlist .chip[aria-pressed=true], .chip[aria-pressed=true] { background: #7a3a14; box-shadow: inset 0 0 0 2px var(--ember); color: #ffe2c0; } .chips input { width: 190px; height: 36px !important; margin: 0 !important; font-size: 20px !important; }
 .savebar { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-top: 2px solid var(--line); flex: none; } .savebar .grow { flex: 1; } .savebar .err { padding: 8px 12px; }
 .soon { padding: 64px 24px; text-align: center; font: 30px/1.3 var(--head); color: var(--glow); }
 
@@ -199,6 +199,7 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
   <div class="top"><span id="daytime"></span>, <b id="hello"></b></div>
   <div id="noskin" class="px" hidden><span>You look like everyone else.</span><button class="btn go px" id="getskin">CHOOSE A SKIN</button></div>
   <div id="zoom" class="px">
+    <button class="btn px" id="sound" aria-label="Fire sound" hidden><svg class="i" data-i="sound"></svg></button>
     <button class="btn px" data-zoom="1" aria-label="Zoom in"><svg class="i" data-i="plus"></svg></button>
     <button class="btn px" data-zoom="-1" aria-label="Zoom out"><svg class="i" data-i="minus"></svg></button>
     <button class="btn px" data-zoom="0">FIRE</button>
@@ -382,6 +383,8 @@ const art = {
   plus: ["...#...", "...#...", "...#...", "#######", "...#...", "...#...", "...#..."],
   block: ["########", "#..#...#", "#..#...#", "########", "#....#.#", "#....#.#", "########", "........"],
   key: ["..###...", ".#...#..", ".#...#..", "..###...", "...#....", "...##...", "...#....", "...##..."],
+  sound: ["...#....", "..##..#.", "####...#", "####.#.#", "####.#.#", "####...#", "..##..#.", "...#...."],
+  mute: ["...#....", "..##....", "####.#.#", "####.#.#", "####..#.", "####.#.#", "..##.#.#", "...#...."],
   wmin: [".......", ".......", ".......", "#######", ".......", ".......", "......."],
   wmax: ["#######", "#.....#", "#.....#", "#.....#", "#.....#", "#.....#", "#######"],
   wback: ["..#####", "..#...#", "#####.#", "#...#.#", "#...###", "#...#..", "#####.."],
@@ -616,7 +619,7 @@ $("getskin").onclick = () => go("profile");
 
 /* ---- настройки ---- */
 function drawSettings() {
-  rest();
+  rest(); crackle();
   for (const b of all("[data-set]")) b.setAttribute("aria-checked", !!conf[b.dataset.set]);
   $("mem").textContent = conf.memory ? t("{0} GB", conf.memory / 1024) : t("AUTO");
   $("memtext").textContent = t(conf.memory ? "Used from the next game start." : "The launcher decides. Add some if the game stutters.");
@@ -637,7 +640,7 @@ function go(name) {
   tab = name; const ready = state.screen === "ready";
   for (const t of ["camp", "worlds", "mods", "admin", "profile", "settings"]) $(t).hidden = !ready || t !== tab;
   for (const b of all("[data-tab]")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
-  layout();
+  layout(); crackle();
 }
 for (const b of all("[data-tab]")) b.onclick = () => { go(b.dataset.tab); if (tab === "mods" || tab === "admin") loadMods(); };
 
@@ -724,8 +727,8 @@ setInterval(() => { // костёр: два кадра в секунду и то
   const on = !document.body.classList.contains("still") && !calm.matches && (state.screen !== "ready" || tab === "camp");
   $("flame").hidden = on ? !$("flame").hidden : true;
 }, 500);
-for (const n of ["focus", "blur"]) addEventListener(n, rest);
-document.addEventListener("visibilitychange", rest);
+for (const n of ["focus", "blur"]) addEventListener(n, () => { rest(); crackle(); });
+document.addEventListener("visibilitychange", () => { rest(); crackle(); });
 
 for (const b of all("[data-do]")) b.onclick = () => { b.disabled = true; ask(b.dataset.do); setTimeout(() => b.disabled = false, 3000); };
 $("local").onclick = () => {
@@ -800,6 +803,8 @@ $("saveworlds").onclick = async () => {
 };
 
 /* ---- моды: одобренный список с выключателями, у админа - поиск и одобрение ---- */
+const GROUPS = { speed: "Speed", look: "Looks and shaders", handy: "Handy things", other: "Other" };
+let group = ""; // пусто - все
 let mods = null, found = [], part = "worlds", kind = "mod";
 async function loadMods() {
   if (state.screen !== "ready") return;
@@ -813,15 +818,26 @@ function toggle(on, label, change) {
   b.onclick = () => { on = !on; b.setAttribute("aria-checked", on); change(on); };
   return b;
 }
+const groupIn = m => GROUPS[m.group] ? m.group : "other";
+const inGroups = list => Object.keys(GROUPS).map(g => [g, list.filter(m => groupIn(m) === g)]).filter(([g, part]) => part.length && (!group || g === group));
+function groupTabs(list) {
+  const used = Object.keys(GROUPS).filter(g => list.some(m => groupIn(m) === g));
+  if (!used.includes(group)) group = "";
+  if (used.length < 2) return "";
+  return el("div", "chips", ...["", ...used].map(g => {
+    const b = el("button", "chip px", t(g ? GROUPS[g] : "All")); b.setAttribute("aria-pressed", g === group);
+    b.onclick = () => { group = g; drawMods(); }; return b;
+  }));
+}
 function drawMods() {
   const list = mods && mods.mods || [];
   const say = (h, p) => el("div", "card px empty", el("h2", "", t(h)), el("p", "dim", t(p)));
   $("modlist").replaceChildren(...!mods || !mods.ok ? [say("Can't load the mods right now", "Check your internet and open this page again.")] :
     !mods.fits ? [say("The mods are being updated", "The game got a new version. The mods come back when the camp's admin approves new ones.")] :
     !list.length ? [say("No mods yet", "They show up here when the camp's admin approves some.")] :
-    [el("p", "dim", t("Turn on what you like. LANCamp downloads it when you press Play.")), ...list.map(m =>
+    [el("p", "dim", t("Turn on what you like. LANCamp downloads it when you press Play.")), groupTabs(list), ...inGroups(list).flatMap(([g, part]) => [el("div", "cap", t(GROUPS[g]).toUpperCase()), ...part.map(m =>
       el("div", "card px m", modHead(m, el("small", "", (m.kind === "shader" ? t("Shader") + " · " : "") + m.number), m.kind === "shader" && m.mine ? el("p", "", t("Then pick it in the game: Video Settings, Shader Packs.")) : ""),
-        toggle(m.mine, m.title, on => { m.mine = on; conf.mods = { ...conf.mods, [m.id]: on }; ask("settings", { mods: { [m.id]: on } }).then(e => e && toast(e)); })))]);
+        toggle(m.mine, m.title, on => { m.mine = on; conf.mods = { ...conf.mods, [m.id]: on }; ask("settings", { mods: { [m.id]: on } }).then(e => e && toast(e)); })))])]);
 
   for (const b of all("[data-part]")) b.setAttribute("aria-pressed", b.dataset.part === part);
   for (const b of all("[data-kind]")) b.setAttribute("aria-pressed", b.dataset.kind === kind);
@@ -835,7 +851,11 @@ function drawMods() {
     const up = el("button", "btn px", t("UPDATE")), del = el("button", "btn px bad", t("REMOVE"));
     up.onclick = () => modOp(up, { op: "approve", id: m.id }); del.onclick = () => modOp(del, { op: "remove", id: m.id });
     return el("div", "card px tight", el("div", "m", modHead(m, el("small", "", m.number)), up, del),
-      el("div", "m", el("span", "grow", t("On for everyone from the start")), toggle(m.on, t("On for everyone from the start"), on => modOp(null, { op: "set", id: m.id, on }))));
+      el("div", "m", el("span", "grow", t("On for everyone from the start")), toggle(m.on, t("On for everyone from the start"), on => modOp(null, { op: "set", id: m.id, on }))),
+      el("div", "chips", ...Object.keys(GROUPS).map(g => {
+        const b = el("button", "chip px", t(GROUPS[g])); b.setAttribute("aria-pressed", groupIn(m) === g);
+        b.onclick = () => modOp(null, { op: "set", id: m.id, group: g }); return b;
+      })));
   }));
 }
 const modError = e => { $("moderr").textContent = e; $("moderr").hidden = !e; };
@@ -858,6 +878,70 @@ $("modfind").onsubmit = async e => {
 };
 for (const b of all("[data-part]")) b.onclick = () => { part = b.dataset.part; drawMods(); };
 for (const b of all("[data-kind]")) b.onclick = () => { kind = b.dataset.kind; found = []; drawMods(); };
+
+/* ---- звук костра. Записи нет: гул и щелчки считаются на ходу, поэтому не повторяются ---- */
+function fire(ctx, out) {
+  const rate = ctx.sampleRate, rnd = (a, b) => a + Math.random() * (b - a);
+  const loop = (make, sec) => { // кусок шума, концы сведены друг в друга, чтобы стыка не было слышно
+    const n = Math.round(rate * sec), x = rate >> 1, raw = make(n + x), b = ctx.createBuffer(1, n, rate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = i < x ? raw[i] * Math.sqrt(i / x) + raw[n + i] * Math.sqrt(1 - i / x) : raw[i];
+    const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s;
+  };
+  const white = n => Float32Array.from({ length: n }, () => Math.random() * 2 - 1);
+  const brown = n => { let v = 0; return white(n).map(w => (v = (v + .02 * w) / 1.02) * 3.5); };
+  const filter = (type, f, q) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
+  const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  const breathe = (g, depth, hz) => { const o = ctx.createOscillator(), a = gain(depth); o.frequency.value = hz; o.connect(a).connect(g.gain); o.start(); };
+  // Длины кусков не кратны друг другу, поэтому вместе они не повторяются.
+  const low = gain(.11), low2 = gain(.09), air = gain(.012);
+  const rumble = filter("lowpass", 420, .5), cut = filter("highpass", 60, .5); rumble.connect(cut).connect(out);
+  loop(brown, 7.1).connect(low).connect(rumble); breathe(low, .04, .13); loop(brown, 11.3).connect(low2).connect(rumble); breathe(low2, .035, .37);
+  loop(white, 9.7).connect(filter("bandpass", 1300, .4)).connect(air).connect(out); breathe(air, .005, .21);
+
+  const grain = ctx.createBuffer(1, rate, rate); grain.getChannelData(0).set(white(rate));
+  const snap = (t, power) => { // один щелчок: очень короткий кусочек шума
+    const s = ctx.createBufferSource(), g = gain(0), long = rnd(.004, .012) + power * rnd(0, .016);
+    s.buffer = grain; g.gain.setValueAtTime(power, t); g.gain.exponentialRampToValueAtTime(.0005, t + long);
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : gain(1); if (p.pan) p.pan.value = rnd(-.5, .5);
+    s.connect(filter("bandpass", rnd(900, 5200) * (1 - power * .25), rnd(.8, 2.5))).connect(g).connect(p).connect(out);
+    s.start(t, rnd(0, .9), long + .01);
+  };
+  let next = ctx.currentTime + .1, mood = .5;
+  return until => { // расписать щелчки до этого момента
+    if (next < ctx.currentTime) next = ctx.currentTime + .05;
+    while (next < until) {
+      mood = Math.min(1, Math.max(.12, mood + rnd(-.09, .09))); // то разгорается, то стихает
+      snap(next, .12 + .9 * Math.random() ** 3);
+      if (Math.random() < .03) { snap(next, rnd(1.2, 1.9)); for (let i = 0, t = next; i < rnd(2, 7); i++) snap(t += rnd(.01, .07), rnd(.25, .9)); } // полено треснуло
+      next += -Math.log(1 - Math.random()) / (9 * mood);
+    }
+  };
+}
+let audio = null, burning = false;
+const Sound = window.AudioContext || window.webkitAudioContext;
+function crackle() { // играет, только когда костёр перед глазами
+  $("sound").hidden = !Sound;
+  const svg = $("sound").firstElementChild; svg.replaceChildren(); icon(conf.quiet ? "mute" : "sound", svg); $("sound").setAttribute("aria-pressed", !conf.quiet);
+  const want = !!audio && !conf.quiet && state.screen === "ready" && tab === "camp" && !document.hidden && document.hasFocus();
+  if (!audio || want === burning) return;
+  burning = want;
+  const { ctx, out } = audio, now = ctx.currentTime;
+  clearTimeout(audio.off);
+  if (want) ctx.resume();
+  out.gain.cancelScheduledValues(now); out.gain.setTargetAtTime(want ? .55 : 0, now, want ? .7 : .18);
+  if (!want) audio.off = setTimeout(() => ctx.suspend(), 1200); // затих - генератор стоит
+}
+function strike() { // звук разрешён только после первого клика в окне
+  if (audio || !Sound) return;
+  try {
+    const ctx = new Sound(), out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
+    const plan = fire(ctx, out); audio = { ctx, out };
+    setInterval(() => burning && plan(ctx.currentTime + .6), 200);
+  } catch { return; }
+  crackle();
+}
+for (const n of ["pointerdown", "keydown"]) addEventListener(n, strike, { once: true });
+$("sound").onclick = () => change({ quiet: !conf.quiet });
 
 /* ---- рамка окна: если программа отдала нам заголовок, рисуем свой ---- */
 async function frame() {
