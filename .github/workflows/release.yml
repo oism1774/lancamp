@@ -3,8 +3,8 @@ name: Релиз
 
 on:
   push:
-    branches: [main]
-    paths: ['app/**', 'link/**', 'deploy/**', 'VERSION', '.github/workflows/release.yml']
+    branches: ['**'] # выкатывается только main, остальные просто проверяем
+    paths: ['app/**', 'link/**', 'deploy/**', 'rig/windows/**', 'VERSION', '.github/workflows/release.yml']
   pull_request:
   workflow_dispatch:
 
@@ -45,9 +45,33 @@ jobs:
         if: runner.os == 'Linux'
         run: shellcheck deploy/* app/build.sh
 
+  install:
+    name: Установка на Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Ставим, переносим, обновляем и удаляем по-настоящему
+        shell: bash
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          pip install -q playwright pillow
+          python rig/windows/install.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-screens
+          path: rig/windows/shots
+          retention-days: 7
+
   build:
     name: Сборка и релиз
-    needs: test
+    needs: [test, install]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -95,6 +119,8 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Файлы релиза
         run: gh release download "v$VERSION" --dir dist
       - name: Подпись для AWS

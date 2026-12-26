@@ -29,6 +29,11 @@ func main() {
 	if len(os.Args) > 1 {
 		arg = os.Args[1]
 	}
+	if arg == "" && setupMode() {
+		setLang(loadSettings(dataDir()).Lang)
+		runSetup()
+		return
+	}
 	a := newApp(dataDir())
 	setLang(loadSettings(a.dir).Lang)
 
@@ -61,7 +66,7 @@ func main() {
 	}
 	unlock, err := lockFile(filepath.Join(a.dir, "lock"))
 	if err != nil {
-		if arg == "" && focusWindow() {
+		if arg == "" && focusWindow(appTitle) {
 			return // окно уже открыто - показали его
 		}
 		fail("LANCamp is already open. Finish in that window first.")

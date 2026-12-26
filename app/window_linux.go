@@ -14,7 +14,7 @@ func init() { runtime.LockOSThread() } // GTK работает только в �
 // openWindow показывает страницу в окне GTK с движком WebKit. Библиотеки
 // подгружаем во время работы, поэтому программа собирается без cgo.
 // false - библиотек или экрана нет.
-func openWindow(link, _ string, quit <-chan struct{}) bool {
+func openWindow(link, _, _ string, quit <-chan struct{}) bool {
 	// Ускоренный вывод WebKit на части видеокарт и в WSL даёт пустое окно.
 	os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
 	defer os.Unsetenv("WEBKIT_DISABLE_DMABUF_RENDERER")

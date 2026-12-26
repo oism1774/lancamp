@@ -145,6 +145,7 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 .way { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 14px 16px; border: 0; cursor: pointer; text-align: left; background: #15122c; box-shadow: inset 0 0 0 2px #4b4380; }
 .way:hover { background: #2a2450; box-shadow: inset 0 0 0 2px var(--ember); } .way b { font: 13px/1.2 var(--head); letter-spacing: 1px; color: var(--glow); } .way span { font-size: 19px; color: #b3abd4; }
 #skinold, #skinwait, #skinnew { display: flex; flex-direction: column; gap: 10px; } #skinold .link { align-self: flex-start; }
+#wform { display: flex; flex-direction: column; gap: 10px; } #wform label { margin: 0; } #wform #where { width: 100%; margin: 0; font-size: 19px; } #wnote { min-height: 46px; overflow-wrap: anywhere; } #wnote.no { color: #ff9f8f; }
 #nstate { min-height: 24px; } #nstate.ok { color: #7fd6a0; } #nstate.no { color: #ff9f8f; }
 #noskin { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 18px; background: rgba(11,12,34,.94); }
 .still .wait::after { animation: none; }
@@ -351,6 +352,16 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
     <div><div class="cap">YOU FOUND THE CAMP</div><h1>Come sit by the fire</h1></div>
     <p>A small camp for friends. Minecraft is set up for you, nothing else to install.</p>
     <button data-do="install" class="btn go px">INSTALL</button><p id="size"></p>
+  </section>
+  <section data-screen="setup" hidden>
+    <div><div class="cap">INSTALLATION</div><h1>Where to put LANCamp?</h1></div>
+    <p id="wintro">Minecraft, the launcher and your worlds will live in this folder.</p>
+    <form id="wform">
+      <label for="where">FOLDER</label><input id="where" class="px" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="240">
+      <button type="button" id="wpick" class="btn px">CHOOSE A FOLDER</button>
+      <p id="wnote" role="status"></p>
+      <button id="wgo" class="btn go px" disabled>INSTALL</button>
+    </form>
   </section>
   <section data-screen="progress" hidden>
     <h1 id="ptitle"></h1><p id="ptext"></p>
@@ -701,6 +712,7 @@ async function draw(s) {
   if (s.screen === was) return;
   const ready = s.screen === "ready";
   if (s.screen === "browser") guide();
+  if (s.screen === "setup") place("place", $("where").value, true);
   if (s.screen === "signin") { $("serror").textContent = s.text; $("serror").hidden = !s.text; }
   if (s.screen === "playing" && !$("pworld").textContent) $("pworld").textContent = "MINECRAFT";
   $("gate").hidden = ready; $("rail").hidden = !ready;
@@ -717,8 +729,29 @@ async function draw(s) {
     drawSettings(); resize(); drawSkin(); drawWorlds(); refresh(); loadSkin(); loadAdmin(); loadMods();
   }
   go(tab);
-  if (!ready) all(`[data-screen="${s.screen}"] button`)[0]?.focus();
+  if (!ready && s.screen !== "setup") all(`[data-screen="${s.screen}"] button`)[0]?.focus();
 }
+/* ---- установщик: папка ---- */
+let spotFor = 0, chosen = null;
+const disk = n => t("{0} GB", n < 10 * 2 ** 30 ? Math.round(n / 2 ** 30 * 10) / 10 : Math.round(n / 2 ** 30));
+function drawPlace() {
+  const p = chosen, note = $("wnote"); if (!p) return;
+  note.className = p.error ? "no" : "";
+  note.textContent = p.error || (p.move ? t("LANCamp will move here from {0}, with your worlds and sign-in.", p.old) : p.old && p.old.toLowerCase() === p.dir.toLowerCase() ? t("LANCamp is already here. It will be updated, worlds and sign-in stay.") : p.dir !== $("where").value.trim() ? t("It will be in {0}", p.dir) + "." : "")
+    + (p.free ? " " + t("Free on the disk: {0}.", disk(p.free)) : "");
+  $("wgo").textContent = t(p.move ? "MOVE" : p.old && !p.error && p.old.toLowerCase() === p.dir.toLowerCase() ? "UPDATE" : "INSTALL");
+  $("wgo").disabled = !!p.error;
+}
+async function place(action, dir, write) {
+  const me = ++spotFor; $("wgo").disabled = true;
+  let p; try { p = await post(action, { dir }); } catch { p = { dir, error: t("Something went wrong. Try again.") }; }
+  if (me !== spotFor) return; // пока спрашивали, папку поменяли
+  chosen = p; if (write) $("where").value = p.dir; drawPlace();
+}
+$("where").oninput = () => { clearTimeout(checking); $("wgo").disabled = true; checking = setTimeout(() => place("place", $("where").value), 300); };
+$("wpick").onclick = async () => { clearTimeout(checking); $("wpick").disabled = true; await place("browse", $("where").value, true); $("wpick").disabled = false; };
+$("wform").onsubmit = e => { e.preventDefault(); if ($("wgo").disabled) return; $("wgo").disabled = true; ask("setup", { dir: $("where").value }); };
+
 let gone = 0;
 async function poll() {
   try { await draw(await (await fetch("state")).json()); gone = 0; } catch { if (++gone > 10) return; }
@@ -788,6 +821,7 @@ async function speak(to) {
   lang = to; conf.lang = to; drawLang(); $("n").oninput(); $("local").textContent = t($("form").hidden ? "I have a camp account" : "Back");
   await ask("settings", { lang: to }); // сообщения самой программы переведёт она
   if (state.screen === "browser") guide();
+  if (state.screen === "setup") place("place", $("where").value);
   if (state.screen === "ready") { drawCamp(); shelves = {}; drawMods(); greet(new Date().getHours()); drawSettings(); drawSkin(); drawWorlds(); }
 }
 for (const b of all("[data-lang]")) b.onclick = () => speak(b.dataset.lang);

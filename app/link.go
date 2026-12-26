@@ -80,7 +80,7 @@ func (a *app) elyReturn(w http.ResponseWriter, r *http.Request) {
 	if name != "" {
 		returnPage.Execute(w, map[string]string{"Lang": langName(), "Title": tr("You're in, " + name), "Text": tr("Go back to the LANCamp window. You can close this tab.")})
 		a.run(a.next)
-		focusWindow()
+		focusWindow(appTitle)
 		return
 	}
 	returnPage.Execute(w, map[string]string{"Lang": langName(), "Title": tr("Sign-in didn't work"), "Text": tr(text) + " " + tr("You can close this tab.")})

@@ -4,7 +4,6 @@ package main
 
 import (
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,51 +17,34 @@ import (
 
 const (
 	kitName = "LANCamp.zip"
-	appName = "LANCamp-Setup.exe" // он же и установленная программа
+	appName = "LANCamp-Setup.exe" // установщик, из него же обновляется программа
 
 	classKey     = `Software\Classes\lancamp`
 	uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\LANCamp`
 )
 
-func dataDir() string {
-	local := os.Getenv("LOCALAPPDATA")
-	if !filepath.IsAbs(local) {
-		fail("Can't find the AppData folder.")
-	}
-	return filepath.Join(local, "LANCamp")
-}
-
 func exePath(dir string) string { return filepath.Join(dir, "LANCamp.exe") }
 
 // installedSelf - путь к программе, если запущена установленная копия.
 func installedSelf(dir string) string {
-	self, err := os.Executable()
-	if err != nil || !strings.EqualFold(filepath.Clean(self), exePath(dir)) {
+	if home := homeDir(); home == "" || !sameDir(home, dir) {
 		return ""
 	}
-	return self
+	return exePath(dir)
 }
 
-// installSelf копирует программу в AppData, регистрирует lancamp://, ставит
-// ярлык в Start и запись в Installed apps. Всё в HKCU, без админа.
+// installSelf: программу кладёт на место установщик, здесь только проверяем,
+// что ссылки и ярлык ведут сюда.
 func installSelf(dir string) error {
-	exe := exePath(dir)
 	if installedSelf(dir) == "" {
-		self, err := os.Executable()
-		if err != nil {
-			return err
-		}
-		if err := copyFile(self, exe+".new"); err != nil {
-			return err
-		}
-		os.Remove(exe + ".old")
-		if err := os.Rename(exe, exe+".old"); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		if err := os.Rename(exe+".new", exe); err != nil {
-			return err
-		}
+		return errors.New("open LANCamp-Setup.exe")
 	}
+	return register(dir)
+}
+
+// register: ссылки lancamp://, ярлык в Start и запись в Installed apps. Всё в HKCU, без админа.
+func register(dir string) error {
+	exe := exePath(dir)
 	for _, v := range []struct{ key, name, value string }{
 		{classKey, "", "URL:LANCamp"},
 		{classKey, "URL Protocol", ""},
@@ -90,23 +72,6 @@ func installSelf(dir string) error {
 		k.Close()
 	}
 	return createShortcut(shortcutPath(), exe, dir)
-}
-
-func copyFile(from, to string) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.Create(to)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(out, in)
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	return err
 }
 
 func shortcutPath() string {
@@ -178,10 +143,14 @@ func uninstall(dir string) {
 	}
 	info("LANCamp is removed.")
 	// Запущенный exe сам себя удалить не может: это делает cmd через пару секунд после выхода.
+	clean := `rmdir /s /q "` + dir + `"`
+	if !strings.EqualFold(filepath.Base(dir), "LANCamp") { // папку переименовали, в ней может быть и чужое
+		clean = `rmdir /s /q "` + dir + `\webview" & del /q "` + dir + `\LANCamp.exe" "` + dir + `\state.json" "` + dir + `\settings.json" "` + dir + `\lock"`
+	}
 	cmd := exec.Command("cmd.exe")
 	cmd.Dir = os.TempDir()
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true,
-		CmdLine: `cmd.exe /d /c "ping -n 3 127.0.0.1 >nul & rmdir /s /q "` + dir + `""`}
+		CmdLine: `cmd.exe /d /c "ping -n 3 127.0.0.1 >nul & ` + clean + `"`}
 	cmd.Start()
 }
 
@@ -270,10 +239,10 @@ func totalMemory() int {
 	return int(m.total >> 20)
 }
 
-// focusWindow показывает уже открытое окно LANCamp.
-func focusWindow() bool {
+// focusWindow показывает уже открытое окно LANCamp или его установщика.
+func focusWindow(name string) bool {
 	user := windows.NewLazySystemDLL("user32.dll")
-	title, _ := windows.UTF16PtrFromString("LANCamp")
+	title, _ := windows.UTF16PtrFromString(name)
 	h, _, _ := user.NewProc("FindWindowW").Call(0, uintptr(unsafe.Pointer(title)))
 	if h == 0 {
 		return false

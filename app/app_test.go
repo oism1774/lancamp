@@ -462,16 +462,16 @@ func TestTranslated(t *testing.T) {
 			check("markup", s)
 		}
 	}
-	for _, f := range []string{"app.go", "account.go", "link.go", "main.go", "kit.go", "skin.go", "worlds.go", "browse.go", "send.go", "windows.go", "linux.go"} {
+	for _, f := range []string{"app.go", "account.go", "link.go", "main.go", "kit.go", "skin.go", "worlds.go", "browse.go", "send.go", "windows.go", "linux.go", "setup.go", "setup_windows.go"} {
 		for _, q := range regexp.MustCompile(`"([A-Z][a-z'.]*,? [^"]*|LANCamp [^"]*|[A-Z][^"]* [^"]*[.:?] ?)"`).FindAllStringSubmatch(read(t, f), -1) {
 			s := q[1]
-			for i := 0; regexp.MustCompile(`%[dw]`).MatchString(s); i++ {
-				s = strings.Replace(s, regexp.MustCompile(`%[dw]`).FindString(s), "{"+string(rune('0'+i))+"}", 1)
+			for i := 0; regexp.MustCompile(`%[dws]`).MatchString(s); i++ {
+				s = strings.Replace(s, regexp.MustCompile(`%[dws]`).FindString(s), "{"+string(rune('0'+i))+"}", 1)
 			}
 			if strings.HasSuffix(s, ": ") || strings.HasSuffix(s, ", ") {
 				s += "{0}"
 			}
-			if s != "URL Protocol" && s != "Bearer {0}" && s != "Bearer " {
+			if s != "URL Protocol" && s != "LANCamp Setup" && s != "Bearer {0}" && s != "Bearer " {
 				check(f, s)
 			}
 		}

@@ -138,7 +138,7 @@ func totalMemory() int {
 	return int(uint64(i.Totalram) * uint64(i.Unit) >> 20)
 }
 
-func focusWindow() bool { return false } // в Wayland чужое окно вперёд не вывести
+func focusWindow(string) bool { return false } // в Wayland чужое окно вперёд не вывести
 
 // downloadDirs - куда браузер складывает загрузки.
 func downloadDirs() []string {

@@ -5,15 +5,23 @@ cd "$(dirname "$0")/.."
 BUCKET=lancamp-files-khandev
 LINK=${LINK:-https://mcauth.dev.khandev.xyz/lancamp/ely}
 
-put() { # файл ключ тип
+put() { # файл ключ тип [ещё параметры]
   # put-object кладёт одним куском: тогда ETag - это md5, по нему приложение узнаёт свою сборку.
-  aws s3api put-object --bucket "$BUCKET" --key "$2" --body "dist/$1" --content-type "$3" > /dev/null
+  aws s3api put-object --bucket "$BUCKET" --key "$2" --body "dist/$1" --content-type "$3" "${@:4}" > /dev/null
   curl -fsS --retry 3 "$FILES/$2" | cmp - "dist/$1" || { echo "::error::В S3 лежит не тот $2"; exit 1; }
   echo "в S3: $2"
 }
 
 case $1 in
   link)
+    # Приложение попадает в S3 только после того, как панель подтвердила службу. Значит,
+    # со служебной частью той версии, что лежит в S3 сейчас, панель уже работает.
+    live=$(curl -fsSI "$FILES/LANCamp-Setup.exe" | tr -d '\r' | sed -n 's/^x-amz-meta-version: *//Ip')
+    live=${live:-2.7.1} # до неё версию у файла не писали
+    if git diff --quiet "v$live" HEAD -- link deploy/lancamp-update; then
+      echo "Служба не менялась с $live, панель не трогаю."
+      exit 0
+    fi
     cp deploy/lancamp-update dist/
     put lancamp-update deploy/lancamp-update text/plain
     put lancamp-link.tar.gz deploy/lancamp-link.tar.gz application/gzip
@@ -27,6 +35,6 @@ case $1 in
     echo "::error::Служба на панели не обновилась до $VERSION, приложение не выкатываю. Причина: ssh lancamp-panel journalctl -u lancamp-update -n 40"
     exit 1 ;;
   app)
-    put lancamp.deb lancamp.deb application/vnd.debian.binary-package
-    put LANCamp-Setup.exe LANCamp-Setup.exe application/vnd.microsoft.portable-executable ;;
+    put lancamp.deb lancamp.deb application/vnd.debian.binary-package --metadata "version=$VERSION"
+    put LANCamp-Setup.exe LANCamp-Setup.exe application/vnd.microsoft.portable-executable --metadata "version=$VERSION" ;;
 esac

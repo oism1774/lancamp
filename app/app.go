@@ -57,6 +57,10 @@ type app struct {
 	busy     bool
 	lastPoll time.Time
 
+	setup bool   // это окно установщика
+	lang  string // язык, который выбрали в нём
+	old   error  // почему не вышло обновить саму программу
+
 	warn string // что сказать, когда вернёмся на главный экран
 
 	ely     *elyLogin            // вход через Ely.by, который идёт в браузере
@@ -226,6 +230,10 @@ func (a *app) update(repair bool) error {
 			notice = "Can't check for updates right now. Try again later."
 		} else if err := a.start(); err != nil {
 			return err
+		} else if a.old != nil {
+			notice = "The update didn't download. Try again later."
+		} else if v := newerPackage(); v != "" {
+			notice = fmt.Sprintf("LANCamp %s is out. Install the fresh lancamp.deb to get it.", v)
 		}
 	}
 	a.mu.Lock()
@@ -299,6 +307,7 @@ func (a *app) installKit(r remoteFile, title string) error {
 // updateSelf обновляет саму программу. Работает там, где она лежит в папке
 // пользователя (Windows). На Linux программой управляет пакет .deb.
 func (a *app) updateSelf() bool {
+	a.old = nil
 	self := installedSelf(a.dir)
 	if self == "" || appName == "" {
 		return false
@@ -306,6 +315,7 @@ func (a *app) updateSelf() bool {
 	os.Remove(self + ".old") // остался от прошлого обновления
 	r, err := head(appName, 5*time.Second)
 	if err != nil {
+		a.old = err
 		return false
 	}
 	s := loadState(a.dir)
@@ -318,14 +328,17 @@ func (a *app) updateSelf() bool {
 	err = download(appName, next, r, func(done, total int64) {
 		a.show(view{Screen: "progress", Title: "Updating LANCamp", Text: "Downloading", Done: done, Total: total, Bytes: true})
 	})
-	if err != nil {
+	if err == nil && !etagMatches(next, r.etag) {
+		err = errOffline
+	}
+	if a.old = err; err != nil {
 		return false // не вышло - работаем на старой версии
 	}
 	// Запущенный exe нельзя перезаписать, но можно переименовать.
-	if os.Rename(self, self+".old") != nil {
+	if a.old = os.Rename(self, self+".old"); a.old != nil {
 		return false
 	}
-	if os.Rename(next, self) != nil {
+	if a.old = os.Rename(next, self); a.old != nil {
 		os.Rename(self+".old", self)
 		return false
 	}
@@ -348,10 +361,16 @@ func (a *app) serve() error {
 	go srv.Serve(ln)
 	defer srv.Close()
 
-	cleanSends(a.dir)
-	a.run(a.start)
+	title := appTitle
+	if a.setup {
+		title = setupTitle
+	} else {
+		cleanSends(a.dir)
+		a.run(a.start)
+	}
+	window := a.dir // у установщика a.dir меняется, а окно остаётся на месте
 	link := "http://" + addr + path + "/"
-	if shown := openWindow(link, a.dir, a.quit); shown {
+	if shown := openWindow(link, window, title, a.quit); shown {
 		return nil // окно закрыли
 	}
 	// Движка для окна в системе нет - та же страница в обычном браузере.
@@ -412,6 +431,10 @@ func (a *app) handler(addr, path string) http.Handler {
 		}
 		if r.Method != http.MethodPost {
 			http.NotFound(w, r)
+			return
+		}
+		if a.setup {
+			a.setupPost(w, r, action)
 			return
 		}
 		switch action {

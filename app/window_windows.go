@@ -15,7 +15,7 @@ func init() { runtime.LockOSThread() } // окно и его события жи
 
 // openWindow показывает страницу в окне с движком WebView2 (Edge). В Windows 11
 // он есть всегда, в Windows 10 - почти всегда. false - движка нет.
-func openWindow(link, dir string, quit <-chan struct{}) bool {
+func openWindow(link, dir, title string, quit <-chan struct{}) bool {
 	if !hasWebView2() {
 		return false
 	}
@@ -26,6 +26,9 @@ func openWindow(link, dir string, quit <-chan struct{}) bool {
 	}
 	// Окно не больше экрана: на ноутбуках с масштабом 150% места мало.
 	width, height := scale(1280), scale(840)
+	if title == setupTitle {
+		width, height = scale(960), scale(620)
+	}
 	metrics := windows.NewLazySystemDLL("user32.dll").NewProc("GetSystemMetrics")
 	if cx, _, _ := metrics.Call(16); cx > 0 { // SM_CXFULLSCREEN
 		width = min(width, uint(cx))
@@ -37,7 +40,7 @@ func openWindow(link, dir string, quit <-chan struct{}) bool {
 		DataPath:  filepath.Join(dir, "webview"),
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title: "LANCamp", Width: width, Height: height, IconId: 1, Center: true,
+			Title: title, Width: width, Height: height, IconId: 1, Center: true,
 		},
 	})
 	if w == nil {
@@ -45,6 +48,7 @@ func openWindow(link, dir string, quit <-chan struct{}) bool {
 	}
 	w.SetSize(int(min(scale(820), width)), int(min(scale(560), height)), webview2.HintMin)
 	h := uintptr(w.Window())
+	mainWindow = h
 	paintFrame(h)
 	// Страница зовёт lcWindow("frame"), когда загрузилась и готова рисовать заголовок.
 	w.Bind("lcWindow", func(action string) bool {
