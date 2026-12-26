@@ -38,6 +38,7 @@ def build(version, out, code=None, stamp=None):
     return out.read_bytes()
 
 
+http.server.ThreadingHTTPServer.handle_error = lambda *a: None  # окно закрылось посреди запроса - это нормально
 store = {}  # имя -> (байты, время)
 
 
@@ -198,7 +199,7 @@ def main(p):
     start(C / "LANCamp.exe", "--uninstall")
     for i in range(2):
         h = wait("вопрос Windows", lambda: user32.FindWindowW("#32770", "LANCamp"), 20); time.sleep(1); shoot(f"8-remove{i}")
-        user32.PostMessageW(h, 0x111, 6 if i == 0 else 1, 0); time.sleep(2) # Да, потом OK
+        user32.PostMessageW(h, 0x111, 6, 0) if i == 0 else user32.PostMessageW(h, 0x10, 0, 0); time.sleep(2) # Да, потом закрываем сообщение
     wait("папка удалена", lambda: not C.exists(), 30); ok(C.parent.exists(), "соседнее не тронуто")
     ok(reg(UNINSTALL, "InstallLocation") is None and not LINK.exists(), "ярлык и записи убраны")
 
