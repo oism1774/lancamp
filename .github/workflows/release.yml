@@ -34,7 +34,9 @@ jobs:
           cache: false
       - name: Приложение
         working-directory: app
-        run: go vet . && go test .
+        shell: bash
+        # unsafeptr ругается на указатели, которые Windows сама отдаёт в обработчик окна
+        run: go vet -unsafeptr=false . && go test -v .
       - name: Служба
         if: runner.os == 'Linux'
         working-directory: link
