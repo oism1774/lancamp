@@ -42,7 +42,8 @@ type server struct {
 	ely                  string
 	elyClient, elySecret string // приложение на account.ely.by
 
-	skins *skins
+	skins      *skins
+	worldsFile string
 
 	mu      sync.Mutex
 	items   map[string]item // начатые входы и одноразовые коды
@@ -93,6 +94,7 @@ func main() {
 		dir = "."
 	}
 	s.skins = newSkins(dir)
+	s.worldsFile = worldsFile
 	go s.syncSkins()
 	listen := os.Getenv("LISTEN")
 	if listen == "" {
@@ -106,6 +108,7 @@ func main() {
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /login", s.login)
+	mux.HandleFunc("GET /worlds", s.worlds)
 	mux.HandleFunc("GET /callback", s.callback)
 	mux.HandleFunc("POST /invite", s.useInvite)
 	mux.HandleFunc("POST /redeem", s.redeem)

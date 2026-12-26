@@ -299,3 +299,33 @@ func TestEly(t *testing.T) {
 		t.Error("sign in", b)
 	}
 }
+
+func TestWorlds(t *testing.T) {
+	body, status := `{"worlds":[{"name":"New","server":"node1.dev.khandev.xyz:25566"},{"name":"Evil","server":"evil.com"}]}`, 200
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/worlds" || r.URL.Query().Get("player") != "khan" {
+			t.Error("request", r.URL)
+		}
+		w.WriteHeader(status)
+		w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	linkURL = srv.URL
+	dir := t.TempDir()
+	status = 503
+	if l := loadWorlds(dir, "khan"); len(l) != 1 || l[0].Server != defaultServer {
+		t.Error("default", l)
+	}
+	status = 200
+	if l := loadWorlds(dir, "khan"); len(l) != 1 || l[0].Name != "New" {
+		t.Error("list", l)
+	}
+	status = 502
+	if l := loadWorlds(dir, "khan"); len(l) != 1 || l[0].Name != "New" {
+		t.Error("cache", l)
+	}
+	status, body = 200, `{"worlds":[]}`
+	if l := loadWorlds(dir, "khan"); len(l) != 0 {
+		t.Error("empty list", l)
+	}
+}

@@ -14,6 +14,10 @@
   svg { display: block; width: 72px; height: 72px; margin: 0 0 16px; }
   h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
   p { margin: 0 0 24px; color: #b3bac8; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #2a3346; }
+  li span { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+  li button { width: 104px; flex: none; }
   p.after { margin: 16px 0 0; font-size: 14px; }
   label { display: block; margin: 0 0 6px; font-weight: 600; }
   input { width: 100%; height: 48px; margin: 0 0 18px; padding: 0 14px; border: 1px solid #56627a;
@@ -84,8 +88,8 @@
   </section>
 
   <section data-screen="ready" hidden>
-    <h1 id="hello"></h1><p>Your camp is ready.</p>
-    <button data-do="play" class="big">Play</button>
+    <h1 id="hello"></h1><p id="which"></p>
+    <ul id="worlds"></ul>
     <button data-do="signout" class="quiet">Sign out</button>
   </section>
 
@@ -121,6 +125,22 @@
     $("etext").textContent = s.text;
     if (s.screen === current) return;
     current = s.screen;
+    if (current === "ready") {
+      const worlds = s.worlds || [];
+      $("which").textContent = worlds.length ? "Where are we going?" : "No worlds for you yet. Ask the camp's owner to add you.";
+      $("worlds").replaceChildren(...worlds.map(w => {
+        const li = document.createElement("li"), name = document.createElement("span"), b = document.createElement("button");
+        name.textContent = w.name;
+        b.textContent = "Play";
+        b.setAttribute("aria-label", "Play " + w.name);
+        b.onclick = () => {
+          for (const x of $("worlds").querySelectorAll("button")) x.disabled = true;
+          post("play", { server: w.server }).catch(() => {});
+        };
+        li.append(name, b);
+        return li;
+      }));
+    }
     if (current === "signin") {
       $("serror").textContent = s.text;
       $("serror").hidden = !s.text;

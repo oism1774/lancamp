@@ -23,13 +23,14 @@ var pageHTML string
 
 // view - всё, что страница знает о происходящем. Она спрашивает его по /state.
 type view struct {
-	Screen string `json:"screen"` // loading, welcome, progress, signin, browser, ready, playing, error
-	Title  string `json:"title"`
-	Text   string `json:"text"`
-	Name   string `json:"name"`
-	Done   int64  `json:"done"`
-	Total  int64  `json:"total"`
-	Bytes  bool   `json:"bytes"` // Done и Total - байты, показывать как МБ
+	Screen string  `json:"screen"` // loading, welcome, progress, signin, browser, ready, playing, error
+	Title  string  `json:"title"`
+	Text   string  `json:"text"`
+	Name   string  `json:"name"`
+	Done   int64   `json:"done"`
+	Total  int64   `json:"total"`
+	Worlds []world `json:"worlds"`
+	Bytes  bool    `json:"bytes"` // Done и Total - байты, показывать как МБ
 }
 
 type app struct {
@@ -153,7 +154,7 @@ func (a *app) next() error {
 	case a.autoplay:
 		return a.play()
 	default:
-		a.show(view{Screen: "ready", Name: name})
+		a.show(view{Screen: "ready", Name: name, Worlds: loadWorlds(a.dir, name)})
 	}
 	return nil
 }
@@ -327,7 +328,15 @@ func (a *app) handler(addr, path string) http.Handler {
 		case "retry":
 			a.run(a.start)
 		case "play":
-			a.run(a.play)
+			var in struct{ Server string }
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || !serverRe.MatchString(in.Server) {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			a.run(func() error {
+				a.target = target{in.Server, defaultInstance}
+				return a.play()
+			})
 		case "signout":
 			a.run(func() error {
 				if err := signOut(a.kit); err != nil {

@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Куда ведёт кнопка Play в самой программе. С сайта сервер приходит в ссылке.
+// Мир по умолчанию, если список миров ещё ни разу не пришёл.
 const (
 	defaultServer   = "node1.dev.khandev.xyz"
 	defaultInstance = "LANCamp"

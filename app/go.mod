@@ -10,3 +10,9 @@ require (
 
 require github.com/jchv/go-winloader v0.0.0
 
+replace (
+	github.com/ebitengine/purego => ../deps/purego
+	github.com/jchv/go-webview2 => ../deps/go-webview2
+	github.com/jchv/go-winloader => ../deps/go-winloader
+	golang.org/x/sys => ../xsys
+)
