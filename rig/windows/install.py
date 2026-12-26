@@ -68,7 +68,7 @@ def wait(what, f, limit=60):
         if got: return got
         time.sleep(0.3)
     shoot("failed")
-    print(subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"name like '%edge%'\" | select -First 3 ProcessId,CommandLine | fl | Out-String -Width 1500"], capture_output=True, text=True).stdout[:4000])
+    print(subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"name like '%edge%'\" | select -First 1 ProcessId,CommandLine | fl | Out-String -Width 1500"], capture_output=True, text=True).stdout[:4000])
     raise SystemExit(f"НЕ ДОЖДАЛСЯ: {what}. Процессы: {running()}")
 
 
@@ -89,16 +89,21 @@ def reg(key, name=""):
     except FileNotFoundError: return None
 
 
-ENV = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=9222"}
-start = lambda exe, *args: subprocess.Popen([str(exe), *args], env=ENV, cwd=str(WORK))
+# Отладочный порт страницы внутри окна. Переменную среды движок под администратором не
+# слушает, поэтому через политику в реестре этой временной машины.
+PORT = {"LANCamp.exe": 9222, "LANCamp-Setup.exe": 9223}
+for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+    with winreg.CreateKeyEx(root, r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments", 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as k:
+        for name, port in PORT.items(): winreg.SetValueEx(k, name, 0, winreg.REG_SZ, f"--remote-debugging-port={port}")
+start = lambda exe, *args: subprocess.Popen([str(exe), *args], cwd=str(WORK))
 
 
 class Page:
     """Страница внутри окна LANCamp."""
-    def __init__(self, p, selector):
+    def __init__(self, p, selector, exe="LANCamp.exe"):
         def connect():
             try:
-                self.b = p.chromium.connect_over_cdp("http://127.0.0.1:9222", timeout=3000)
+                self.b = p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORT[exe]}", timeout=3000)
                 self.g = self.b.contexts[0].pages[0]; self.g.wait_for_selector(selector, timeout=3000); return True
             except Exception as e:
                 self.why = str(e)[:200]; return False
@@ -132,7 +137,7 @@ def main(p):
     SETUP.write_bytes(a)
 
     print("1. Чистая установка в выбранную папку", flush=True)
-    start(SETUP); g = Page(p, "#wgo:enabled"); g.shot("1-setup")
+    start(SETUP); g = Page(p, "#wgo:enabled", "LANCamp-Setup.exe"); g.shot("1-setup")
     ok(g.g.input_value("#where").lower() == str(LOCAL).lower(), "предлагает AppData")
     g.g.fill("#where", r"C:\Windows\System32\config"); g.g.wait_for_timeout(1000); print("   ", g.g.inner_text("#wnote"))
 
@@ -163,12 +168,10 @@ def main(p):
     print("2. LANCamp открыт - установщик просит закрыть", flush=True)
     (D / "kit/instances/LANCamp/saves/World").mkdir(parents=True); (D / "kit/instances/LANCamp/saves/World/level.dat").write_text("my world")
     (D / "kit/freesmlauncher.cfg").write_text(f"[General]\nJavaDir={D.as_posix()}/kit/java\n")
-    ENV["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9223"
-    s = start(SETUP); time.sleep(6); bb = p.chromium.connect_over_cdp("http://127.0.0.1:9223"); sg = bb.contexts[0].pages[0]
-    sg.wait_for_selector("#wgo:enabled"); ok(sg.input_value("#where") == str(D), "установщик нашёл, где стоит LANCamp")
+    start(SETUP); sg = Page(p, "#wgo:enabled", "LANCamp-Setup.exe").g
+    ok(sg.input_value("#where") == str(D), "установщик нашёл, где стоит LANCamp")
     ok(sg.inner_text("#wgo") == "ОБНОВИТЬ", "предлагает обновить"); sg.click("#wgo"); sg.wait_for_selector("#etext:visible")
     ok("Закрой его окно" in sg.inner_text("#etext"), "сказал закрыть LANCamp"); time.sleep(.5); shoot("5-open")
-    ENV["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222"
     g.close(); wait("окно LANCamp закрылось", lambda: running() == [str(SETUP).lower()]); time.sleep(2)
 
     print("3. Переезд на другой диск", flush=True)
@@ -182,7 +185,7 @@ def main(p):
 
     print("4. Вышла новая версия, а установщик в Downloads старый", flush=True)
     store["LANCamp-Setup.exe"] = (b, now)
-    start(SETUP); g = Page(p, "#wgo:enabled"); g.g.click("#wgo")
+    start(SETUP); g = Page(p, "#wgo:enabled", "LANCamp-Setup.exe"); g.g.click("#wgo")
     wait("LANCamp обновился и запустился", lambda: running() == [exe(C)]); ok(md5((C / "LANCamp.exe").read_bytes()) == md5(b), "поставилась новая версия, а не старая из Downloads")
     os.system("taskkill /im LANCamp.exe /f >nul"); closed()
 
