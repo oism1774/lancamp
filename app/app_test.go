@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -46,6 +47,23 @@ func targz(files map[string]string) []byte {
 	}
 	w.Close()
 	g.Close()
+	return b.Bytes()
+}
+
+// kitArchive - набор в том виде, в каком его ждёт эта система: tar.gz или zip.
+func kitArchive(files map[string]string) []byte {
+	if runtime.GOOS != "windows" {
+		return targz(files)
+	}
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for n, c := range files {
+		if !strings.HasPrefix(c, "->") { // ссылок в наборе для Windows нет
+			f, _ := w.Create(n)
+			f.Write([]byte(c))
+		}
+	}
+	w.Close()
 	return b.Bytes()
 }
 
@@ -103,19 +121,23 @@ func TestInstallAndUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	exe, old := "FreesmLauncher", "lancamp"
+	if runtime.GOOS == "windows" {
+		exe, old = "freesmlauncher.exe", "lancamp.exe"
+	}
 	k := func(p string) string { return filepath.Join(a.kit, p) }
 
-	store.data = targz(map[string]string{"LANCamp/FreesmLauncher": "v1", "LANCamp/a.cfg": "a1", "LANCamp/keep.cfg": "k1", "LANCamp/mods/old.jar": "m",
-		"LANCamp/accounts.json": "STOLEN", "LANCamp/lancamp": "oldapp", "LANCamp/bin/l": "->../a.cfg"})
+	store.data = kitArchive(map[string]string{"LANCamp/" + exe: "v1", "LANCamp/a.cfg": "a1", "LANCamp/keep.cfg": "k1", "LANCamp/mods/old.jar": "m",
+		"LANCamp/accounts.json": "STOLEN", "LANCamp/" + old: "oldapp", "LANCamp/bin/l": "->../a.cfg"})
 	store.cut = 50 // первая попытка оборвётся
 	sync()
 	if store.gets != 2 {
 		t.Error("expected a resumed download, gets =", store.gets)
 	}
-	if !a.installed() || read(t, k("bin/l")) != "a1" {
+	if !a.installed() || runtime.GOOS != "windows" && read(t, k("bin/l")) != "a1" {
 		t.Fatal("not installed")
 	}
-	if read(t, k("accounts.json")) != "" || read(t, k("lancamp")) != "" {
+	if read(t, k("accounts.json")) != "" || read(t, k(old)) != "" {
 		t.Error("accounts.json or the old app came from the archive")
 	}
 
@@ -124,9 +146,9 @@ func TestInstallAndUpdate(t *testing.T) {
 	os.WriteFile(k("a.cfg"), []byte("edited"), 0o600)
 	os.MkdirAll(k("saves"), 0o755)
 	os.WriteFile(k("saves/w"), []byte("world"), 0o600)
-	store.data = targz(map[string]string{"LANCamp/FreesmLauncher": "v2", "LANCamp/a.cfg": "a2", "LANCamp/keep.cfg": "k1", "LANCamp/mods/new.jar": "m2"})
+	store.data = kitArchive(map[string]string{"LANCamp/" + exe: "v2", "LANCamp/a.cfg": "a2", "LANCamp/keep.cfg": "k1", "LANCamp/mods/new.jar": "m2"})
 	sync()
-	for p, want := range map[string]string{"FreesmLauncher": "v2", "a.cfg": "a2", "keep.cfg": "edited", "mods/new.jar": "m2", "mods/old.jar": "", "accounts.json": "MINE", "saves/w": "world"} {
+	for p, want := range map[string]string{exe: "v2", "a.cfg": "a2", "keep.cfg": "edited", "mods/new.jar": "m2", "mods/old.jar": "", "accounts.json": "MINE", "saves/w": "world"} {
 		if got := read(t, k(p)); got != want {
 			t.Errorf("%s = %q, want %q", p, got, want)
 		}
@@ -139,7 +161,7 @@ func TestInstallAndUpdate(t *testing.T) {
 	if a.installKit(r, "x") == nil {
 		t.Error("broken archive accepted")
 	}
-	if loadState(a.dir).KitETag != good || read(t, k("FreesmLauncher")) != "v2" {
+	if loadState(a.dir).KitETag != good || read(t, k(exe)) != "v2" {
 		t.Error("broken archive damaged the install")
 	}
 	store.down = true
