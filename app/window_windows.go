@@ -24,17 +24,35 @@ func openWindow(link, dir string, quit <-chan struct{}) bool {
 		dpi, _, _ := p.Call()
 		scale = func(n uint) uint { return n * uint(dpi) / 96 }
 	}
+	// Окно не больше экрана: на ноутбуках с масштабом 150% места мало.
+	width, height := scale(1120), scale(760)
+	metrics := windows.NewLazySystemDLL("user32.dll").NewProc("GetSystemMetrics")
+	if cx, _, _ := metrics.Call(16); cx > 0 { // SM_CXFULLSCREEN
+		width = min(width, uint(cx))
+	}
+	if cy, _, _ := metrics.Call(17); cy > 0 { // SM_CYFULLSCREEN
+		height = min(height, uint(cy))
+	}
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:  filepath.Join(dir, "webview"),
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title: "LANCamp", Width: scale(440), Height: scale(680), IconId: 1, Center: true,
+			Title: "LANCamp", Width: width, Height: height, IconId: 1, Center: true,
 		},
 	})
 	if w == nil {
 		return false
 	}
-	w.SetSize(int(scale(420)), int(scale(640)), webview2.HintFixed)
+	w.SetSize(int(min(scale(820), width)), int(min(scale(560), height)), webview2.HintMin)
+	h := uintptr(w.Window())
+	paintFrame(h)
+	// Страница зовёт lcWindow("frame"), когда загрузилась и готова рисовать заголовок.
+	w.Bind("lcWindow", func(action string) bool {
+		if action == "frame" {
+			return ownFrame(h)
+		}
+		return frameAction(h, action)
+	})
 	w.Navigate(link)
 	go func() {
 		<-quit

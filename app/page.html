@@ -1,185 +1,811 @@
 <!doctype html>
-<html lang="en">
+<html lang="UILANG">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LANCamp</title>
 <style nonce="NONCE">
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html { color-scheme: dark; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 32px;
-         background: #10151f; color: #f1ede4; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
-  main { width: 100%; max-width: 340px; }
-  svg { display: block; width: 72px; height: 72px; margin: 0 0 16px; }
-  h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
-  p { margin: 0 0 24px; color: #b3bac8; }
-  ul { list-style: none; margin: 0; padding: 0; }
-  li { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #2a3346; }
-  li span { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
-  li button { width: 104px; flex: none; }
-  p.after { margin: 16px 0 0; font-size: 14px; }
-  label { display: block; margin: 0 0 6px; font-weight: 600; }
-  input { width: 100%; height: 48px; margin: 0 0 18px; padding: 0 14px; border: 1px solid #56627a;
-          border-radius: 8px; background: #1a2130; color: inherit; font: inherit; }
-  button { width: 100%; height: 48px; border: 0; border-radius: 8px; background: #f2a649;
-           color: #1b1206; font: inherit; font-weight: 700; cursor: pointer; }
-  button:hover { background: #ffb65c; }
-  button:disabled { opacity: .6; cursor: default; }
-  button.big { height: 60px; font-size: 20px; }
-  button.second { background: #2a3346; color: #f1ede4; }
-  button.second:hover { background: #3a4660; }
-  .or { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #b3bac8; font-size: 14px; }
-  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: #3a4660; }
-  button.quiet { margin-top: 12px; background: none; color: #b3bac8; font-weight: 400; }
-  button.quiet:hover { color: #f1ede4; background: #1a2130; }
-  :focus-visible { outline: 3px solid #ffd79a; outline-offset: 2px; }
-  .error { margin: 0 0 18px; padding: 12px 14px; border-radius: 8px; background: #46201f; color: #ffd9d4; }
-  progress { appearance: none; display: block; width: 100%; height: 10px; border: 0; border-radius: 5px;
-             overflow: hidden; background: #2a3346; }
-  progress::-webkit-progress-bar { background: #2a3346; }
-  progress::-webkit-progress-value { background: #f2a649; }
-  progress::-moz-progress-bar { background: #f2a649; }
-  .count { margin: 12px 0 0; font-variant-numeric: tabular-nums; }
+@font-face { font-family: Silkscreen; src: url(ui/silkscreen-latin-400-normal.woff2); }
+@font-face { font-family: Silkscreen; font-weight: 700; src: url(ui/silkscreen-latin-700-normal.woff2); }
+@font-face { font-family: VT323; src: url(ui/vt323-latin-400-normal.woff2); }
+@font-face { font-family: RuHead; src: url(ui/press-start-2p-cyrillic-400-normal.woff2); unicode-range: U+0400-04FF; size-adjust: 80%; }
+@font-face { font-family: RuText; src: url(ui/handjet-cyrillic-500-normal.woff2); unicode-range: U+0400-04FF; size-adjust: 104%; }
+@font-face { font-family: Pixelify; src: url(ui/pixelify-sans-latin-ext-400-normal.woff2); unicode-range: U+0100-024F, U+1E00-1EFF; }
+body { --top: 0px; }
+:root { --head: Silkscreen, RuHead, Pixelify, monospace; --text: VT323, RuText, Pixelify, monospace;
+  --ink: #1b1838; --paper: #f2e9dc; --ember: #ff8a3d; --glow: #ffc067; --night: #0b0c22; --violet: #b9b0ff;
+  --wood: repeating-linear-gradient(180deg, #7a5236 0 12px, #4a2f1d 12px 14px);
+  --cloth: repeating-linear-gradient(90deg, #c9b79a 0 14px, #bba98c 14px 16px);
+  --stone: repeating-linear-gradient(180deg, #6b6590 0 10px, #4b4668 10px 12px); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { color-scheme: dark; }
+body { margin: 0; height: 100vh; overflow: hidden; background: var(--night); color: var(--paper); font: 21px/1.05 var(--text); user-select: none; }
+h1, h2, p { margin: 0; font-weight: 400; }
+h1 { font: 28px/1.15 var(--head); letter-spacing: 1px; }
+h2 { font: 700 21px/1.2 var(--head); overflow-wrap: anywhere; }
+button, input { font: inherit; color: inherit; }
+.px { clip-path: polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px); }
+.cap { font: 11px/1.3 var(--head); letter-spacing: 2px; color: var(--glow); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 18px; border: 0; cursor: pointer;
+  font: 12px/1.1 var(--head); letter-spacing: 1px; background: var(--btn, #1b1838); color: var(--paper); box-shadow: inset 0 0 0 2px var(--edge, #3a3470); }
+.btn:hover { filter: brightness(1.18); } .btn:active { transform: translateY(2px); }
+.btn.go { background: var(--ember); color: var(--ink); font-size: 14px; font-weight: 700; box-shadow: inset 0 -4px 0 #d96a22; }
+.btn.go:hover { filter: none; background: #ffa05c; }
+.btn:disabled { opacity: .55; cursor: default; filter: none; transform: none; }
+.btn.bad { color: #ff8f7f; }
+.link { border: 0; background: none; padding: 8px 0; color: var(--glow); cursor: pointer; text-decoration: underline; text-align: left; font-size: 20px; }
+.link:hover { color: #ffe2c0; }
+:focus-visible { outline: 3px solid #fff1c1; outline-offset: -3px; }
+svg.i { width: 24px; height: 24px; fill: currentColor; shape-rendering: crispEdges; flex: none; }
+.btn svg.i { width: 14px; height: 14px; }
+
+/* лагерь на фоне */
+#scene { position: fixed; inset: 0; overflow: hidden; }
+#layer { position: absolute; }
+#layer img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; user-select: none; pointer-events: none; }
+#layer #flame { inset: auto; left: 37.5%; top: 41.3333%; width: 13.8889%; height: 11.3333%; }
+#shade { position: fixed; inset: 0; background: rgba(7,7,26,.72); } #shade.gate { background: linear-gradient(90deg, rgba(7,7,26,.1) 30%, rgba(7,7,26,.7)); }
+.still * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* своя рамка окна */
+#title { position: fixed; left: 0; right: 0; top: 0; height: 34px; z-index: 20; display: flex; align-items: center; background: #0e0f26; box-shadow: inset 0 -2px 0 #2e2950; font: 12px/1 var(--head); letter-spacing: 2px; }
+#title .edge { position: absolute; left: 0; right: 138px; top: 0; height: 5px; cursor: ns-resize; } #title.big .edge { display: none; }
+#title img { width: 20px; height: 20px; margin: 0 10px 0 12px; image-rendering: pixelated; } #title i { font-style: normal; color: var(--ember); } #title .sp { flex: 1; }
+#title button { width: 46px; height: 32px; margin-bottom: 2px; border: 0; background: none; color: #cfc4e8; display: grid; place-items: center; cursor: default; }
+#title button:hover { background: #2a2450; } #title button[data-win=close]:hover { background: #b8361b; color: #fff; } #title svg.i { width: 10px; height: 10px; }
+body.framed { --top: 34px; }
+
+/* рейка слева */
+#rail { position: fixed; left: 0; top: var(--top); bottom: 0; width: 92px; padding: 14px 10px; display: flex; flex-direction: column; gap: 8px; background: #0e0f26; box-shadow: inset -2px 0 0 #2e2950; z-index: 5; }
+#rail img.logo { width: 48px; height: 48px; margin: 0 auto 8px; image-rendering: pixelated; }
+#rail button { height: 66px; border: 0; background: none; color: #b7aede; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; font: 10px/1 var(--head); }
+#rail button:hover { background: #1b1838; color: var(--paper); }
+#rail button[aria-current] { background: #2a2450; color: var(--glow); box-shadow: inset 4px 0 0 var(--ember); }
+#rail .sp { flex: 1; }
+#rail canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+
+/* экран лагеря */
+.page { position: fixed; left: 92px; right: 0; top: var(--top); bottom: 0; }
+#camp { cursor: grab; touch-action: none; overflow: hidden; } #camp.drag { cursor: grabbing; }
+#camp .top { position: absolute; left: 0; right: 0; top: 0; padding: 20px 28px; pointer-events: none; font-size: 24px; color: #cfc4e8; background: linear-gradient(rgba(11,12,34,.85), rgba(11,12,34,0)); }
+#camp .top b { font-weight: 400; color: var(--glow); }
+.pin { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; }
+.tag { display: flex; align-items: center; gap: 8px; padding: 5px 10px; background: rgba(21,18,44,.92); box-shadow: inset 0 0 0 1px #4b4380; font-size: 18px; color: var(--violet); }
+.tag b { font: 11px/1.2 var(--head); letter-spacing: 1px; color: var(--paper); }
+.tag.fire { box-shadow: inset 0 0 0 1px var(--ember); color: #e8dccb; } .tag.fire b { color: var(--glow); }
+.bubble { position: relative; left: -44px; width: 250px; padding: 12px 14px 14px; background: var(--paper); color: var(--ink); white-space: normal; display: flex; flex-direction: column; gap: 5px; }
+.bubble .cap { font-size: 10px; letter-spacing: 1px; color: #7c2f2a; }
+.bubble h2 { font-size: 17px; } .bubble p { color: #3a2a33; font-size: 20px; }
+.bubble .btn { margin-top: 5px; }
+.stem { width: 12px; height: 6px; margin: 0 auto; background: var(--paper); } .stem + .stem { width: 6px; }
+#zoom { position: absolute; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: rgba(11,12,34,.92); }
+#zoom button { width: 44px; height: 44px; padding: 0; min-height: 0; } #zoom button:last-child { height: 30px; font-size: 9px; padding: 0; color: var(--glow); }
+
+/* доски с содержимым */
+.scroll { padding: 20px 24px; }
+.board { width: 100%; max-width: 940px; max-height: 100%; margin: 0 auto; padding: 12px; display: flex; background: var(--frame); }
+.in { background: var(--bg); flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.wood { --frame: var(--wood); --bg: #1d1520; --card: #2a1d22; --line: #4a3540; --dim: #cdbfb0; --btn: #2a1d22; --edge: #5d4450; }
+.cloth { --frame: var(--cloth); --bg: #15122c; --card: #1f1b33; --line: #35305a; --dim: #b3abd4; }
+.stone { --frame: var(--stone); --bg: #15162e; --card: #1e2040; --line: #373a66; --dim: #b4b6da; }
+.in > header { flex: none; padding: 18px 26px; border-bottom: 2px solid var(--line); }
+.wood .in > header { background: linear-gradient(#7c2f2a 0 6px, #5e2320 6px 8px, #2a1d22 8px, #1d1520); }
+.in > header h1 { margin-top: 4px; }
+.body { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; background: var(--bg); scrollbar-color: #4b4380 var(--bg); } .body > * { flex: none; }
+.card { padding: 20px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); display: flex; flex-direction: column; gap: 13px; }
+.dim { color: var(--dim); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.row > .grow { flex: 1 1 260px; min-width: 0; }
+.state { display: flex; align-items: center; gap: 8px; color: var(--dim); } .state::before { content: ""; width: 10px; height: 10px; background: #8c8291; }
+.state.on { color: #7fd6a0; } .state.on::before { background: #5ee08a; } .state.off { color: #ff9f8f; } .state.off::before { background: #e0604c; }
+.addr { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 6px 0 14px; background: #1d1520; box-shadow: inset 0 0 0 2px #3a2a33; color: #e8dccb; user-select: text; overflow-wrap: anywhere; }
+.addr .btn { min-height: 34px; padding: 0 10px; font-size: 10px; box-shadow: none; background: #3a2a33; }
+.empty { background: repeating-linear-gradient(45deg, #1d1520 0 8px, #221922 8px 16px); }
+.err { padding: 12px 14px; background: #4a1f22; color: #ffd9d4; box-shadow: inset 0 0 0 2px #8f3a36; }
+
+.two { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; }
+.two > div { display: flex; flex-direction: column; gap: 14px; }
+.stand { height: 330px; padding: 24px 0; background: radial-gradient(circle at 50% 88%, rgba(255,138,61,.3), rgba(21,18,44,0) 60%), #1b1838; box-shadow: inset 0 0 0 2px #35305a; display: grid; place-items: center; }
+.stand canvas { height: 272px; image-rendering: pixelated; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: #15122c; }
+.pick button { min-height: 42px; border: 0; background: #1b1838; color: #cfc4e8; font: 11px/1 var(--head); cursor: pointer; }
+.pick button[aria-pressed=true] { background: var(--ember); color: var(--ink); font-weight: 700; }
+
+.set { display: flex; align-items: center; gap: 18px; min-height: 48px; } .set + .set { padding-top: 13px; border-top: 2px solid var(--line); }
+.set > div:first-child { flex: 1; min-width: 0; } .set p { font-size: 19px; color: var(--dim); margin-top: 2px; }
+.tog { width: 66px; height: 34px; border: 0; padding: 4px; background: #12132a; box-shadow: inset 0 0 0 2px #55588c; cursor: pointer; flex: none; }
+.tog::before { content: ""; display: block; width: 26px; height: 26px; background: #8f92c0; }
+.tog[aria-checked=true] { background: #7a3a14; box-shadow: inset 0 0 0 2px var(--ember); } .tog[aria-checked=true]::before { margin-left: 32px; background: var(--glow); }
+.step { display: flex; align-items: center; gap: 6px; flex: none; } .step output { width: 86px; text-align: center; font: 15px var(--head); }
+.step .btn { width: 44px; padding: 0; }
+
+#pworld { font-size: 15px; letter-spacing: 1px; }
+#nick { font: 32px/1 var(--text); color: var(--glow); }
+
+/* вход, установка, загрузка */
+#gate { position: fixed; inset: var(--top) 0 0; display: flex; align-items: center; justify-content: flex-end; padding: 16px 5vw; z-index: 6; }
+#gate .board { max-width: 480px; margin: 0; } #gate .in { padding: 26px 28px; gap: 14px; overflow-y: auto; scrollbar-color: #4b4380 var(--bg); } #gate .in > * { flex: none; }
+#gate .brand { display: flex; align-items: center; gap: 12px; font: 20px var(--head); letter-spacing: 2px; } #gate .brand img { width: 40px; image-rendering: pixelated; } #gate .brand i { font-style: normal; color: var(--ember); }
+#gate section { display: flex; flex-direction: column; gap: 16px; } #gate h1 { font-size: 26px; } #gate p { color: #d8c9bb; }
+#gate .btn { min-height: 52px; }
+form { display: flex; flex-direction: column; gap: 8px; } label { font: 11px var(--head); letter-spacing: 1px; color: #cdbfb0; }
+input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; border: 0; background: #120c14; box-shadow: inset 0 0 0 2px #5d4450; font-size: 22px; user-select: text; border-radius: 0; }
+.bar { height: 28px; padding: 4px; background: #120c14; box-shadow: inset 0 0 0 2px #5d4450; }
+.bar div { height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--ember) 0 12px, #d96a22 12px 14px); }
+
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; counter-reset: s; }
+.steps li { counter-increment: s; padding-left: 40px; position: relative; min-height: 26px; user-select: text; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 26px; height: 26px; background: var(--ember); color: var(--ink); font: 700 13px/26px var(--head); text-align: center; }
+.steps b { color: var(--glow); font-weight: 400; } .steps .btn { min-height: 30px !important; padding: 0 10px; margin-left: 8px; font-size: 10px; }
+@keyframes dots { 0% { content: "" } 33% { content: "." } 66% { content: ".." } }
+.wait { color: var(--glow) !important; } .wait::after { content: "..."; animation: dots 1.5s steps(1) infinite; }
+.way { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 14px 16px; border: 0; cursor: pointer; text-align: left; background: #15122c; box-shadow: inset 0 0 0 2px #4b4380; }
+.way:hover { background: #2a2450; box-shadow: inset 0 0 0 2px var(--ember); } .way b { font: 13px/1.2 var(--head); letter-spacing: 1px; color: var(--glow); } .way span { font-size: 19px; color: #b3abd4; }
+#skinold, #skinwait, #skinnew { display: flex; flex-direction: column; gap: 10px; } #skinold .link { align-self: flex-start; }
+#nstate { min-height: 24px; } #nstate.ok { color: #7fd6a0; } #nstate.no { color: #ff9f8f; }
+#noskin { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 18px; background: rgba(11,12,34,.94); }
+.still .wait::after { animation: none; }
+
+:lang(ru) { font-synthesis: none; } :lang(ru) h1, :lang(ru) h2, :lang(ru) .btn, :lang(ru) .cap, :lang(ru) .way b, :lang(ru) label, :lang(ru) .tag b { letter-spacing: 0; }
+:lang(ru) #rail button { font: 17px/1 var(--text); gap: 4px; } :lang(ru) #rail button { padding: 0; } :lang(ru) h1 { font-size: 25px; } :lang(ru) #gate h1 { font-size: 22px; }
+.langs { display: flex; gap: 4px; } .langs button { min-width: 44px; min-height: 34px; border: 0; background: #12132a; color: #cfc4e8; font: 11px/1 var(--head); cursor: pointer; }
+.langs button[aria-pressed=true] { background: var(--ember); color: var(--ink); font-weight: 700; } #gate .langs { margin-left: auto; }
+
+/* управление мирами */
+.inp { font: 22px/1 var(--text); letter-spacing: 0; width: 100%; height: 44px !important; margin: 0 !important; } .fields { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; } .fields label { display: flex; flex-direction: column; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; } .chip { min-height: 36px; padding: 0 12px; border: 0; background: #15162e; box-shadow: inset 0 0 0 2px #373a66; color: #b4b6da; font-size: 20px; cursor: pointer; }
+.chip[aria-pressed=true] { background: #7a3a14; box-shadow: inset 0 0 0 2px var(--ember); color: #ffe2c0; } .chips input { width: 190px; height: 36px !important; margin: 0 !important; font-size: 20px !important; }
+.savebar { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-top: 2px solid var(--line); flex: none; } .savebar .grow { flex: 1; } .savebar .err { padding: 8px 12px; }
+.soon { padding: 64px 24px; text-align: center; font: 30px/1.3 var(--head); color: var(--glow); }
+
+/* невысокое окно */
+@media (max-height: 700px) {
+  .scroll { padding: 12px 16px; } .board { padding: 10px; } .in > header { padding: 12px 22px; } .body { padding: 16px 20px; gap: 12px; } .card { padding: 15px 18px; gap: 10px; }
+  .stand { height: 250px; padding: 12px 0; } .stand canvas { height: 220px; } #rail { padding-top: 8px; gap: 4px; } #rail button { height: 58px; gap: 5px; } #rail img.logo { width: 38px; height: 38px; margin-bottom: 4px; }
+  #gate .in { padding: 16px 22px; gap: 10px; } #gate section { gap: 11px; } #gate .btn { min-height: 44px; } .steps { gap: 8px; }
+}
+@media (max-width: 900px) { .two { grid-template-columns: 200px minmax(0, 1fr); gap: 14px; } .stand { height: 230px; } .stand canvas { height: 200px; } }
+
+#toast { position: fixed; left: calc(50% + 46px); bottom: 24px; transform: translateX(-50%); max-width: 520px; padding: 14px 20px; background: var(--paper); color: var(--ink); z-index: 9; }
 </style>
 </head>
 <body>
-<main>
-  <svg viewBox="0 0 72 72" aria-hidden="true">
-    <path d="M36 10 66 60H6z" fill="#2a3346"/><path d="M36 10 66 60H48z" fill="#3a4660"/>
-    <path d="M36 28 50 60H22z" fill="#f2a649"/><path d="M36 42 43 60H29z" fill="#ffe2b0"/>
-  </svg>
+<div id="scene"><div id="layer"><img src="ui/camp-a.png" alt=""><img id="flame" src="ui/flame.png" alt="" hidden></div></div>
+<div id="shade"></div>
 
-  <section data-screen="loading"><h1>LANCamp</h1><p>One moment…</p></section>
+<div id="title" hidden><div class="edge"></div><img src="ui/logo.svg" alt=""><span>LAN<i>CAMP</i></span><span class="sp"></span>
+  <button data-win="min" aria-label="Minimize"><svg class="i" data-i="wmin"></svg></button><button data-win="max" aria-label="Maximize"><svg class="i" data-i="wmax"></svg></button><button data-win="close" aria-label="Close"><svg class="i" data-i="wclose"></svg></button></div>
 
+<nav id="rail" aria-label="LANCamp" hidden>
+  <img class="logo" src="ui/logo.svg" alt="">
+  <button data-tab="camp"><svg class="i" data-i="fire"></svg>Camp</button>
+  <button data-tab="worlds"><svg class="i" data-i="cube"></svg>Worlds</button>
+  <button data-tab="mods"><svg class="i" data-i="block"></svg>Mods</button>
+  <span class="sp"></span>
+  <button data-tab="admin" id="adminbtn" hidden><svg class="i" data-i="key"></svg>Manage</button>
+  <button data-tab="profile"><canvas id="face" width="8" height="8"></canvas>Profile</button>
+  <button data-tab="settings"><svg class="i" data-i="gear"></svg>Settings</button>
+</nav>
+
+<main id="camp" class="page" hidden>
+  <div id="pins"></div>
+  <div class="top"><span id="daytime"></span>, <b id="hello"></b></div>
+  <div id="noskin" class="px" hidden><span>You look like everyone else.</span><button class="btn go px" id="getskin">CHOOSE A SKIN</button></div>
+  <div id="zoom" class="px">
+    <button class="btn px" data-zoom="1" aria-label="Zoom in"><svg class="i" data-i="plus"></svg></button>
+    <button class="btn px" data-zoom="-1" aria-label="Zoom out"><svg class="i" data-i="minus"></svg></button>
+    <button class="btn px" data-zoom="0">FIRE</button>
+  </div>
+</main>
+
+<main id="worlds" class="page scroll wood" hidden>
+  <div class="board px"><div class="in px">
+    <header><div class="cap">GAMES · MINECRAFT</div><h1>The Game Lodge</h1></header>
+    <div class="body" id="list"></div>
+  </div></div>
+</main>
+
+<main id="profile" class="page scroll cloth" hidden>
+  <div class="board px"><div class="in px">
+    <header><div class="cap">YOUR TENT</div><h1>Profile &amp; skin</h1></header>
+    <div class="body two">
+      <div>
+        <div class="stand px"><canvas id="body" width="16" height="32" role="img" aria-label="Your skin"></canvas></div>
+        <button class="btn px" id="turn">TURN AROUND</button>
+      </div>
+      <div>
+        <div class="card px">
+          <div class="cap">CAMPER</div>
+          <h2 id="nick"></h2>
+          <p class="dim">This is your name in every world of the camp.</p>
+          <div class="row"><button class="btn px" data-do="signout">SIGN OUT</button></div>
+        </div>
+        <div class="card px">
+          <div class="cap">SKIN</div>
+          <p class="dim" id="skintext"></p>
+          <div class="err px" id="skinerr" role="alert" hidden></div>
+          <div id="skinnew" hidden>
+            <div class="pick px"><button id="wide" class="px">WIDE ARMS</button><button id="slim" class="px">SLIM ARMS</button></div>
+          </div>
+          <div class="row" id="skinsave" hidden><button class="btn go px" id="save">WEAR IT</button><button class="btn px" id="drop">CANCEL</button></div>
+          <div id="skinold">
+            <button class="way px" id="catalog"><b>PICK FROM THE CATALOG</b><span>Ready-made skins on Ely.by. One click there and it's on.</span></button>
+            <button class="way px" id="upload"><b>USE MY OWN FILE</b><span>A .png skin from this computer.</span></button>
+            <button class="link" id="bynick">Own Minecraft? Take your skin by nickname</button>
+            <button class="link" id="reset">Go back to my Ely.by skin</button>
+          </div>
+          <form id="skinnick" hidden><p class="dim" id="snhelp">You came in with a camp account, so tell us which Ely.by account is yours. No Ely.by? Go back and use your own file.</p><label for="sn" id="snlabel"></label><input id="sn" class="px" maxlength="16" placeholder="Nickname" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <div class="row"><button class="btn go px" id="snfind"></button><button type="button" class="btn px" id="snback">BACK</button></div></form>
+          <div id="skinwait" hidden>
+            <ol class="steps"><li>The catalog is open in your browser. If it says Log in at the top, press it.</li><li>Find a skin you like and press its checkmark.</li><li>Come back. The skin shows up here by itself.</li></ol>
+            <p class="wait">Watching for your new skin</p>
+            <div class="row"><button class="btn px" id="again">OPEN THE CATALOG AGAIN</button><button class="btn px" id="picked">I PICKED ONE</button><button class="btn px" id="waitback">BACK</button></div>
+          </div>
+          <input type="file" id="file" accept="image/png" hidden>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</main>
+
+<main id="mods" class="page scroll wood" hidden>
+  <div class="board px"><div class="in px"><header><div class="cap">MINECRAFT</div><h1>Mods</h1></header><div class="body"><div class="soon">Coming soon</div></div></div></div>
+</main>
+
+<main id="admin" class="page scroll stone" hidden>
+  <div class="board px"><div class="in px">
+    <header><div class="cap">FOR THE CAMP'S ADMIN</div><h1>Worlds and guests</h1></header>
+    <div class="body" id="edit"></div>
+    <div class="savebar"><button class="btn px" id="addworld">ADD A WORLD</button><div class="grow"><div class="err px" id="adminerr" role="alert" hidden></div></div><button class="btn go px" id="saveworlds" disabled>SAVE</button></div>
+  </div></div>
+</main>
+
+<main id="settings" class="page scroll stone" hidden>
+  <div class="board px"><div class="in px">
+    <header><div class="cap">THE TOOLBOX</div><h1>Settings</h1></header>
+    <div class="body">
+      <div class="card px">
+        <div class="cap">GAME</div>
+        <div class="set"><div>Memory for Minecraft<p id="memtext"></p></div>
+          <div class="step"><button class="btn px" id="less" aria-label="Less memory"><svg class="i" data-i="minus"></svg></button><output id="mem"></output><button class="btn px" id="more" aria-label="More memory"><svg class="i" data-i="plus"></svg></button></div></div>
+        <div class="set"><div id="l1">Open the game in a big window<p>Minecraft starts maximized.</p></div><button class="tog px" role="switch" aria-labelledby="l1" data-set="maximized"></button></div>
+        <div class="set"><div>Mods, saves and screenshots<p>The folder of the camp's Minecraft.</p></div><button class="btn px" data-ask="folder">OPEN FOLDER</button></div>
+        <div class="set"><div>Launcher<p>For fine tuning: mods, Java, logs.</p></div><button class="btn px" data-ask="launcher">OPEN LAUNCHER</button></div>
+      </div>
+      <div class="card px">
+        <div class="cap">LANCAMP</div>
+        <div class="set"><div>Language<p>Changes right away.</p></div><div class="langs"><button class="px" data-lang="ru" aria-label="Русский">RU</button><button class="px" data-lang="en" aria-label="English">EN</button></div></div>
+        <div class="set"><div id="l2">Close LANCamp when the game opens<p>Off: this window stays open while you play.</p></div><button class="tog px" role="switch" aria-labelledby="l2" data-set="closeOnPlay"></button></div>
+        <div class="set"><div id="l3">Still picture<p>The fire stops moving.</p></div><button class="tog px" role="switch" aria-labelledby="l3" data-set="still"></button></div>
+        <div class="set"><div>Updates<p id="ver"></p></div><button class="btn px" data-do="update">CHECK NOW</button></div>
+        <div class="set"><div>Repair the game files<p>Downloads the kit again. Saves and your sign-in stay.</p></div><button class="btn px" data-do="repair">REPAIR</button></div>
+        <div class="set"><div>Remove LANCamp<p>Asks once more before it removes anything.</p></div><button class="btn px bad" data-ask="uninstall">REMOVE</button></div>
+      </div>
+    </div>
+  </div></div>
+</main>
+
+<main id="gate" class="wood"><div class="board px"><div class="in px">
+  <div class="brand"><img src="ui/logo.svg" alt=""><span>LAN<i>CAMP</i></span><div class="langs"><button class="px" data-lang="ru" lang="en" aria-label="Русский">RU</button><button class="px" data-lang="en" aria-label="English">EN</button></div></div>
+  <section data-screen="loading"><h1>Lighting the fire…</h1></section>
   <section data-screen="welcome" hidden>
-    <h1>Welcome to LANCamp</h1>
-    <p>Minecraft with your friends, set up for you. Nothing else to install.</p>
-    <button data-do="install" class="big">Install</button>
-    <p class="after" id="size"></p>
+    <div><div class="cap">YOU FOUND THE CAMP</div><h1>Come sit by the fire</h1></div>
+    <p>A small camp for friends. Minecraft is set up for you, nothing else to install.</p>
+    <button data-do="install" class="btn go px">INSTALL</button><p id="size"></p>
   </section>
-
   <section data-screen="progress" hidden>
     <h1 id="ptitle"></h1><p id="ptext"></p>
-    <progress id="bar" max="1" value="0" aria-labelledby="ptitle"></progress>
-    <p class="count" id="count"></p>
+    <div class="bar px" id="bar" role="progressbar" aria-labelledby="ptitle"><div></div></div><p id="count"></p>
   </section>
-
   <section data-screen="signin" hidden>
-    <h1>Sign in</h1>
-    <p>Once on this computer. Your password is not saved here.</p>
-    <div class="error" role="alert" id="serror" hidden></div>
-    <button data-do="ely">Sign in with Ely.by</button>
-    <div class="or">or with a camp account</div>
-    <form id="form">
-      <label for="u">Nickname</label>
-      <input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-      <label for="p">Password</label>
-      <input id="p" type="password" autocomplete="current-password" required>
-      <button id="sbtn" class="second">Sign in</button>
+    <div><div class="cap">ONCE ON THIS COMPUTER</div><h1>Who's there?</h1></div>
+    <div class="err px" role="alert" id="serror" hidden></div>
+    <p id="why">Your name and skin live on Ely.by. It's free. You don't need to own Minecraft.</p>
+    <button id="new" class="btn go px">I'M NEW HERE</button>
+    <button data-do="ely" id="have" class="btn px">I HAVE AN ELY.BY ACCOUNT</button>
+    <button id="local" class="link">I have a camp account</button>
+    <form id="form" hidden>
+      <label for="u">NICKNAME</label><input id="u" class="px" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label for="p">PASSWORD</label><input id="p" class="px" type="password" autocomplete="current-password" required>
+      <button id="sbtn" class="btn px">SIGN IN</button>
     </form>
   </section>
-
+  <section data-screen="name" hidden>
+    <div><div class="cap">STEP 1 OF 2</div><h1>Pick your name</h1></div>
+    <p>Everyone in the game sees it. 3-16 English letters, digits or _</p>
+    <form id="nform">
+      <label for="n">YOUR NICKNAME</label><input id="n" class="px" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <p id="nstate" role="status"></p>
+      <button id="nnext" class="btn go px" disabled>NEXT</button>
+    </form>
+    <button id="nback" class="link">Back</button>
+  </section>
   <section data-screen="browser" hidden>
-    <h1>Finish in your browser</h1>
-    <p>Sign in to Ely.by in the tab that just opened. This window continues by itself.</p>
-    <button data-do="ely">Open the page again</button>
-    <button data-do="cancel" class="quiet">Cancel</button>
+    <div><div class="cap" id="bcap"></div><h1 id="btitle"></h1></div>
+    <ol class="steps" id="bsteps"></ol>
+    <p class="wait">Waiting for you. This window goes on by itself.</p>
+    <div class="row"><button data-do="ely" class="btn px">OPEN THE PAGE AGAIN</button><button data-do="cancel" class="btn px">BACK</button></div>
   </section>
-
-  <section data-screen="ready" hidden>
-    <h1 id="hello"></h1><p id="which"></p>
-    <ul id="worlds"></ul>
-    <button data-do="signout" class="quiet">Sign out</button>
-  </section>
-
   <section data-screen="playing" hidden>
-    <h1>The game is opening</h1>
-    <p>The first start downloads Minecraft and can take a few minutes. This window closes by itself.</p>
+    <div><div class="cap" id="pworld"></div><h1>Opening the game…</h1></div>
+    <p>The launcher does the rest. The first start downloads Minecraft and can take a few minutes.</p>
   </section>
-
   <section data-screen="error" hidden>
-    <h1>That didn't work</h1>
-    <div class="error" role="alert" id="etext"></div>
-    <button data-do="retry">Try again</button>
+    <h1>That didn't work</h1><div class="err px" role="alert" id="etext"></div>
+    <button data-do="retry" class="btn go px">TRY AGAIN</button>
   </section>
-</main>
+</div></div></main>
+<div id="toast" class="px" role="status" hidden></div>
+
 <script nonce="NONCE">
-  const $ = id => document.getElementById(id);
-  const mb = n => Math.round(n / 1e6);
-  let current = "loading", gone = 0;
+const $ = id => document.getElementById(id), all = (q, el = document) => [...el.querySelectorAll(q)];
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); e.className = cls || ""; e.append(...kids); return e; };
+/* ---- язык ---- */
+const RU = RUSSIAN;
+let lang = "UILANG";
+const t = (en, ...v) => (lang === "ru" && RU[en] || en).replace(/\{(\d)\}/g, (_, i) => v[i]);
+const fixed = []; // надписи из разметки: помним английский, чтобы переключать туда и обратно
+for (const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); w.nextNode();) {
+  const n = w.currentNode, en = n.data.trim();
+  if (en && RU[en] && n.parentNode.tagName !== "SCRIPT") fixed.push(() => n.data = t(en));
+}
+for (const a of ["aria-label", "placeholder"]) for (const e of all(`[${a}]`)) { const en = e.getAttribute(a); if (RU[en]) fixed.push(() => e.setAttribute(a, t(en))); }
+function drawLang() {
+  document.documentElement.lang = lang; for (const f of fixed) f();
+  for (const b of all("[data-lang]")) b.setAttribute("aria-pressed", b.dataset.lang === lang);
+}
+const mb = n => Math.round(n / 1e6);
+const post = (action, data) => fetch(action, { method: "POST", body: JSON.stringify(data || {}) }).then(r => r.json());
 
-  const post = (action, data) =>
-    fetch(action, { method: "POST", body: JSON.stringify(data || {}) }).then(r => r.json());
+// Значки нарисованы точками.
+const art = {
+  fire: ["....#...", "...##...", "..###.#.", ".#####..", ".######.", "###..###", "###..###", ".######."],
+  cube: ["########", "#......#", "########", "#..##..#", "#......#", "#.#..#.#", "#......#", "########"],
+  gear: ["..#..#..", ".######.", "###..###", ".#....#.", ".#....#.", "###..###", ".######.", "..#..#.."],
+  play: [".#....", ".##...", ".###..", ".####.", ".###..", ".##...", ".#...."],
+  plus: ["...#...", "...#...", "...#...", "#######", "...#...", "...#...", "...#..."],
+  block: ["########", "#..#...#", "#..#...#", "########", "#....#.#", "#....#.#", "########", "........"],
+  key: ["..###...", ".#...#..", ".#...#..", "..###...", "...#....", "...##...", "...#....", "...##..."],
+  wmin: [".......", ".......", ".......", "#######", ".......", ".......", "......."],
+  wmax: ["#######", "#.....#", "#.....#", "#.....#", "#.....#", "#.....#", "#######"],
+  wback: ["..#####", "..#...#", "#####.#", "#...#.#", "#...###", "#...#..", "#####.."],
+  wclose: ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"],
+  minus: ["......", "......", "......", "######", "......", "......", "......"],
+};
+function icon(name, svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")) {
+  const rows = art[name], p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("class", "i"); svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("viewBox", `0 0 ${rows[0].length} ${rows.length}`);
+  p.setAttribute("d", rows.flatMap((r, y) => [...r].map((c, x) => c === "#" ? `M${x} ${y}h1v1h-1z` : "")).join(""));
+  svg.append(p); return svg;
+}
+for (const s of all("[data-i]")) icon(s.dataset.i, s);
 
-  function draw(s) {
-    $("size").textContent = s.total ? `Downloads ${mb(s.total)} MB, then Minecraft itself on the first start.` : "";
-    if (s.screen === "progress") {
-      const part = s.total ? s.done / s.total : 0;
-      $("ptitle").textContent = s.title;
-      $("ptext").textContent = s.text;
-      $("bar").value = part;
-      $("count").textContent = s.bytes ? `${mb(s.done)} of ${mb(s.total)} MB` : `${Math.floor(part * 100)}%`;
-    }
-    $("hello").textContent = `Hi, ${s.name}`;
-    $("etext").textContent = s.text;
-    if (s.screen === current) return;
-    current = s.screen;
-    if (current === "ready") {
-      const worlds = s.worlds || [];
-      $("which").textContent = worlds.length ? "Where are we going?" : "No worlds for you yet. Ask the camp's owner to add you.";
-      $("worlds").replaceChildren(...worlds.map(w => {
-        const li = document.createElement("li"), name = document.createElement("span"), b = document.createElement("button");
-        name.textContent = w.name;
-        b.textContent = "Play";
-        b.setAttribute("aria-label", "Play " + w.name);
-        b.onclick = () => {
-          for (const x of $("worlds").querySelectorAll("button")) x.disabled = true;
-          post("play", { server: w.server }).catch(() => {});
-        };
-        li.append(name, b);
-        return li;
-      }));
-    }
-    if (current === "signin") {
-      $("serror").textContent = s.text;
-      $("serror").hidden = !s.text;
-    }
-    for (const el of document.querySelectorAll("section")) el.hidden = el.dataset.screen !== current;
-    for (const b of document.querySelectorAll("button")) b.disabled = false;
-    const first = document.querySelector(`[data-screen="${current}"] :is(input, button)`);
-    if (first) first.focus();
+let state = { screen: "" }, tab = "camp", worlds = [], live = false, conf = {}, toastTimer;
+function toast(text) {
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 4500);
+}
+async function ask(action, data) {
+  let r; try { r = await post(action, data); } catch { r = { error: t("Something went wrong. Try again.") }; }
+  return r.error || "";
+}
+
+/* ---- лагерь: картинка 720x450, увеличение только целое, чтобы пиксели были ровными ---- */
+const spots = { lodge: [37.7, 46.7], fire: [50, 44.5], hall: [45, 36.4], cinema: [57, 36.1], chat: [62.4, 44.9], voice: [60.9, 54.1] };
+const cam = { zoom: 0, x: 50, y: 46 };
+let view = {};
+function layout() {
+  const camp = state.screen === "ready" && tab === "camp", left = $("rail").hidden ? 0 : 92, head = $("title").hidden ? 0 : 34;
+  const w = innerWidth - left, h = innerHeight - head, least = Math.max(1, Math.ceil(Math.max(w / 720, h / 450)));
+  if (!cam.zoom) cam.zoom = least + 1;
+  cam.zoom = Math.min(Math.max(cam.zoom, least), least + 3);
+  const gate = state.screen !== "ready", z = cam.zoom, W = 720 * z, H = 450 * z, fit = (v, size, full) => Math.min(Math.max(v, size / full * 50), 100 - size / full * 50);
+  cam.x = fit(cam.x, w, W); cam.y = fit(cam.y, h, H);
+  const x = Math.round(w / 2 - fit(gate ? 60 : cam.x, w, W) / 100 * W), y = Math.round(h / 2 - cam.y / 100 * H);
+  Object.assign($("layer").style, { width: W + "px", height: H + "px", left: left + x + "px", top: head + y + "px" });
+  view = { W, H };
+  for (const p of all(".pin", $("pins"))) {
+    const [px, py] = spots[p.dataset.spot];
+    p.style.left = x + px / 100 * W + "px"; p.style.top = y + py / 100 * H + (p.dataset.spot === "lodge" ? 4 : 0) + "px";
   }
+  const bubble = document.querySelector(".bubble");
+  if (bubble) bubble.style.left = Math.min(Math.max(-44, 137 - parseFloat(bubble.parentNode.style.left)), 100) + "px"; // не прятать под рейку
+  $("shade").hidden = camp; $("shade").className = gate ? "gate" : "";
+}
+addEventListener("resize", layout);
+let grab;
+$("camp").onpointerdown = e => {
+  if (e.target.closest("button")) return;
+  grab = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; $("camp").setPointerCapture(e.pointerId); $("camp").classList.add("drag");
+};
+$("camp").onpointermove = e => {
+  if (!grab) return;
+  cam.x = grab.cx - (e.clientX - grab.x) / view.W * 100; cam.y = grab.cy - (e.clientY - grab.y) / view.H * 100; layout();
+};
+$("camp").onpointerup = $("camp").onpointercancel = () => { grab = null; $("camp").classList.remove("drag"); };
+let lastWheel = 0;
+$("camp").onwheel = e => {
+  if (Date.now() - lastWheel < 120 || !e.deltaY) return;
+  lastWheel = Date.now(); cam.zoom += e.deltaY < 0 ? 1 : -1; layout();
+};
+for (const b of all("[data-zoom]")) b.onclick = () => {
+  if (b.dataset.zoom === "0") Object.assign(cam, { zoom: 0, x: 50, y: 46 }); else cam.zoom += +b.dataset.zoom;
+  layout();
+};
 
-  async function poll() {
-    try { draw(await (await fetch("state")).json()); gone = 0; }
-    catch { if (++gone > 10) return; }
-    setTimeout(poll, 300);
+/* ---- миры ---- */
+function playButton(w, text) {
+  const b = el("button", "btn px" + (w.checked && !w.online ? "" : " go"), icon("play"), text || t(w.checked && !w.online ? "TRY ANYWAY" : "PLAY"));
+  b.setAttribute("aria-label", t("Play {0}", w.name));
+  b.onclick = () => { for (const x of all(".go")) x.disabled = true; $("pworld").textContent = w.name; ask("play", { server: w.server }); };
+  return b;
+}
+const inside = w => !w.checked ? t("Checking…") : !w.online ? t("Not answering right now") : w.players ? t("Players inside: {0}", w.players) : t("Nobody inside yet");
+function drawWorlds() {
+  $("list").replaceChildren(...worlds.map(w => {
+    const st = el("div", "state" + (w.checked ? w.online ? " on" : " off" : ""), t(w.checked ? w.online ? "Online" : "Offline" : "Checking…"));
+    const copy = el("button", "btn px", t("COPY"));
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(w.server); toast(t("Address copied.")); } catch { toast(w.server); } };
+    const head = el("div", "row", el("h2", "grow", w.name), st), card = el("article", "card px", head);
+    if (w.online) {
+      card.append(el("div", "dim", t("Minecraft {0} · players {1} of {2}", w.version.replace(/^\D+/, "") || w.version, w.players, w.max)));
+      if (w.names.length) card.append(el("div", "", t("Now playing: {0}", w.names.join(", "))));
+    } else if (w.checked) card.append(el("div", "dim", t("The server is asleep or your internet is down.")));
+    card.append(el("div", "row", playButton(w), el("div", "addr px", w.server, copy)));
+    return card;
+  }), el("div", "card px empty", el("h2", "", t(worlds.length ? "More worlds later" : "No worlds for you yet")),
+      el("p", "dim", t(worlds.length ? "New worlds show up here by themselves." : "Ask the camp's owner to add you. The world will show up here by itself."))));
+
+  const pin = (spot, ...kids) => { const p = el("div", "pin", ...kids); p.dataset.spot = spot; return p; };
+  const soon = (spot, name) => pin(spot, el("div", "tag px", el("b", "", t(name)), t("soon")));
+  const up = worlds.filter(w => w.online), people = up.reduce((n, w) => n + w.players, 0);
+  const pins = [soon("hall", "TOWN HALL"), soon("cinema", "CINEMA"), soon("chat", "CHAT"), soon("voice", "VOICE")];
+  if (up.length) pins.push(pin("fire", el("div", "tag fire px", el("b", "", t("THE FIRE IS WARM")), people ? t("{0} in the game", people) : t("worlds are ready"))));
+  const w = worlds.find(w => w.server === conf.lastWorld) || worlds[0];
+  const box = el("div", "bubble px", el("div", "cap", t("THE GAME LODGE · MINECRAFT")), el("h2", "", w ? w.name : t("No worlds yet")));
+  if (w) box.append(el("p", "", inside(w)), playButton(w)); else box.append(el("p", "", t("Ask the camp's owner to add you.")));
+  if (worlds.length > 1) { const m = el("button", "link", t("All worlds ({0})", worlds.length)); m.style.color = "#7c2f2a"; m.onclick = () => go("worlds"); box.append(m); }
+  pins.push(pin("lodge", box, el("div", "stem"), el("div", "stem")));
+  $("pins").replaceChildren(...pins);
+  layout();
+}
+async function refresh() {
+  if (state.screen !== "ready" || live || document.hidden) return;
+  live = true;
+  try {
+    const next = (await (await fetch("worlds")).json()).map(w => ({ ...w, names: w.names || [], checked: true }));
+    if (JSON.stringify(next) !== JSON.stringify(worlds)) { worlds = next; drawWorlds(); }
+  } catch {}
+  live = false;
+}
+setInterval(refresh, 15000);
+
+/* ---- скин ---- */
+let skin = null, fresh = null, back = false, known = false, mode = "", watch = 0; // mode: "", nick, wait
+function parts(img, slim, back) { // откуда на развёртке 64x64 -> куда на фигуре 16x32
+  const a = slim ? 3 : 4, u = back ? 1 : 0, old = img.height < 64;
+  const side = (sx, sy, w, h, x, y, ox, oy, d) => [[sx + (u ? d + w : 0), sy, w, h, x, y], [ox + (u ? d + w : 0), oy, w, h, x, y]];
+  const legs = old ? [[4, 20, 4], [4, 20, 4]] : [[4, 20, 4], [20, 52, 4]];
+  const L = u ? 1 : 0, list = [side(8, 8, 8, 8, 4, 0, 40, 8, 8), side(20, 20, 8, 12, 4, 8, 20, 36, 4)];
+  const armR = side(44, 20, a, 12, L ? 12 : 4 - a, 8, 44, 36, 4), armL = side(old ? 44 : 36, old ? 20 : 52, a, 12, L ? 4 - a : 12, 8, old ? 44 : 52, old ? 36 : 52, 4);
+  const legR = side(4, 20, 4, 12, L ? 8 : 4, 20, 4, 36, 4), legL = side(legs[1][0], legs[1][1], 4, 12, L ? 4 : 8, 20, 4, old ? 36 : 52, 4);
+  list.push(armR, armL, legR, legL);
+  return list.map(p => old && p !== list[0] ? [p[0]] : p);
+}
+function drawSkin() {
+  const s = fresh || skin, c = $("body").getContext("2d"), f = $("face").getContext("2d");
+  c.clearRect(0, 0, 16, 32); f.clearRect(0, 0, 8, 8);
+  if (s) for (const p of parts(s.img, s.slim, back)) for (const [sx, sy, w, h, x, y] of p) c.drawImage(s.img, sx, sy, w, h, x, y, w, h);
+  if (skin) { f.drawImage(skin.img, 8, 8, 8, 8, 0, 0, 8, 8); f.drawImage(skin.img, 40, 8, 8, 8, 0, 0, 8, 8); }
+  else { f.fillStyle = "#8a7cf2"; f.fillRect(0, 0, 8, 3); f.fillStyle = "#d9a37c"; f.fillRect(0, 3, 8, 5); f.fillStyle = "#1b1838"; f.fillRect(1, 4, 2, 1); f.fillRect(5, 4, 2, 1); }
+  const m = fresh ? "fresh" : mode;
+  $("skintext").textContent = t(fresh ? "This is how it will look. Pick the arms that fit." : m === "wait" ? "Pick a skin on Ely.by:" : skin ? "Everyone in the camp sees this one. Want another?" : "You have no skin yet. Get one:");
+  $("skinnew").hidden = $("skinsave").hidden = m !== "fresh"; $("skinold").hidden = m !== ""; $("skinnick").hidden = m !== "nick" && m !== "elynick"; $("skinwait").hidden = m !== "wait"; $("reset").hidden = !skin || !linked;
+  $("noskin").hidden = !known || !!skin; $("turn").disabled = !s;
+  $("wide").setAttribute("aria-pressed", !!fresh && !fresh.slim); $("slim").setAttribute("aria-pressed", !!fresh && fresh.slim);
+}
+const picture = blob => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(blob); });
+const skinError = t => { $("skinerr").textContent = t; $("skinerr").hidden = !t; };
+async function loadSkin() {
+  try {
+    const r = await fetch("skin");
+    if (r.status === 200) skin = { img: await picture(await r.blob()), slim: r.headers.get("X-Model") === "slim" };
+    else if (r.status === 204) skin = null; else return;
+    known = true;
+  } catch {}
+  drawSkin();
+  const e = await ely(); if (e) { linked = e.found; drawSkin(); }
+}
+$("turn").onclick = () => { back = !back; drawSkin(); };
+$("upload").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0]; $("file").value = ""; if (!f) return;
+  skinError("");
+  try {
+    const img = await picture(f);
+    if (img.width !== 64 || img.height !== 64 && img.height !== 32) return skinError(t("This picture is {0}x{1}. A skin is 64x64.", img.width, img.height));
+    const c = el("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    fresh = { img, file: f, slim: img.height === 64 && g.getImageData(54, 20, 1, 1).data[3] === 0 }; // у узких рук этот столбец пуст
+    drawSkin();
+  } catch { skinError(t("This is not a PNG picture.")); }
+};
+$("wide").onclick = () => { fresh.slim = false; drawSkin(); };
+$("slim").onclick = () => { fresh.slim = true; drawSkin(); };
+$("drop").onclick = () => { fresh = null; skinError(""); drawSkin(); };
+$("save").onclick = async () => {
+  $("save").disabled = true;
+  let s = ""; for (const b of new Uint8Array(await fresh.file.arrayBuffer())) s += String.fromCharCode(b);
+  const e = await ask("skin", { image: btoa(s), slim: fresh.slim });
+  $("save").disabled = false; skinError(e); if (e) return;
+  skin = { img: fresh.img, slim: fresh.slim }; fresh = null; known = true; mode = ""; drawSkin(); toast(t("New skin is on. If you are in the game, rejoin the world."));
+};
+// Аккаунт, созданный через Ely.by, связан с ним сам. Для аккаунта лагеря
+// спрашиваем ник на Ely.by и копируем скин оттуда: elyNick не пустой.
+let elyNick = "", linked = true;
+const ely = async nick => { try { const r = await fetch("elyskin" + (nick ? "?name=" + encodeURIComponent(nick) : "")); return r.ok ? await r.json() : null; } catch { return null; } };
+async function fromEly(b) { // надеть то, что сейчас надето на Ely.by
+  if (b) b.disabled = true; const e = await (elyNick ? ask("wearely", { name: elyNick }) : ask("resetskin")); if (b) b.disabled = false; skinError(e);
+  if (e) return;
+  watch++; mode = ""; skin = null; await loadSkin(); drawSkin();
+  toast(t(skin ? "Your Ely.by skin is on. If you are in the game, rejoin the world." : "Your Ely.by skin will be here in about 5 minutes."));
+}
+$("reset").onclick = () => { elyNick = ""; fromEly($("reset")); }; $("picked").onclick = () => fromEly($("picked"));
+async function openCatalog(before) { // before - что надето сейчас, до каталога
+  const mine = ++watch; mode = "wait"; skinError(""); drawSkin();
+  const e = await ask("elyskins"); if (e) skinError(e);
+  for (let i = 0; i < 300 && mine === watch; i++) { // 20 минут
+    await new Promise(r => setTimeout(r, 4000));
+    if (mine !== watch) return;
+    const now = await ely(elyNick);
+    if (now && now.found && now.key !== before && now.key.trim() && mine === watch) return fromEly();
   }
+}
+const askNick = kind => {
+  mode = kind; skinError("");
+  $("snlabel").textContent = t(kind === "nick" ? "YOUR MINECRAFT NICKNAME" : "YOUR ELY.BY NICKNAME");
+  $("snfind").textContent = t(kind === "nick" ? "SHOW IT" : "OPEN THE CATALOG");
+  $("snhelp").hidden = kind === "nick"; $("sn").value = kind === "nick" ? "" : elyNick; drawSkin(); $("sn").focus();
+};
+$("catalog").onclick = async () => {
+  $("catalog").disabled = true; skinError(""); const now = await ely(); $("catalog").disabled = false;
+  if (!now) return skinError(t("Can't look that up right now. Try again."));
+  linked = now.found;
+  if (!linked) return askNick("elynick");
+  elyNick = ""; openCatalog(now.key);
+};
+$("again").onclick = () => ask("elyskins");
+$("waitback").onclick = $("snback").onclick = () => { watch++; mode = ""; skinError(""); drawSkin(); };
+$("bynick").onclick = () => askNick("nick");
+$("skinnick").onsubmit = async e => {
+  e.preventDefault(); const name = $("sn").value.trim(); if (!name) return;
+  const no = t("Can't look that up right now. Try again.");
+  $("snfind").disabled = true; skinError("");
+  try {
+    if (mode === "elynick") {
+      const now = await ely(name);
+      if (!now) skinError(no);
+      else if (!now.found) skinError(t("There is no {0} on Ely.by. Check the spelling.", name));
+      else { elyNick = name; openCatalog(now.key); }
+    } else {
+      const r = await fetch("skinof?name=" + encodeURIComponent(name));
+      if (r.status === 204) skinError(t("No skin found for {0}. Check the spelling.", name));
+      else if (!r.ok) skinError(no);
+      else { const file = await r.blob(); fresh = { img: await picture(file), file, slim: r.headers.get("X-Model") === "slim" }; drawSkin(); }
+    }
+  } catch { skinError(no); }
+  $("snfind").disabled = false;
+};
+$("getskin").onclick = () => go("profile");
 
-  for (const b of document.querySelectorAll("[data-do]")) {
-    b.onclick = () => {
-      b.disabled = true;
-      post(b.dataset.do).catch(() => {});
-      setTimeout(() => b.disabled = false, 3000);
-    };
+/* ---- настройки ---- */
+function drawSettings() {
+  rest();
+  for (const b of all("[data-set]")) b.setAttribute("aria-checked", !!conf[b.dataset.set]);
+  $("mem").textContent = conf.memory ? t("{0} GB", conf.memory / 1024) : t("AUTO");
+  $("memtext").textContent = t(conf.memory ? "Used from the next game start." : "The launcher decides. Add some if the game stutters.");
+  $("less").disabled = !conf.memory; $("more").disabled = conf.memory >= conf.maxMemory;
+  $("ver").textContent = t("Version {0}. Updates also come when LANCamp starts.", conf.version);
+}
+async function change(part) {
+  const before = conf; conf = { ...conf, ...part }; drawSettings();
+  const e = await ask("settings", part); if (e) { conf = before; drawSettings(); toast(e); }
+}
+for (const b of all("[data-set]")) b.onclick = () => change({ [b.dataset.set]: !conf[b.dataset.set] });
+$("more").onclick = () => change({ memory: conf.memory ? conf.memory + 1024 : 2048 });
+$("less").onclick = () => change({ memory: conf.memory > 2048 ? conf.memory - 1024 : 0 });
+for (const b of all("[data-ask]")) b.onclick = async () => { const e = await ask(b.dataset.ask); if (e) toast(e); };
+
+/* ---- экраны ---- */
+function go(name) {
+  tab = name; const ready = state.screen === "ready";
+  for (const t of ["camp", "worlds", "mods", "admin", "profile", "settings"]) $(t).hidden = !ready || t !== tab;
+  for (const b of all("[data-tab]")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  layout();
+}
+for (const b of all("[data-tab]")) b.onclick = () => go(b.dataset.tab);
+
+const greet = h => $("daytime").textContent = t(h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
+async function draw(s) {
+  const was = state.screen; if (s.noticeId !== state.noticeId && s.notice) toast(s.notice);
+  state = s;
+  $("size").textContent = s.total ? t("Downloads {0} MB, then Minecraft itself on the first start.", mb(s.total)) : "";
+  if (s.screen === "progress") {
+    const part = s.total ? s.done / s.total : 0;
+    $("ptitle").textContent = s.title; $("ptext").textContent = s.text;
+    $("bar").firstChild.style.width = part * 100 + "%"; $("bar").setAttribute("aria-valuenow", Math.round(part * 100));
+    $("count").textContent = s.bytes ? t("{0} of {1} MB", mb(s.done), mb(s.total)) : `${Math.floor(part * 100)}%`;
   }
+  $("etext").textContent = s.text;
+  if (s.screen === was) return;
+  const ready = s.screen === "ready";
+  if (s.screen === "browser") guide();
+  if (s.screen === "signin") { $("serror").textContent = s.text; $("serror").hidden = !s.text; }
+  if (s.screen === "playing" && !$("pworld").textContent) $("pworld").textContent = "MINECRAFT";
+  $("gate").hidden = ready; $("rail").hidden = !ready;
+  for (const x of all("#gate section")) x.hidden = x.dataset.screen !== s.screen;
+  for (const b of all("button")) b.disabled = false;
+  if (ready) {
+    const h = new Date().getHours(), who = $("nick").textContent;
+    greet(h);
+    $("hello").textContent = $("nick").textContent = s.name;
+    if (who !== s.name) { skin = fresh = null; known = false; mode = elyNick = ""; linked = true; watch++; tab = "camp"; }
+    try { conf = await (await fetch("settings")).json(); } catch {}
+    const old = Object.fromEntries(worlds.map(w => [w.server, w]));
+    worlds = (s.worlds || []).map(w => ({ names: [], ...old[w.server], ...w }));
+    drawSettings(); drawSkin(); drawWorlds(); refresh(); loadSkin(); loadAdmin();
+  }
+  go(tab);
+  if (!ready) all(`[data-screen="${s.screen}"] button`)[0]?.focus();
+}
+let gone = 0;
+async function poll() {
+  try { await draw(await (await fetch("state")).json()); gone = 0; } catch { if (++gone > 10) return; }
+  setTimeout(poll, document.hidden ? 3000 : state.screen === "ready" ? 700 : 300);
+}
+/* ---- новичок: ник, потом регистрация на Ely.by по шагам ---- */
+let nick = "", checking;
+const screen = name => { for (const x of all("#gate section")) x.hidden = x.dataset.screen !== name; };
+function guide() {
+  const step = (...kids) => el("li", "", ...kids);
+  $("bcap").textContent = t(nick ? "STEP 2 OF 2 · IN YOUR BROWSER" : "IN YOUR BROWSER");
+  $("btitle").textContent = t(nick ? "Make your account" : "Sign in to Ely.by");
+  let steps = [step(t("Enter your Ely.by name or e-mail, then the password.")), step(t("Press the orange button (Approve)."))];
+  if (nick) {
+    const copy = el("button", "btn px", t("COPY"));
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(nick); toast(t("Copied.")); } catch { toast(nick); } };
+    steps = [step(t("Press the link under the green button (Create new account).")),
+      step(t("Fill in the form. Your nickname:"), " ", el("b", "", nick), copy),
+      step(t("Ely.by sends a code to your e-mail. Type it on the same page. No letter? Look in Spam.")),
+      step(t("Press the orange button (Approve). Done!"))];
+  }
+  $("bsteps").replaceChildren(...steps);
+}
+$("new").onclick = () => { screen("name"); $("n").focus(); };
+$("nback").onclick = () => { nick = ""; screen("signin"); };
+$("n").oninput = () => {
+  const name = $("n").value.trim(), s = $("nstate"), say = (cls, text, ok) => { s.className = cls; s.textContent = t(text); $("nnext").disabled = !ok; };
+  clearTimeout(checking);
+  if (!name) return say("", "", false);
+  if (/[^A-Za-z0-9_]/.test(name)) return say("no", "Only English letters, digits and _", false);
+  if (name.length < 3) return say("", "A bit longer...", false);
+  say("", "Checking...", false);
+  checking = setTimeout(async () => {
+    let state = "unknown"; try { state = (await (await fetch("nick?name=" + name)).json()).state; } catch {}
+    if ($("n").value.trim() !== name) return;
+    if (state === "camp") say("no", "Taken in the camp. Is it you? Go back and choose I have a camp account.", false);
+    else if (state === "taken") say("no", "Taken. Is it you? Go back and choose I have an account.", false);
+    else say("ok", state === "free" ? "It's free!" : "Looks good.", true);
+  }, 400);
+};
+$("nform").onsubmit = e => { e.preventDefault(); if ($("nnext").disabled || !/^[A-Za-z0-9_]{3,16}$/.test($("n").value.trim())) return; nick = $("n").value.trim(); $("nnext").disabled = true; ask("ely"); setTimeout(() => $("nnext").disabled = false, 3000); };
+$("have").addEventListener("click", () => nick = "");
 
-  $("form").onsubmit = async e => {
-    e.preventDefault();
-    $("sbtn").disabled = true;
-    $("sbtn").textContent = "Signing in…";
-    let error;
-    try { error = (await post("signin", { username: $("u").value, password: $("p").value })).error; }
-    catch { error = "Something went wrong. Try again."; }
-    $("p").value = "";
-    $("sbtn").disabled = false;
-    $("sbtn").textContent = "Sign in";
-    $("serror").textContent = error || "";
-    $("serror").hidden = !error;
-    if (error) $("p").focus();
+// Окно не на виду или идёт игра - костёр замирает и не тратит видеокарту.
+const rest = () => document.body.classList.toggle("still", !!conf.still || document.hidden || !document.hasFocus());
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+setInterval(() => { // костёр: два кадра в секунду и только когда его видно
+  const on = !document.body.classList.contains("still") && !calm.matches && (state.screen !== "ready" || tab === "camp");
+  $("flame").hidden = on ? !$("flame").hidden : true;
+}, 500);
+for (const n of ["focus", "blur"]) addEventListener(n, rest);
+document.addEventListener("visibilitychange", rest);
+
+for (const b of all("[data-do]")) b.onclick = () => { b.disabled = true; ask(b.dataset.do); setTimeout(() => b.disabled = false, 3000); };
+$("local").onclick = () => {
+  const open = $("form").hidden; $("form").hidden = !open; $("new").hidden = $("have").hidden = $("why").hidden = open; // форма вместо кнопок, а не под ними
+  $("local").textContent = t(open ? "Back" : "I have a camp account"); if (open) $("u").focus();
+};
+$("form").onsubmit = async e => {
+  e.preventDefault(); $("sbtn").disabled = true; $("sbtn").textContent = t("SIGNING IN…");
+  const error = await ask("signin", { username: $("u").value, password: $("p").value });
+  $("p").value = ""; $("sbtn").disabled = false; $("sbtn").textContent = t("SIGN IN");
+  $("serror").textContent = error; $("serror").hidden = !error; if (error) $("p").focus();
+};
+async function speak(to) {
+  if (to === lang) return;
+  lang = to; conf.lang = to; drawLang(); $("n").oninput(); $("local").textContent = t($("form").hidden ? "I have a camp account" : "Back");
+  await ask("settings", { lang: to }); // сообщения самой программы переведёт она
+  if (state.screen === "browser") guide();
+  if (state.screen === "ready") { drawEdit(); greet(new Date().getHours()); if (mode.endsWith("nick")) askNick(mode); drawSettings(); drawSkin(); drawWorlds(); }
+}
+for (const b of all("[data-lang]")) b.onclick = () => speak(b.dataset.lang);
+/* ---- управление мирами: список целиком правится здесь и уходит на панель одной кнопкой ---- */
+let edit = [], campers = [], dirty = false;
+async function loadAdmin() {
+  if (dirty) return; // не затирать то, что ещё не сохранено
+  let a = {}; try { a = await (await fetch("admin")).json(); } catch {}
+  const yes = Array.isArray(a.worlds); $("adminbtn").hidden = !yes;
+  if (!yes) { if (tab === "admin") go("camp"); return; }
+  edit = a.worlds; campers = a.campers || []; drawEdit();
+}
+const touch = () => { dirty = true; $("saveworlds").disabled = false; $("adminerr").hidden = true; };
+function drawEdit() {
+  $("saveworlds").disabled = !dirty;
+  const field = (name, w, key, max, hint) => {
+    const i = el("input", "px inp"); i.value = w[key]; i.maxLength = max; i.placeholder = hint; i.spellcheck = false; i.autocomplete = "off";
+    i.oninput = () => { w[key] = i.value; touch(); };
+    return el("label", "", t(name), i);
   };
-  poll();
+  $("edit").replaceChildren(...edit.map(w => {
+    const all2 = [["EVERYONE", true], ["ONLY CHOSEN", false]].map(([n, v]) => { const b = el("button", "px", t(n)); b.setAttribute("aria-pressed", w.all === v); b.onclick = () => { w.all = v; touch(); drawEdit(); }; return b; });
+    const del = el("button", "btn px bad", t("REMOVE")); del.onclick = () => { edit = edit.filter(x => x !== w); touch(); drawEdit(); };
+    const card = el("div", "card px", el("div", "fields", field("NAME", w, "name", 40, t("New world")), field("ADDRESS", w, "server", 80, "node1.dev.khandev.xyz:25566")),
+      el("div", "row", el("span", "", t("Who sees it")), el("div", "pick px", ...all2), el("span", "grow"), del));
+    if (!w.all) {
+      const has = n => w.players.some(p => p.toLowerCase() === n.toLowerCase());
+      const names = [...campers, ...w.players.filter(p => !campers.some(c => c.toLowerCase() === p.toLowerCase()))];
+      const add = el("input", "px"); add.placeholder = t("Nickname + Enter"); add.maxLength = 16; add.spellcheck = false; add.setAttribute("aria-label", t("Nickname + Enter"));
+      add.onkeydown = e => {
+        if (e.key !== "Enter") return;
+        const n = add.value.trim(); if (!/^[A-Za-z0-9_]{1,16}$/.test(n)) return adminError(t("Only English letters, digits and _"));
+        if (!has(n)) w.players.push(n); touch(); drawEdit();
+        $("edit").children[edit.indexOf(w)].querySelector(".chips input").focus();
+      };
+      card.append(el("div", "chips", ...names.map(n => {
+        const b = el("button", "chip px", n); b.setAttribute("aria-pressed", has(n));
+        b.onclick = () => { w.players = has(n) ? w.players.filter(p => p.toLowerCase() !== n.toLowerCase()) : [...w.players, n]; b.setAttribute("aria-pressed", has(n)); touch(); };
+        return b;
+      }), add));
+    }
+    return card;
+  }), el("p", "dim", t("This list decides who sees a world in LANCamp. To keep strangers out, also turn on the whitelist on the server itself.")));
+}
+const adminError = text => { $("adminerr").textContent = text; $("adminerr").hidden = !text; };
+$("addworld").onclick = () => {
+  edit.push({ name: "", server: "", all: true, players: [] }); touch(); drawEdit();
+  const c = $("edit").children[edit.length - 1]; c.scrollIntoView({ block: "center" }); c.querySelector("input").focus();
+};
+$("saveworlds").onclick = async () => {
+  $("saveworlds").disabled = true;
+  const e = await ask("admin", { worlds: edit }); adminError(e);
+  if (e) return $("saveworlds").disabled = false;
+  dirty = false; toast(t("Saved. Your friends will see it in a few seconds.")); loadAdmin(); refresh();
+};
+
+/* ---- рамка окна: если программа отдала нам заголовок, рисуем свой ---- */
+async function frame() {
+  if (!window.lcWindow) return;
+  let ours = false; try { ours = await window.lcWindow("frame"); } catch {}
+  if (!ours) return; // остаётся рамка Windows
+  $("title").hidden = false; document.body.classList.add("framed"); layout();
+  const big = yes => { $("title").classList.toggle("big", yes); const i = $("title").querySelector("[data-win=max] svg"); i.replaceChildren(); icon(yes ? "wback" : "wmax", i); };
+  const say = a => window.lcWindow(a).then(big, () => {});
+  for (const b of all("[data-win]")) b.onclick = () => say(b.dataset.win);
+  let last = 0;
+  $("title").onpointerdown = e => {
+    if (e.button || e.target.closest("button")) return;
+    if (e.target.className === "edge") return say("top");
+    if (e.timeStamp - last < 400) { last = 0; return say("max"); } // двойной клик
+    last = e.timeStamp; say("drag");
+  };
+  let later; addEventListener("resize", () => { clearTimeout(later); later = setTimeout(() => say("state"), 150); });
+  say("state");
+}
+
+drawLang(); layout(); frame(); poll();
 </script>
 </body>
 </html>

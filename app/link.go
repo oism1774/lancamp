@@ -25,9 +25,12 @@ type elyLogin struct {
 
 // startEly открывает вход Ely.by в обычном браузере человека.
 func (a *app) startEly() error {
-	l := &elyLogin{path: randomHex(16), verifier: randomHex(32)}
 	a.mu.Lock()
-	a.ely = l
+	l := a.ely
+	if l == nil { // страницу открыли ещё раз - прежняя вкладка тоже должна работать
+		l = &elyLogin{path: randomHex(16), verifier: randomHex(32)}
+		a.ely = l
+	}
 	port := a.port
 	a.mu.Unlock()
 	sum := sha256.Sum256([]byte(l.verifier))
@@ -75,11 +78,12 @@ func (a *app) elyReturn(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
 	if name != "" {
-		returnPage.Execute(w, map[string]string{"Title": "You're in, " + name, "Text": "Go back to the LANCamp window. You can close this tab."})
+		returnPage.Execute(w, map[string]string{"Lang": langName(), "Title": tr("You're in, " + name), "Text": tr("Go back to the LANCamp window. You can close this tab.")})
 		a.run(a.next)
+		focusWindow()
 		return
 	}
-	returnPage.Execute(w, map[string]string{"Title": "Sign-in didn't work", "Text": text + " You can close this tab."})
+	returnPage.Execute(w, map[string]string{"Lang": langName(), "Title": tr("Sign-in didn't work"), "Text": tr(text) + " " + tr("You can close this tab.")})
 	a.show(view{Screen: "signin", Text: text})
 }
 
@@ -105,7 +109,7 @@ func redeem(code, verifier string) (*session, error) {
 }
 
 var returnPage = template.Must(template.New("").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LANCamp</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#10151f;color:#f1ede4;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
-main{width:100%;max-width:340px}h1{margin:0 0 8px;font-size:26px;line-height:1.25;overflow-wrap:anywhere}p{margin:0;color:#b3bac8}</style></head>
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LANCamp</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#0b0c22;color:#f2e9dc;font:18px/1.5 ui-monospace,Consolas,monospace}
+main{width:100%;max-width:420px;padding:28px;background:#1d1520;border:12px solid #7a5236}h1{margin:0 0 8px;font-size:26px;line-height:1.25;overflow-wrap:anywhere}p{margin:0;color:#cfc4e8}</style></head>
 <body><main><h1>{{.Title}}</h1><p>{{.Text}}</p></main></body></html>`))

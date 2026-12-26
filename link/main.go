@@ -42,8 +42,10 @@ type server struct {
 	ely                  string
 	elyClient, elySecret string // приложение на account.ely.by
 
-	skins      *skins
-	worldsFile string
+	skins       *skins
+	worldsFile  string // список, написанный руками
+	savedWorlds string // список, сохранённый из программы
+	worldsMu    sync.Mutex
 
 	mu      sync.Mutex
 	items   map[string]item // начатые входы и одноразовые коды
@@ -94,7 +96,7 @@ func main() {
 		dir = "."
 	}
 	s.skins = newSkins(dir)
-	s.worldsFile = worldsFile
+	s.worldsFile, s.savedWorlds = worldsFile, savedWorldsPath(dir)
 	go s.syncSkins()
 	listen := os.Getenv("LISTEN")
 	if listen == "" {
@@ -109,6 +111,9 @@ func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /login", s.login)
 	mux.HandleFunc("GET /worlds", s.worlds)
+	mux.HandleFunc("GET /admin/worlds", s.admin(s.getWorlds))
+	mux.HandleFunc("PUT /admin/worlds", s.admin(s.putWorlds))
+	mux.HandleFunc("POST /skin", s.refreshSkin)
 	mux.HandleFunc("GET /callback", s.callback)
 	mux.HandleFunc("POST /invite", s.useInvite)
 	mux.HandleFunc("POST /redeem", s.redeem)
@@ -129,6 +134,9 @@ func (s *server) put(it item) (string, bool) {
 		return "", false
 	}
 	it.expires = now.Add(10 * time.Minute)
+	if it.kind == "login" {
+		it.expires = now.Add(time.Hour) // новичок ещё регистрируется и ждёт письмо от Ely.by
+	}
 	key := randomHex(24)
 	s.items[key] = it
 	return key, true
@@ -268,17 +276,29 @@ func page(w http.ResponseWriter, code int, title, text, inviteID string) {
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("Cache-Control", "no-store")
 	w.WriteHeader(code)
-	pageTmpl.Execute(w, map[string]string{"Title": title, "Text": text, "Invite": inviteID})
+	pageTmpl.Execute(w, map[string]string{"Title": pageRu[title], "Text": pageRu[text], "TitleEn": title, "TextEn": text, "Invite": inviteID})
+}
+
+// Страницы в браузере: сверху по-русски, ниже то же по-английски.
+var pageRu = map[string]string{
+	"This link is broken": "Эта ссылка испорчена",
+	"Go back to LANCamp and press Sign in with Ely.by again.": "Вернись в LANCamp и начни вход через Ely.by ещё раз.",
+	"Too many sign-ins right now":                             "Сейчас слишком много входов",
+	"Try again in a few minutes.":                             "Попробуй через несколько минут.",
+	"This sign-in took too long":                              "Вход занял слишком много времени",
+	"You're almost in":                                        "Почти готово",
+	"The camp is invite-only. Enter the invite code you got.": "В лагерь пускают по приглашению. Введи код, который тебе дали.",
+	"This invite doesn't work or was already used.":           "Это приглашение не работает или уже использовано.",
 }
 
 var pageTmpl = template.Must(template.New("").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LANCamp</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LANCamp</title>
 <style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#10151f;color:#f1ede4;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 main{width:100%;max-width:340px}h1{margin:0 0 8px;font-size:26px;line-height:1.25}p{margin:0 0 24px;color:#b3bac8}label{display:block;margin:0 0 6px;font-weight:600}
 input,button{width:100%;height:48px;border-radius:8px;font:inherit}input{margin:0 0 18px;padding:0 14px;border:1px solid #56627a;background:#1a2130;color:inherit}
 button{border:0;background:#f2a649;color:#1b1206;font-weight:700;cursor:pointer}:focus-visible{outline:3px solid #ffd79a;outline-offset:2px}</style></head>
-<body><main><h1>{{.Title}}</h1><p>{{.Text}}</p>{{if .Invite}}<form method="post" action="invite"><input type="hidden" name="id" value="{{.Invite}}">
-<label for="i">Invite code or link</label><input id="i" name="invite" autocomplete="off" required autofocus><button>Join the camp</button></form>{{end}}</main></body></html>`))
+<body><main><h1>{{.Title}}</h1><p>{{.Text}}</p><p lang="en"><b>{{.TitleEn}}.</b> {{.TextEn}}</p>{{if .Invite}}<form method="post" action="invite"><input type="hidden" name="id" value="{{.Invite}}">
+<label for="i">Код приглашения / Invite code</label><input id="i" name="invite" autocomplete="off" required autofocus><button>Войти в лагерь / Join</button></form>{{end}}</main></body></html>`))
 
 // userError - ошибка, текст которой можно показать игроку.
 type userError struct {
@@ -304,7 +324,7 @@ func (s *server) link(name, uuid, invite string) ([]byte, error) {
 	code, err := s.api("GET", "/players/"+uuid, nil, &player)
 	if code == http.StatusNotFound {
 		if !nameRe.MatchString(name) {
-			return nil, userError{text: "Your Ely.by nickname doesn't work in Minecraft. Use 1-16 letters, digits or _."}
+			return nil, userError{text: "Minecraft can't use the nickname " + name + ". Change it on account.ely.by to 3-16 English letters, digits or _, then sign in again."}
 		}
 		if s.invite && invite == "" {
 			return nil, userError{"The camp is invite-only. Enter the invite code you got.", true}

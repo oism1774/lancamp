@@ -31,29 +31,28 @@ func openWindow(link, _ string, quit <-chan struct{}) bool {
 	}
 
 	var (
-		setPrgname   func(string)
-		initCheck    func(uintptr, uintptr) bool
-		windowNew    func(int32) uintptr
-		setTitle     func(uintptr, string)
-		setSize      func(uintptr, int32, int32)
-		setResizable func(uintptr, bool)
-		setSizeReq   func(uintptr, int32, int32)
-		setPosition  func(uintptr, int32)
-		setIcon      func(uintptr, string)
-		add          func(uintptr, uintptr)
-		showAll      func(uintptr)
-		mainLoop     func()
-		mainQuit     func()
-		connect      func(uintptr, string, uintptr, uintptr, uintptr, int32) uint64
-		idleAdd      func(uintptr, uintptr) uint32
-		webViewNew   func() uintptr
-		loadURI      func(uintptr, string)
+		setPrgname  func(string)
+		initCheck   func(uintptr, uintptr) bool
+		windowNew   func(int32) uintptr
+		setTitle    func(uintptr, string)
+		setSize     func(uintptr, int32, int32)
+		setSizeReq  func(uintptr, int32, int32)
+		setPosition func(uintptr, int32)
+		setIcon     func(uintptr, string)
+		add         func(uintptr, uintptr)
+		showAll     func(uintptr)
+		mainLoop    func()
+		mainQuit    func()
+		connect     func(uintptr, string, uintptr, uintptr, uintptr, int32) uint64
+		idleAdd     func(uintptr, uintptr) uint32
+		webViewNew  func() uintptr
+		loadURI     func(uintptr, string)
 	)
 	for name, f := range map[string]any{
 		"g_set_prgname": &setPrgname, "gtk_init_check": &initCheck, "gtk_window_new": &windowNew,
 		"gtk_window_set_title": &setTitle, "gtk_window_set_default_size": &setSize,
-		"gtk_window_set_resizable": &setResizable, "gtk_widget_set_size_request": &setSizeReq,
-		"gtk_window_set_position": &setPosition, "gtk_window_set_icon_name": &setIcon,
+		"gtk_widget_set_size_request": &setSizeReq,
+		"gtk_window_set_position":     &setPosition, "gtk_window_set_icon_name": &setIcon,
 		"gtk_container_add": &add, "gtk_widget_show_all": &showAll, "gtk_main": &mainLoop,
 		"gtk_main_quit": &mainQuit, "g_signal_connect_data": &connect, "g_idle_add": &idleAdd,
 		"webkit_web_view_new": &webViewNew, "webkit_web_view_load_uri": &loadURI,
@@ -68,12 +67,11 @@ func openWindow(link, _ string, quit <-chan struct{}) bool {
 	w := windowNew(0)
 	setTitle(w, "LANCamp")
 	setIcon(w, "lancamp")
-	setSize(w, 420, 640)
+	setSize(w, 1100, 720)
 	setPosition(w, 1) // по центру
 	view := webViewNew()
-	setSizeReq(view, 420, 640)
+	setSizeReq(view, 860, 600)
 	add(w, view)
-	setResizable(w, false)
 	connect(w, "destroy", purego.NewCallback(func(uintptr, uintptr) uintptr { mainQuit(); return 0 }), 0, 0, 0)
 	loadURI(view, link)
 	showAll(w)

@@ -236,3 +236,20 @@ func (k *skins) fetch(link string) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// refreshSkin: приложение убрало свой скин и просит вернуть скин с Ely.by
+// сразу, а не через 5 минут.
+func (s *server) refreshSkin(w http.ResponseWriter, r *http.Request) {
+	id := strings.ReplaceAll(r.URL.Query().Get("player"), "-", "")
+	if !idRe.MatchString(id) {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	uuid := id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:]
+	if err := s.copySkin(uuid); err != nil {
+		log.Printf("skin of %s: %v", uuid, err)
+		http.Error(w, "skin", http.StatusBadGateway)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

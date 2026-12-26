@@ -133,6 +133,20 @@ func readAccounts(dir string) []map[string]any {
 	return f.Accounts
 }
 
+// playerToken возвращает UUID и токен вошедшего игрока.
+func playerToken(dir string) (id, token string) {
+	for _, a := range readAccounts(dir) {
+		ygg, _ := a["ygg"].(map[string]any)
+		token, _ := ygg["token"].(string)
+		profile, _ := a["profile"].(map[string]any)
+		id, _ := profile["id"].(string)
+		if ours(a) && token != "" && id != "" {
+			return id, token
+		}
+	}
+	return "", ""
+}
+
 // player возвращает ник вошедшего игрока или пустую строку.
 func player(dir string) string {
 	for _, a := range readAccounts(dir) {

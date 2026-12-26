@@ -235,6 +235,7 @@ func lockFile(path string) (func(), error) {
 func detach(*exec.Cmd) {} // в Windows дочерний процесс и так живёт сам
 
 func msg(text string, flags uint32) int32 {
+	text = tr(text)
 	t, _ := windows.UTF16PtrFromString(text)
 	c, _ := windows.UTF16PtrFromString("LANCamp")
 	r, _ := windows.MessageBox(0, t, c, flags|windows.MB_SETFOREGROUND)
@@ -250,4 +251,36 @@ func fail(text string) {
 
 func openBrowser(link string) error {
 	return exec.Command("rundll32", "url.dll,FileProtocolHandler", link).Start()
+}
+
+func openFolder(dir string) error { return exec.Command("explorer.exe", dir).Start() }
+
+// totalMemory - память компьютера в МБ.
+func totalMemory() int {
+	var m struct {
+		length, load uint32
+		total        uint64
+		rest         [6]uint64
+	}
+	m.length = uint32(unsafe.Sizeof(m))
+	r, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GlobalMemoryStatusEx").Call(uintptr(unsafe.Pointer(&m)))
+	if r == 0 {
+		return 0
+	}
+	return int(m.total >> 20)
+}
+
+// focusWindow показывает уже открытое окно LANCamp.
+func focusWindow() bool {
+	user := windows.NewLazySystemDLL("user32.dll")
+	title, _ := windows.UTF16PtrFromString("LANCamp")
+	h, _, _ := user.NewProc("FindWindowW").Call(0, uintptr(unsafe.Pointer(title)))
+	if h == 0 {
+		return false
+	}
+	if iconic, _, _ := user.NewProc("IsIconic").Call(h); iconic != 0 {
+		user.NewProc("ShowWindow").Call(h, 9) // SW_RESTORE
+	}
+	r, _, _ := user.NewProc("SetForegroundWindow").Call(h)
+	return r != 0
 }

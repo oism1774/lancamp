@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -53,4 +55,42 @@ func parseWorlds(data []byte) ([]world, bool) {
 		}
 	}
 	return list, true
+}
+
+// adminWorlds читает список миров для правки, а с body - сохраняет новый.
+// Право проверяет сервер по токену игры: программа только передаёт его.
+func adminWorlds(kit string, body []byte) ([]byte, error) {
+	_, token := playerToken(kit)
+	if token == "" {
+		return nil, errors.New("Sign in first.")
+	}
+	method := http.MethodGet
+	if body != nil {
+		method = http.MethodPut
+	}
+	req, err := http.NewRequest(method, linkURL+"/admin/worlds", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return nil, errors.New("Can't reach the camp. Check your internet and try again.")
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	switch {
+	case err != nil:
+		return nil, errors.New("Can't reach the camp. Check your internet and try again.")
+	case resp.StatusCode == http.StatusOK && json.Valid(data), resp.StatusCode == http.StatusNoContent:
+		return data, nil
+	case resp.StatusCode == http.StatusForbidden:
+		return nil, errors.New("Only the camp's admin can do this.")
+	case resp.StatusCode == http.StatusUnprocessableEntity:
+		var e struct{ Error string }
+		if json.Unmarshal(data, &e) == nil && e.Error != "" {
+			return nil, errors.New(e.Error)
+		}
+	}
+	return nil, errors.New("The camp couldn't save this. Try again later.")
 }

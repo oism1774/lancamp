@@ -30,6 +30,7 @@ func main() {
 		arg = os.Args[1]
 	}
 	a := newApp(dataDir())
+	setLang(loadSettings(a.dir).Lang)
 
 	switch {
 	case arg == "":
@@ -59,6 +60,9 @@ func main() {
 	}
 	unlock, err := lockFile(filepath.Join(a.dir, "lock"))
 	if err != nil {
+		if arg == "" && focusWindow() {
+			return // окно уже открыто - показали его
+		}
 		fail("LANCamp is already open. Finish in that window first.")
 	}
 	defer unlock()
@@ -67,6 +71,29 @@ func main() {
 	if err := a.serve(); err != nil {
 		fail("Can't open the LANCamp window: " + err.Error())
 	}
+}
+
+// openLauncher открывает сам лаунчер: моды и тонкие настройки живут там.
+func (a *app) openLauncher() error {
+	exe := launcherPath(a.kit)
+	if exe == "" {
+		return errors.New("The launcher is missing. Repair the game files in Settings.")
+	}
+	cmd := exec.Command(exe)
+	cmd.Dir = a.kit
+	detach(cmd)
+	return cmd.Start()
+}
+
+// gameFolder - папка игры: сохранения, моды, скриншоты.
+func (a *app) gameFolder() string {
+	inst := filepath.Join(a.kit, "instances", defaultInstance)
+	for _, n := range []string{".minecraft", "minecraft"} {
+		if st, err := os.Stat(filepath.Join(inst, n)); err == nil && st.IsDir() {
+			return filepath.Join(inst, n)
+		}
+	}
+	return inst
 }
 
 // parse разбирает lancamp://join?server=...&instance=... и проверяет значения:
@@ -94,6 +121,9 @@ func parse(raw string) (target, error) {
 }
 
 func (a *app) launch() error {
+	if !launcherRunning(a.kit) { // запущенный лаунчер держит настройки у себя и перезапишет файл
+		_ = applySettings(a.kit, loadSettings(a.dir))
+	}
 	exe := launcherPath(a.kit)
 	if exe == "" {
 		return errors.New("The launcher is missing. Open LANCamp and install it again.")

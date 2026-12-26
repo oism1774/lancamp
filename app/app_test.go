@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -227,6 +228,8 @@ func TestPage(t *testing.T) {
 		b.ReadFrom(resp.Body)
 		return resp.StatusCode, b.String()
 	}
+	setLang("en")
+	defer setLang("")
 	good, bad := `{"username":"khan","password":"good"}`, `{"username":"khan","password":"bad"}`
 	for _, c := range [][3]string{{"/other/signin", srv.URL, ""}, {"/secret/signin", "https://evil.com", ""}, {"/secret/signin", srv.URL, "evil.com"}} {
 		if code, _ := do(c[0], c[1], c[2], good); code != 404 {
@@ -249,6 +252,8 @@ func TestPage(t *testing.T) {
 }
 
 func TestEly(t *testing.T) {
+	setLang("en")
+	defer setLang("")
 	challenge := ""
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var b map[string]string
@@ -327,5 +332,91 @@ func TestWorlds(t *testing.T) {
 	status, body = 200, `{"worlds":[]}`
 	if l := loadWorlds(dir, "khan"); len(l) != 0 {
 		t.Error("empty list", l)
+	}
+}
+
+func TestSettings(t *testing.T) {
+	kit := t.TempDir()
+	file := filepath.Join(kit, "instances", defaultInstance, "instance.cfg")
+	os.MkdirAll(filepath.Dir(file), 0o755)
+	os.WriteFile(file, []byte("[General]\r\nname=LANCamp\r\nMaxMemAlloc=4096\r\nOverrideMemory=false\r\nLaunchMaximized=false\r\n\r\n[UI]\r\nMaxMemAlloc=1\r\n"), 0o644)
+	if err := applySettings(kit, settings{Memory: 6144}); err != nil {
+		t.Fatal(err)
+	}
+	want := "[General]\r\nname=LANCamp\r\nMaxMemAlloc=6144\r\nOverrideMemory=true\r\nLaunchMaximized=false\r\nOverrideWindow=false\n\r\n[UI]\r\nMaxMemAlloc=1\r\n"
+	if got := read(t, file); got != want {
+		t.Errorf("%q", got)
+	}
+	applySettings(kit, settings{}) // Auto: память снова решает лаунчер
+	if got := read(t, file); !strings.Contains(got, "OverrideMemory=false") || strings.Contains(got, "MaxMemAlloc=4096") {
+		t.Errorf("%q", got)
+	}
+	if m := maxMemory(); m < 2048 || m > 16384 || m%1024 != 0 {
+		t.Error("max memory", m)
+	}
+}
+
+func TestPingRejectsGarbage(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler()) // отвечает, но не по протоколу Minecraft
+	defer srv.Close()
+	if st, err := ping(strings.TrimPrefix(srv.URL, "http://")); err == nil || st.Online {
+		t.Error("garbage accepted", st)
+	}
+}
+
+func TestSkinCheck(t *testing.T) {
+	if err := uploadSkin(t.TempDir(), []byte("GIF89a"), false); err == nil || !strings.Contains(err.Error(), "PNG") {
+		t.Error(err)
+	}
+}
+
+// Каждый текст, который видит человек, должен быть в словаре.
+func TestTranslated(t *testing.T) {
+	defer setLang("")
+	setLang("ru")
+	for in, want := range map[string]string{
+		"Wrong nickname or password.":                                                       "Неверный ник или пароль.",
+		"The camp's files are not available (503). Try again later.":                        "Файлы лагеря сейчас недоступны (503). Попробуй позже.",
+		"This LANCamp link doesn't work: it is broken":                                      "Эта ссылка LANCamp не работает: она испорчена",
+		"Can't unpack LANCamp: disk full. Check the free space on your disk and try again.": "Не получилось распаковать LANCamp: disk full. Проверь, есть ли место на диске, и попробуй ещё раз.",
+		"Minecraft can't use the nickname Вася. Change it on account.ely.by to 3-16 English letters, digits or _, then sign in again.": "Minecraft не примет ник Вася. Поменяй его на account.ely.by: от 3 до 16 знаков, английские буквы, цифры и _. Потом войди ещё раз.",
+		"something unknown": "something unknown",
+	} {
+		if got := tr(in); got != want {
+			t.Errorf("%q -> %q", in, got)
+		}
+	}
+	check := func(where, s string) {
+		if _, ok := russian[s]; !ok {
+			t.Errorf("%s: no translation for %q", where, s)
+		}
+	}
+	quoted := regexp.MustCompile(`"([^"\n]*)"`)
+	for _, m := range regexp.MustCompile(`[ (=>,!.]t\((?:[^()"]*(?:\([^()]*\))?[^()"]*)?"[^\n]*`).FindAllString(pageHTML, -1) {
+		for _, q := range quoted.FindAllStringSubmatch(m, -1) {
+			if regexp.MustCompile(`^[A-Z].*[A-Za-z]{2}`).MatchString(q[1]) && !strings.HasPrefix(q[1], "GET") && q[1] != "X-Model" {
+				check("page", q[1])
+			}
+		}
+	}
+	body := pageHTML[strings.Index(pageHTML, "<body>"):strings.Index(pageHTML, "<script")]
+	for _, m := range regexp.MustCompile(`>([^<>]*[A-Za-z]{2}[^<>]*)<`).FindAllStringSubmatch(body, -1) {
+		if s := strings.TrimSpace(strings.ReplaceAll(m[1], "&amp;", "&")); !map[string]bool{"LAN": true, "CAMP": true, "LANCAMP": true, "MINECRAFT": true, "RU": true, "EN": true}[s] {
+			check("markup", s)
+		}
+	}
+	for _, f := range []string{"app.go", "account.go", "link.go", "main.go", "kit.go", "skin.go", "windows.go", "linux.go"} {
+		for _, q := range regexp.MustCompile(`"([A-Z][a-z'.]*,? [^"]*|LANCamp [^"]*|[A-Z][^"]* [^"]*[.:?] ?)"`).FindAllStringSubmatch(read(t, f), -1) {
+			s := q[1]
+			for i := 0; regexp.MustCompile(`%[dw]`).MatchString(s); i++ {
+				s = strings.Replace(s, regexp.MustCompile(`%[dw]`).FindString(s), "{"+string(rune('0'+i))+"}", 1)
+			}
+			if strings.HasSuffix(s, ": ") || strings.HasSuffix(s, ", ") {
+				s += "{0}"
+			}
+			if s != "URL Protocol" && s != "Bearer {0}" && s != "Bearer " {
+				check(f, s)
+			}
+		}
 	}
 }

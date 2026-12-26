@@ -105,6 +105,7 @@ func lockFile(path string) (func(), error) {
 func detach(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
 func msg(kind, text string) bool {
+	text = tr(text)
 	return exec.Command("zenity", kind, "--title=LANCamp", "--no-markup", "--width=360", "--text="+text).Run() == nil
 }
 
@@ -116,7 +117,7 @@ func info(text string) {
 func fail(text string) {
 	fmt.Fprintln(os.Stderr, "LANCamp:", text)
 	if !msg("--error", text) {
-		_ = exec.Command("notify-send", "LANCamp", text).Run()
+		_ = exec.Command("notify-send", "LANCamp", tr(text)).Run()
 	}
 	os.Exit(1)
 }
@@ -124,3 +125,16 @@ func fail(text string) {
 func ask(text string) bool { return msg("--question", text) }
 
 func openBrowser(link string) error { return exec.Command("xdg-open", link).Start() }
+
+func openFolder(dir string) error { return exec.Command("xdg-open", dir).Start() }
+
+// totalMemory - память компьютера в МБ.
+func totalMemory() int {
+	var i syscall.Sysinfo_t
+	if syscall.Sysinfo(&i) != nil {
+		return 0
+	}
+	return int(uint64(i.Totalram) * uint64(i.Unit) >> 20)
+}
+
+func focusWindow() bool { return false } // в Wayland чужое окно вперёд не вывести

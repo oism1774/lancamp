@@ -1,13 +1,15 @@
 package main
 
 import (
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -18,19 +20,26 @@ import (
 // Когда собрана программа (unix-время), задаётся при сборке через -ldflags.
 var built = "0"
 
+const version = "2.3.0"
+
 //go:embed page.html
 var pageHTML string
 
+//go:embed ui
+var uiFiles embed.FS
+
 // view - всё, что страница знает о происходящем. Она спрашивает его по /state.
 type view struct {
-	Screen string  `json:"screen"` // loading, welcome, progress, signin, browser, ready, playing, error
-	Title  string  `json:"title"`
-	Text   string  `json:"text"`
-	Name   string  `json:"name"`
-	Done   int64   `json:"done"`
-	Total  int64   `json:"total"`
-	Worlds []world `json:"worlds"`
-	Bytes  bool    `json:"bytes"` // Done и Total - байты, показывать как МБ
+	Screen   string  `json:"screen"` // loading, welcome, progress, signin, browser, ready, playing, error
+	Title    string  `json:"title"`
+	Text     string  `json:"text"`
+	Name     string  `json:"name"`
+	Done     int64   `json:"done"`
+	Total    int64   `json:"total"`
+	Worlds   []world `json:"worlds"`
+	Notice   string  `json:"notice"`
+	NoticeID int     `json:"noticeId"` // одинаковое сообщение можно показать дважды
+	Bytes    bool    `json:"bytes"`    // Done и Total - байты, показывать как МБ
 }
 
 type app struct {
@@ -163,13 +172,74 @@ func (a *app) play() error {
 	if err := a.launch(); err != nil {
 		return err
 	}
+	s := loadSettings(a.dir)
+	leave := a.autoplay || s.CloseOnPlay
 	a.autoplay = false
+	s.LastWorld = a.target.server
+	_ = saveSettings(a.dir, s)
 	a.show(view{Screen: "playing"})
-	time.AfterFunc(closeAfterPlay, a.close)
+	time.AfterFunc(afterPlay, func() {
+		if leave {
+			a.close()
+		} else {
+			a.run(a.next)
+		}
+	})
 	return nil
 }
 
-var closeAfterPlay = 6 * time.Second
+var afterPlay = 8 * time.Second
+
+// update - кнопка в настройках: проверить программу и набор, repair - скачать набор заново.
+func (a *app) update(repair bool) error {
+	notice := "Everything is up to date."
+	if launcherRunning(a.kit) {
+		notice = "Close the game and the launcher first, then try again."
+	} else if repair {
+		r, err := head(kitName, 10*time.Second)
+		if err != nil {
+			return err
+		}
+		if err := a.installKit(r, "Repairing the game files"); err != nil {
+			return err
+		}
+		notice = "The game files are fresh again."
+	} else {
+		if _, err := head(kitName, 10*time.Second); err != nil {
+			notice = "Can't check for updates right now. Try again later."
+		} else if err := a.start(); err != nil {
+			return err
+		}
+	}
+	a.mu.Lock()
+	ready := a.v.Screen == "ready"
+	a.mu.Unlock()
+	if !ready {
+		select {
+		case <-a.quit: // программа обновилась и перезапускается
+			return nil
+		default:
+		}
+		if err := a.next(); err != nil {
+			return err
+		}
+	}
+	a.mu.Lock()
+	a.v.Notice, a.v.NoticeID = notice, int(time.Now().UnixMilli())
+	a.mu.Unlock()
+	return nil
+}
+
+// worldsNow - список миров с состоянием серверов. Заодно подхватывает новые миры.
+func (a *app) worldsNow() []worldStatus {
+	list := loadWorlds(a.dir, player(a.kit))
+	a.mu.Lock()
+	if a.v.Screen == "ready" {
+		a.v.Worlds = list
+	}
+	a.mu.Unlock()
+	return pingAll(list)
+}
 
 // installKit: скачать, распаковать рядом, перенести на место, записать версию.
 // Версия пишется последней: если всё оборвётся на середине, следующий запуск начнёт заново.
@@ -306,8 +376,8 @@ func (a *app) handler(addr, path string) http.Handler {
 		if r.Method == http.MethodGet && action == "" {
 			nonce := randomHex(16)
 			h.Set("Content-Type", "text/html; charset=utf-8")
-			h.Set("Content-Security-Policy", "default-src 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
-			fmt.Fprint(w, strings.ReplaceAll(pageHTML, "NONCE", nonce))
+			h.Set("Content-Security-Policy", "default-src 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; connect-src 'self'; img-src 'self' blob:; font-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
+			fmt.Fprint(w, strings.NewReplacer("NONCE", nonce, "UILANG", langName(), "RUSSIAN", ruJSON).Replace(pageHTML))
 			return
 		}
 		if r.Method == http.MethodGet && action == "state" {
@@ -315,7 +385,11 @@ func (a *app) handler(addr, path string) http.Handler {
 			a.lastPoll = time.Now()
 			v := a.v
 			a.mu.Unlock()
+			v.Title, v.Text, v.Notice = tr(v.Title), tr(v.Text), tr(v.Notice)
 			writeJSON(w, v)
+			return
+		}
+		if r.Method == http.MethodGet && a.get(w, r, action) {
 			return
 		}
 		if r.Method != http.MethodPost {
@@ -327,6 +401,69 @@ func (a *app) handler(addr, path string) http.Handler {
 			a.run(a.install)
 		case "retry":
 			a.run(a.start)
+		case "update":
+			a.run(func() error { return a.update(false) })
+		case "repair":
+			a.run(func() error { return a.update(true) })
+		case "settings":
+			s := loadSettings(a.dir)
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || s.Memory < 0 || s.Memory > maxMemory() || (s.Lang != "" && s.Lang != "ru" && s.Lang != "en") {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			setLang(s.Lang)
+			answer(w, saveSettings(a.dir, s))
+			return
+		case "skin":
+			var in struct {
+				Image []byte // base64
+				Slim  bool
+			}
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in) != nil {
+				answer(w, errors.New("This picture is too big for a skin."))
+				return
+			}
+			answer(w, uploadSkin(a.kit, in.Image, in.Slim))
+			return
+		case "resetskin":
+			answer(w, resetSkin(a.kit))
+			return
+		case "admin":
+			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+			if err == nil {
+				_, err = adminWorlds(a.kit, data)
+			}
+			answer(w, err)
+			return
+		case "wearely":
+			var in struct{ Name string }
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || !nickRe.MatchString(in.Name) {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			answer(w, wearEly(a.kit, in.Name))
+			return
+		case "folder":
+			answer(w, openFolder(a.gameFolder()))
+			return
+		case "launcher":
+			answer(w, a.openLauncher())
+			return
+		case "elyskins":
+			answer(w, openBrowser("https://ely.by/skins"))
+			return
+		case "uninstall":
+			self, err := os.Executable()
+			if err == nil {
+				cmd := exec.Command(self, "--uninstall")
+				detach(cmd)
+				err = cmd.Start()
+			}
+			answer(w, err)
+			if err == nil {
+				time.AfterFunc(300*time.Millisecond, a.close)
+			}
+			return
 		case "play":
 			var in struct{ Server string }
 			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || !serverRe.MatchString(in.Server) {
@@ -355,7 +492,7 @@ func (a *app) handler(addr, path string) http.Handler {
 				err = saveAccount(a.kit, s)
 			}
 			if err != nil {
-				writeJSON(w, map[string]string{"error": err.Error()})
+				writeJSON(w, map[string]string{"error": tr(err.Error())})
 				return
 			}
 			a.run(a.next)
@@ -374,6 +511,104 @@ func (a *app) handler(addr, path string) http.Handler {
 		}
 		writeJSON(w, map[string]string{})
 	})
+}
+
+// get - то, что страница читает: картинки, шрифты, миры, скин, настройки.
+func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
+	switch action {
+	case "worlds":
+		writeJSON(w, a.worldsNow())
+	case "admin": // список миров с никами, если этот человек - админ лагеря
+		data, err := adminWorlds(a.kit, nil)
+		if err != nil {
+			writeJSON(w, map[string]any{"admin": false})
+			break
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(data)
+	case "settings":
+		writeJSON(w, struct {
+			settings
+			MaxMemory int    `json:"maxMemory"`
+			Version   string `json:"version"`
+		}{loadSettings(a.dir), maxMemory(), version})
+	case "skin":
+		image, model, err := currentSkin(a.kit)
+		writeSkin(w, image, model, err)
+	case "skinof": // скин другого игрока по нику
+		nick := r.URL.Query().Get("name")
+		if !nickRe.MatchString(nick) {
+			w.WriteHeader(http.StatusNoContent)
+			break
+		}
+		image, model, err := skinOf(nick)
+		writeSkin(w, image, model, err)
+	case "elyskin": // сменился ли скин на Ely.by, пока человек выбирает его в каталоге
+		var ref skinRef
+		var err error
+		if nick := r.URL.Query().Get("name"); nickRe.MatchString(nick) {
+			ref, err = playerSkin(elyURL+"/api", elyURL+"/sessionserver", nick)
+		} else {
+			ref, err = elySkin(a.kit)
+		}
+		if err != nil && !errors.Is(err, errNoPlayer) {
+			http.Error(w, "ely.by", http.StatusBadGateway)
+			break
+		}
+		writeJSON(w, map[string]any{"key": ref.URL + " " + ref.Model, "found": err == nil})
+	case "nick": // свободен ли ник на Ely.by
+		state := "bad"
+		if nick := r.URL.Query().Get("name"); nickRe.MatchString(nick) {
+			switch _, err := playerID(elyURL+"/api", nick); {
+			case err == nil:
+				state = "taken"
+			case errors.Is(err, errNoPlayer):
+				state = "free"
+				// Свободен на Ely.by, но такой ник уже может носить аккаунт лагеря.
+				if _, err := playerID(authURL+"/api", nick); err == nil {
+					state = "camp"
+				}
+			default:
+				state = "unknown" // Ely.by не ответил: проверит сам при регистрации
+			}
+		}
+		writeJSON(w, map[string]string{"state": state})
+	default:
+		name, ok := strings.CutPrefix(action, "ui/")
+		if !ok {
+			return false
+		}
+		data, err := uiFiles.ReadFile("ui/" + name)
+		if err != nil {
+			return false
+		}
+		w.Header().Set("Content-Type", map[string]string{".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain"}[filepath.Ext(name)])
+		w.Header().Set("Cache-Control", "private, max-age=86400")
+		w.Write(data)
+	}
+	return true
+}
+
+func writeSkin(w http.ResponseWriter, image []byte, model string, err error) {
+	switch {
+	case errors.Is(err, errNoPlayer) || (err == nil && image == nil):
+		w.WriteHeader(http.StatusNoContent)
+	case err != nil:
+		http.Error(w, "skin", http.StatusBadGateway)
+	default:
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("X-Model", model)
+		w.Write(image)
+	}
+}
+
+// answer: пустой объект или текст ошибки для страницы.
+func answer(w http.ResponseWriter, err error) {
+	if err != nil {
+		writeJSON(w, map[string]string{"error": tr(err.Error())})
+		return
+	}
+	writeJSON(w, map[string]string{})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
