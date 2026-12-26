@@ -6,3 +6,5 @@
 *.env
 *.pem
 accounts.json
+/app/*.syso
+/dist/

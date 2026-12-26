@@ -1,0 +1,124 @@
+#!/bin/bash
+# Обновляет службу lancamp-link на панели. Живёт в /usr/local/sbin, раз в минуту
+# его запускает lancamp-update.timer. GitHub на сервер не заходит: сервер сам
+# смотрит, не появилась ли в S3 новая сборка.
+#
+#   lancamp-update setup   поставить себя и таймер (нужно один раз)
+#   lancamp-update         проверить и, если есть новое, обновить
+set -euo pipefail
+
+URL=${LANCAMP_URL:-https://lancamp-files-khandev.s3.eu-north-1.amazonaws.com/deploy}
+BIN=/usr/local/bin/lancamp-link
+STATE=/var/lib/lancamp-update
+ENVFILE=/etc/lancamp-link.env
+
+setup() {
+  [ "$(id -u)" = 0 ] || { echo "Запусти через sudo."; exit 1; }
+  [ -f "$ENVFILE" ] || { echo "Нет $ENVFILE - это точно сервер с панелью?"; exit 1; }
+  curl -fsS --retry 3 -o /usr/local/sbin/lancamp-update.new "$URL/lancamp-update"
+  chmod 755 /usr/local/sbin/lancamp-update.new
+  mv /usr/local/sbin/lancamp-update.new /usr/local/sbin/lancamp-update
+  cat > /etc/systemd/system/lancamp-update.service <<'U'
+[Unit]
+Description=LANCamp: update lancamp-link from S3
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lancamp-update
+U
+  cat > /etc/systemd/system/lancamp-update.timer <<'U'
+[Unit]
+Description=LANCamp: look for a new lancamp-link every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+U
+  systemctl daemon-reload
+  systemctl enable --quiet lancamp-update.timer
+  systemctl restart lancamp-update.timer
+  systemctl start lancamp-update.service || true
+  echo "Готово: автообновление службы $(systemctl is-active lancamp-update.timer)."
+}
+
+# Служба поднялась и отвечает нужной версией?
+healthy() {
+  local listen
+  listen=$(sed -n 's/^LISTEN=//p' "$ENVFILE" | tail -1 | tr -d "\"'")
+  for _ in $(seq 20); do
+    sleep 1
+    [ "$(curl -fsS -m 3 "http://${listen:-127.0.0.1:25590}/version" 2>/dev/null)" = "$1" ] && return 0
+  done
+  return 1
+}
+
+update() {
+  local sum tmp version
+  mkdir -p "$STATE"
+  exec 9> "$STATE/lock"
+  flock -n 9 || exit 0
+  # Сборок ещё нет или нет связи - попробуем через минуту.
+  sum=$(curl -fsS -m 20 "$URL/lancamp-link.tar.gz.sha256" 2>/dev/null | cut -c1-64) || exit 0
+  [[ $sum =~ ^[0-9a-f]{64}$ ]] || exit 0
+  # current - что стоит, bad - что ставили и откатили. Одну сборку дважды не ставим.
+  [ "$sum" != "$(cat "$STATE/current" 2>/dev/null)" ] || exit 0
+  [ "$sum" != "$(cat "$STATE/bad" 2>/dev/null)" ] || exit 0
+
+  tmp=$(mktemp -d "$STATE/new.XXXXXX")
+  # shellcheck disable=SC2064
+  trap "rm -rf '$tmp'" EXIT
+  curl -fsS --retry 3 -m 300 -o "$tmp/p.tar.gz" "$URL/lancamp-link.tar.gz"
+  echo "$sum  $tmp/p.tar.gz" | sha256sum -c --quiet || { echo "Сборка ещё заливается, вернусь через минуту."; exit 0; }
+  tar -xzf "$tmp/p.tar.gz" -C "$tmp" --no-same-owner
+  version=$(cat "$tmp/VERSION")
+
+  echo "Ставлю lancamp-link $version"
+  [ ! -f "$BIN" ] || cp -p "$BIN" "$STATE/previous"
+  install -m 755 "$tmp/lancamp-link" "$BIN.new"
+  mv "$BIN.new" "$BIN"
+  # Юнит трогаем, только если он изменился в самой сборке: твои правки на сервере целы.
+  local unit=/etc/systemd/system/lancamp-link.service
+  if [ -f "$STATE/unit" ] && ! cmp -s "$tmp/lancamp-link.service" "$STATE/unit"; then
+    cp -p "$unit" "$STATE/previous.service"
+    install -m 644 "$tmp/lancamp-link.service" "$unit"
+    systemctl daemon-reload
+  else
+    rm -f "$STATE/previous.service"
+  fi
+  systemctl restart lancamp-link || true
+  if healthy "$version"; then
+    echo "$sum" > "$STATE/current"
+    cp "$tmp/lancamp-link.service" "$STATE/unit"
+    echo "lancamp-link $version работает"
+    # Себя обновляем последним и только если новая сборка живая.
+    install -m 755 "$tmp/lancamp-update" /usr/local/sbin/lancamp-update.new
+    mv /usr/local/sbin/lancamp-update.new /usr/local/sbin/lancamp-update
+    return
+  fi
+  echo "$sum" > "$STATE/bad"
+  echo "lancamp-link $version не поднялась. Последние строки её журнала:"
+  journalctl -u lancamp-link -n 20 --no-pager -o cat || true
+  if [ -f "$STATE/previous" ]; then
+    install -m 755 "$STATE/previous" "$BIN.new"
+    mv "$BIN.new" "$BIN"
+    if [ -f "$STATE/previous.service" ]; then
+      install -m 644 "$STATE/previous.service" "$unit"
+      systemctl daemon-reload
+    fi
+    systemctl restart lancamp-link
+    echo "Вернул прежнюю сборку."
+  fi
+  exit 1
+}
+
+case "${1:-}" in
+  setup) setup ;;
+  "") update ;;
+  *) echo "Не знаю команду $1"; exit 1 ;;
+esac

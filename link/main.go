@@ -66,6 +66,8 @@ type item struct {
 	session   []byte // kind=code: ответ Drasl с токеном
 }
 
+var version = "dev" // ставит сборка
+
 var client = &http.Client{Timeout: 15 * time.Second}
 
 func main() {
@@ -116,6 +118,7 @@ func main() {
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /login", s.login)
+	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, version) }) // по нему выкатка видит, что служба обновилась
 	mux.HandleFunc("GET /worlds", s.worlds)
 	mux.HandleFunc("GET /spaces", s.getSpaces)
 	mux.HandleFunc("GET /admin/camp", s.admin(s.getCamp))

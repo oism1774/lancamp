@@ -1,0 +1,5 @@
+#!/bin/bash
+# Выводит aws-setup.sh со вложенным lancamp-update - одним файлом для CloudShell.
+set -euo pipefail
+cd "$(dirname "$0")"
+sed -e '/^@@UPDATER@@$/{r lancamp-update' -e 'd}' aws-setup.sh

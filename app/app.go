@@ -23,7 +23,7 @@ import (
 // Когда собрана программа (unix-время), задаётся при сборке через -ldflags.
 var built = "0"
 
-const version = "2.7.0"
+var version = "dev" // ставит сборка
 
 //go:embed page.html
 var pageHTML string

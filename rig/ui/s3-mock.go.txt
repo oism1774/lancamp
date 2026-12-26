@@ -1,0 +1,11 @@
+package main
+import ("net/http";"os";"crypto/md5";"fmt";"encoding/json";"time";"path/filepath")
+func main(){ http.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
+ if r.URL.Path=="/authserver/authenticate"{var b map[string]any;json.NewDecoder(r.Body).Decode(&b)
+  if b["password"]!="good"{w.WriteHeader(403);return}
+  json.NewEncoder(w).Encode(map[string]any{"accessToken":"T","clientToken":b["clientToken"],"selectedProfile":map[string]any{"id":"abc","name":"moonlever"}});return}
+ p:=filepath.Join(os.Args[1],filepath.Base(r.URL.Path)); d,e:=os.ReadFile(p); if e!=nil{w.WriteHeader(403);return}
+ st,_:=os.Stat(p); w.Header().Set("ETag",fmt.Sprintf("\"%x\"",md5.Sum(d))); f,_:=os.Open(p);defer f.Close()
+ http.ServeContent(slow{w},r,"",st.ModTime(),f)}); http.ListenAndServe("127.0.0.1:9099",nil)}
+type slow struct{http.ResponseWriter}
+func (s slow) Write(b []byte)(int,error){time.Sleep(time.Millisecond);return s.ResponseWriter.Write(b)}

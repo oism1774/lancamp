@@ -1,0 +1,18 @@
+#!/bin/bash
+# deploy/build 2.8.0 - собирает в dist/ всё, что уходит в релиз.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$1
+rm -rf dist
+mkdir dist
+app/build.sh "$version"
+cp app/dist/LANCamp-Setup.exe app/dist/lancamp.deb dist/
+
+pack=$(mktemp -d)
+(cd link && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$pack/lancamp-link" .)
+cp link/lancamp-link.service deploy/lancamp-update "$pack/"
+echo "$version" > "$pack/VERSION"
+tar -czf dist/lancamp-link.tar.gz --owner=0 --group=0 -C "$pack" .
+rm -rf "$pack"
+(cd dist && sha256sum lancamp-link.tar.gz > lancamp-link.tar.gz.sha256)
+ls -l dist

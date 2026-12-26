@@ -1,0 +1,114 @@
+# Пуш в main -> проверки -> сборка -> релиз на GitHub -> S3 -> служба на панели.
+name: Релиз
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'link/**', 'deploy/**', 'VERSION', '.github/workflows/release.yml']
+  pull_request:
+  workflow_dispatch:
+
+concurrency: # два релиза сразу не выкатываем
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FILES: https://lancamp-files-khandev.s3.eu-north-1.amazonaws.com
+
+jobs:
+  test:
+    name: Проверки (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Приложение
+        working-directory: app
+        run: go vet . && go test .
+      - name: Служба
+        if: runner.os == 'Linux'
+        working-directory: link
+        run: go vet . && go test .
+      - name: Скрипты
+        if: runner.os == 'Linux'
+        run: shellcheck deploy/* app/build.sh
+
+  build:
+    name: Сборка и релиз
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # тег и релиз
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Номер версии
+        id: version
+        run: deploy/next-version >> "$GITHUB_OUTPUT"
+      - name: Сборка
+        if: steps.version.outputs.fresh == 'yes'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq binutils-mingw-w64-x86-64 >/dev/null
+          deploy/build "${{ steps.version.outputs.version }}"
+      - name: Релиз
+        if: steps.version.outputs.fresh == 'yes'
+        run: |
+          v=v${{ steps.version.outputs.version }}
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          git log --format='- %s' ${last:+$last..}HEAD > notes.md
+          gh release create "$v" dist/* --target "$GITHUB_SHA" --title "LANCamp ${v#v}" --notes-file notes.md --latest
+
+  deliver:
+    name: Выкатка
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # токен, по которому AWS узнаёт этот репозиторий
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Файлы релиза
+        run: gh release download "v$VERSION" --dir dist
+      - name: Роль в AWS
+        id: role
+        run: |
+          arn=$(curl -fsS "$FILES/deploy/role.txt") || {
+            echo "::error::AWS ещё не настроен: запусти deploy/aws-setup.sh в CloudShell (README, раздел «Настройка»), потом Re-run failed jobs."
+            exit 1
+          }
+          echo "arn=$arn" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ steps.role.outputs.arn }}
+          aws-region: eu-north-1
+      # Сначала служба: новому приложению нужна новая служба, старому новая не мешает.
+      - name: Служба
+        run: deploy/deliver link
+      - name: Приложение
+        run: deploy/deliver app
