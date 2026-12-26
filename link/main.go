@@ -46,11 +46,12 @@ type server struct {
 	skins       *skins
 	worldsFile  string // список, написанный руками
 	savedWorlds string // список, сохранённый из программы
-	worldsMu    sync.Mutex
+	camp        *camp
 
 	mu      sync.Mutex
-	items   map[string]item // начатые входы и одноразовые коды
-	linking sync.Mutex      // два входа сразу не создадут аккаунт дважды
+	items   map[string]item  // начатые входы и одноразовые коды
+	known   map[string]known // кто с каким токеном пришёл
+	linking sync.Mutex       // два входа сразу не создадут аккаунт дважды
 }
 
 // item живёт 10 минут и используется один раз.
@@ -99,6 +100,8 @@ func main() {
 	s.skins = newSkins(dir)
 	s.worldsFile, s.savedWorlds = worldsFile, savedWorldsPath(dir)
 	s.mods = newMods(dir, os.Getenv("GAME_VERSION"))
+	s.camp = newCamp(s, dir)
+	s.camp.start()
 	go s.mods.first()
 	go s.syncSkins()
 	listen := os.Getenv("LISTEN")
@@ -114,8 +117,11 @@ func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /login", s.login)
 	mux.HandleFunc("GET /worlds", s.worlds)
-	mux.HandleFunc("GET /admin/worlds", s.admin(s.getWorlds))
-	mux.HandleFunc("PUT /admin/worlds", s.admin(s.putWorlds))
+	mux.HandleFunc("GET /spaces", s.getSpaces)
+	mux.HandleFunc("GET /admin/camp", s.admin(s.getCamp))
+	mux.HandleFunc("POST /admin/camp", s.admin(s.postCamp))
+	mux.HandleFunc("GET /admin/world", s.admin(s.getWorld))
+	mux.HandleFunc("PUT /admin/worlds", s.admin(s.oldAdmin))
 	mux.HandleFunc("GET /mods", s.getMods)
 	mux.HandleFunc("GET /admin/mods", s.admin(s.searchMods))
 	mux.HandleFunc("POST /admin/mods", s.admin(s.changeMods))
@@ -346,6 +352,7 @@ func (s *server) link(name, uuid, invite string) ([]byte, error) {
 			user["inviteCode"] = inviteCode(invite)
 		}
 		code, err = s.api("POST", "/users", user, nil)
+		s.camp.nudge() // новый человек может быть уже вписан в пространство
 		var ae apiError
 		if code == http.StatusBadRequest && errors.As(err, &ae) {
 			switch {

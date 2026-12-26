@@ -52,34 +52,19 @@ func worldLines(text string) []worldLine {
 	return list
 }
 
-func parseWorlds(text, player string) []world {
-	list := []world{}
-	for _, l := range worldLines(text) {
-		if l.players == "" || listed(l.players, player) {
-			list = append(list, l.world)
-		}
-	}
-	return list
-}
-
-func listed(names, player string) bool {
-	for _, n := range strings.Split(names, ",") {
-		if n = strings.TrimSpace(n); n != nobody && player != "" && strings.EqualFold(strings.TrimSpace(n), player) {
-			return true
-		}
-	}
-	return false
-}
-
-// worlds читает файл на каждый запрос: поправил файл - перезапуск не нужен.
+// worlds - прежний ответ: просто миры, без пространств. Им пользуются программы до версии 2.6.
 func (s *server) worlds(w http.ResponseWriter, r *http.Request) {
-	data, err := s.readWorlds()
-	if err != nil {
-		log.Println("worlds:", err)
+	if s.camp.empty() {
 		http.Error(w, "no worlds", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]any{"worlds": parseWorlds(string(data), r.URL.Query().Get("player"))})
+	list := []world{}
+	for _, sp := range s.camp.visible(r.URL.Query().Get("player")) {
+		for _, w := range sp.Worlds {
+			list = append(list, world{w.Name, w.Server})
+		}
+	}
+	json.NewEncoder(w).Encode(map[string]any{"worlds": list})
 }
