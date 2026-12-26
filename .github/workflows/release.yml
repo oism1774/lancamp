@@ -95,6 +95,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Файлы релиза
         run: gh release download "v$VERSION" --dir dist
+      - name: Подпись для AWS
+        run: | # сверяем с тем, что записано в роли: иначе AWS ответит невнятным AccessDenied
+          sub=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" |
+            jq -r '.value | split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | . + "=" * ((4 - length % 4) % 4) | @base64d | fromjson.sub')
+          echo "$sub"
+          grep -qxF "SUB=\"$sub\"" deploy/aws-setup.sh || { echo "::error::В deploy/aws-setup.sh другая подпись, поправь SUB и запусти его заново."; exit 1; }
       - name: Роль в AWS
         id: role
         run: |
