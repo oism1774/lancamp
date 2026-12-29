@@ -25,9 +25,10 @@ import (
 /* ---- файлы сервера ---- */
 
 type pFile struct {
-	Name string `json:"name"`
-	File bool   `json:"is_file"`
-	Size int64  `json:"size"`
+	Name     string    `json:"name"`
+	File     bool      `json:"is_file"`
+	Size     int64     `json:"size"`
+	Modified time.Time `json:"modified_at"`
 }
 
 // ls - что лежит в папке. Нет папки - пусто.
@@ -324,7 +325,8 @@ type plugin struct {
 
 type pluginOut struct {
 	plugin
-	Size int64 `json:"size"`
+	Size int64  `json:"size"`
+	Dir  string `json:"dir"` // папка с настройками, если нашлась
 }
 
 var jarRe = regexp.MustCompile(`^[^/\\:*?"<>|\x00-\x1f]{1,150}\.jar$`)
@@ -334,17 +336,23 @@ func (c *camp) plugins(w campWorld) ([]pluginOut, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []pluginOut{}
+	out, dirs := []pluginOut{}, []string{}
+	for _, f := range files {
+		if !f.File {
+			dirs = append(dirs, f.Name)
+		}
+	}
 	for _, f := range files {
 		if !f.File || !strings.HasSuffix(strings.ToLower(f.Name), ".jar") {
 			continue
 		}
-		o := pluginOut{plugin{File: f.Name, Title: strings.TrimSuffix(f.Name, path.Ext(f.Name))}, f.Size}
+		o := pluginOut{plugin{File: f.Name, Title: strings.TrimSuffix(f.Name, path.Ext(f.Name))}, f.Size, ""}
 		for _, p := range w.Plugins {
 			if p.File == f.Name {
 				o.plugin = p
 			}
 		}
+		o.Dir = settingsDir(o.Title, f.Name, dirs)
 		out = append(out, o)
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Title) < strings.ToLower(out[j].Title) })
@@ -688,7 +696,12 @@ func (c *camp) inside(in campOp, w campWorld) (map[string]any, error) {
 	if w.Stage != "" {
 		return nil, userError{text: "Wait until the world is ready."}
 	}
+	if strings.HasPrefix(in.Op, "file.") {
+		return c.fileAct(in, w)
+	}
 	switch in.Op {
+	case "world.rules":
+		return ok, c.setRules(w, in.Rules)
 	case "player":
 		return ok, c.playerAct(w, in.Player, in.Act, in.Text, in.who)
 	case "plugin.add":
@@ -715,8 +728,22 @@ func (c *camp) inside(in campOp, w campWorld) (map[string]any, error) {
 }
 
 // getInside - одна вкладка страницы мира.
-func (c *camp) getInside(sp space, w campWorld, tab string) (map[string]any, error) {
+func (c *camp) getInside(sp space, w campWorld, tab, file string) (map[string]any, error) {
 	switch tab {
+	case "rules":
+		return c.rules(w)
+	case "files", "file":
+		if file == "" {
+			file = "/"
+		}
+		file, err := goodPath(file)
+		if err != nil {
+			return nil, err
+		}
+		if tab == "file" {
+			return c.openFile(w, file)
+		}
+		return c.files(w, file)
 	case "players":
 		list, err := c.players(sp, w)
 		return map[string]any{"players": list}, err

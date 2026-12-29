@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -362,6 +363,8 @@ func inside(t *testing.T, x tester, s *server, id string, w campWorld, files fun
 		}
 	}
 
+	filesTab(t, x, s, id, w, fs)
+
 	// карта: прежняя остаётся рядом и возвращается
 	s.camp.p.write(w.Panel, "/world/level.dat", "OLD")
 	s.camp.p.write(w.Panel, "/world_nether/level.dat", "OLDN")
@@ -449,4 +452,108 @@ func inside(t *testing.T, x tester, s *server, id string, w campWorld, files fun
 	}
 	x.op(`{"op":"world.start","id":"` + id + `"}`)
 	eventually("on", func() bool { return files(w.Panel)["state"] == "running" })
+}
+
+func TestFileRules(t *testing.T) {
+	for p, want := range map[string]bool{"/": true, "/plugins/a.yml": true, "/мир/б.txt": true, "": false, "a": false, "/../etc": false, "/a/../b": false, "/a//b": false, "/a/": false, `/a\b`: false, "/a\nb": false} {
+		if _, err := goodPath(p); (err == nil) != want {
+			t.Error("path", p)
+		}
+	}
+	for n, want := range map[string]bool{"config.yml": true, ".env": true, "": false, "..": false, "a/b": false, "a:b": false} {
+		if _, err := goodFileName(n); (err == nil) != want {
+			t.Error("name", n)
+		}
+	}
+	dirs := []string{"Essentials", "bStats", "LuckPerms", "World"}
+	for in, want := range map[[2]string]string{{"EssentialsX", "EssentialsX-2.21.jar"}: "Essentials", {"LuckPerms", "x.jar"}: "LuckPerms", {"WorldEdit", "worldedit-7.jar"}: "World", {"Vault", "Vault.jar"}: ""} {
+		if got := settingsDir(in[0], in[1], dirs); got != want {
+			t.Error(in, got)
+		}
+	}
+}
+
+// files на настоящей панели: список, правка, спор двух правок, папки, ссылки, правила мира.
+func filesTab(t *testing.T, x tester, s *server, id string, w campWorld, fs func() map[string]any) {
+	get := func(tab, p string) string {
+		_, b := x.do("GET", "/admin/world?"+url.Values{"id": {id}, "tab": {tab}, "path": {p}}.Encode(), "boss", "")
+		return b
+	}
+	op := func(m map[string]any) (int, map[string]any) {
+		m["id"] = id
+		in, _ := json.Marshal(m)
+		c, b := x.do("POST", "/admin/camp", "boss", string(in))
+		out := map[string]any{}
+		json.Unmarshal([]byte(b), &out)
+		return c, out
+	}
+	must := func(want int, m map[string]any) map[string]any {
+		t.Helper()
+		c, out := op(m)
+		if c != want {
+			t.Errorf("%v: %d %v", m, c, out)
+		}
+		return out
+	}
+	if c, _ := x.do("GET", "/admin/world?tab=files&id="+id, "anna", ""); c != 403 {
+		t.Error("files for everybody", c)
+	}
+	s.camp.p.write(w.Panel, "/plugins/Ess/config.yml", "a: 1\nимя: Лагерь\n")
+	if b := get("files", "/"); !strings.Contains(b, `"name":"plugins","dir":true`) || !strings.Contains(b, `"name":"server.jar","dir":false`) || strings.Index(b, `"plugins"`) > strings.Index(b, `"eula.txt"`) {
+		t.Error(b)
+	}
+	if b := get("files", "/../etc"); !strings.Contains(b, "error") {
+		t.Error(b)
+	}
+	var f struct{ Text, Mark, Error string }
+	json.Unmarshal([]byte(get("file", "/plugins/Ess/config.yml")), &f)
+	if f.Text != "a: 1\nимя: Лагерь\n" || f.Mark == "" {
+		t.Error(f)
+	}
+	if b := get("file", "/server.jar"); !strings.Contains(b, "isn't text") {
+		t.Error(b)
+	}
+	out := must(200, map[string]any{"op": "file.save", "path": "/plugins/Ess/config.yml", "text": "a: 2\n", "act": f.Mark})
+	if fs()["/plugins/Ess/config.yml"] != "a: 2\n" {
+		t.Error("not saved")
+	}
+	must(422, map[string]any{"op": "file.save", "path": "/plugins/Ess/config.yml", "text": "a: 3\n", "act": f.Mark}) // на сервере уже другое
+	must(200, map[string]any{"op": "file.save", "path": "/plugins/Ess/config.yml", "text": "", "act": out["mark"]})
+	must(422, map[string]any{"op": "file.save", "path": "/plugins/Ess/config.yml", "text": "new"}) // новый поверх старого
+	must(200, map[string]any{"op": "file.save", "path": "/plugins/Ess/new.txt", "text": ""})
+	must(200, map[string]any{"op": "file.folder", "path": "/plugins/Мои"})
+	must(422, map[string]any{"op": "file.folder", "path": "/plugins/Мои"})
+	must(200, map[string]any{"op": "file.rename", "path": "/plugins/Ess/new.txt", "text": "old.txt"})
+	must(422, map[string]any{"op": "file.rename", "path": "/plugins/Ess/old.txt", "text": "config.yml"})
+	must(422, map[string]any{"op": "file.rename", "path": "/plugins/Ess/old.txt", "text": "../../x"})
+	must(200, map[string]any{"op": "file.remove", "path": "/plugins/Ess/old.txt"})
+	must(422, map[string]any{"op": "file.remove", "path": "/plugins/Ess/old.txt"})
+	must(422, map[string]any{"op": "file.remove", "path": "/"})
+	if fs()["/plugins/Ess/old.txt"] != nil || fs()["/plugins/Ess/config.yml"] == nil {
+		t.Error("removed the wrong file")
+	}
+	if u, _ := must(200, map[string]any{"op": "file.link", "path": "/plugins/Ess/config.yml"})["url"].(string); !strings.Contains(u, "/download/file?token=") {
+		t.Error(u)
+	}
+	if u, _ := must(200, map[string]any{"op": "file.upload", "path": "/plugins/Мои"})["url"].(string); !strings.Contains(u, "&directory=%2Fplugins%2F") {
+		t.Error(u)
+	}
+	// мир включён: его папку не трогаем, датапаки можно
+	must(422, map[string]any{"op": "file.remove", "path": "/world"})
+	s.camp.p.write(w.Panel, "/world/datapacks/a.txt", "x")
+	must(200, map[string]any{"op": "file.remove", "path": "/world/datapacks/a.txt"})
+
+	// server.properties: пиратский вход включить нельзя, правила меняются по одному
+	json.Unmarshal([]byte(get("file", "/server.properties")), &f)
+	must(422, map[string]any{"op": "file.save", "path": "/server.properties", "text": strings.Replace(f.Text, "online-mode=true", "online-mode=false", 1), "act": f.Mark})
+	if b := get("rules", ""); !strings.Contains(b, `"difficulty":"hard"`) || strings.Contains(b, "online-mode") {
+		t.Error(b)
+	}
+	must(200, map[string]any{"op": "world.rules", "rules": map[string]string{"difficulty": "easy"}})
+	must(422, map[string]any{"op": "world.rules", "rules": map[string]string{"online-mode": "false"}})
+	must(422, map[string]any{"op": "world.rules", "rules": map[string]string{"max-players": "9999"}})
+	if p := fs()["/server.properties"].(string); !strings.Contains(p, "difficulty=easy") || !strings.Contains(p, "online-mode=true") {
+		t.Error(p)
+	}
+	s.camp.p.rm(w.Panel, "/", "plugins")
 }

@@ -637,22 +637,24 @@ func (c *camp) room(uuid string) error {
 /* ---- правки хозяина ---- */
 
 type campOp struct {
-	Op         string    `json:"op"`
-	ID         string    `json:"id"`    // мир
-	Space      string    `json:"space"` // пространство
-	Name       *string   `json:"name"`
-	Color      *int      `json:"color"`
-	All        *bool     `json:"all"`
-	Members    *[]string `json:"members"`
-	Guard      *bool     `json:"guard"`
-	Memory     int       `json:"memory"`
-	Mode       string    `json:"mode"`
-	Difficulty string    `json:"difficulty"`
-	Server     string    `json:"server"`
-	Panel      string    `json:"panel"`
-	Text       string    `json:"text"`
-	Player     string    `json:"player"`
-	Act        string    `json:"act"`
+	Op         string            `json:"op"`
+	ID         string            `json:"id"`    // мир
+	Space      string            `json:"space"` // пространство
+	Name       *string           `json:"name"`
+	Color      *int              `json:"color"`
+	All        *bool             `json:"all"`
+	Members    *[]string         `json:"members"`
+	Guard      *bool             `json:"guard"`
+	Memory     int               `json:"memory"`
+	Mode       string            `json:"mode"`
+	Difficulty string            `json:"difficulty"`
+	Server     string            `json:"server"`
+	Panel      string            `json:"panel"`
+	Text       string            `json:"text"`
+	Player     string            `json:"player"`
+	Act        string            `json:"act"`
+	Path       string            `json:"path"` // файл или папка на сервере
+	Rules      map[string]string `json:"rules"`
 
 	who string
 }
@@ -693,7 +695,7 @@ var (
 
 func (s *server) postCamp(w http.ResponseWriter, r *http.Request, who string) {
 	var in campOp
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<18)).Decode(&in) != nil {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&in) != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -702,7 +704,7 @@ func (s *server) postCamp(w http.ResponseWriter, r *http.Request, who string) {
 	var ue userError
 	switch {
 	case err == nil:
-		log.Printf("%s: %s %s %s", who, in.Op, in.Space, in.ID)
+		log.Printf("%s: %s %s %s %s", who, in.Op, in.Space, in.ID, in.Path)
 		sendJSON(w, http.StatusOK, out)
 	case errors.As(err, &ue):
 		sendJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": ue.text})
@@ -1080,9 +1082,14 @@ func (s *server) getWorld(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	if tab := r.URL.Query().Get("tab"); tab != "" {
-		in, err := c.getInside(*sp, *cw, tab)
+		in, err := c.getInside(*sp, *cw, tab, r.URL.Query().Get("path"))
 		if err != nil {
-			in = map[string]any{"error": panelSays(err)}
+			var ue userError
+			if errors.As(err, &ue) {
+				in = map[string]any{"error": ue.text}
+			} else {
+				in = map[string]any{"error": panelSays(err)}
+			}
 		}
 		sendJSON(w, http.StatusOK, in)
 		return

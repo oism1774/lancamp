@@ -182,7 +182,7 @@ func main() {
 			time.Sleep(4 * time.Second)
 			s := load(in.UUID)
 			mu.Lock()
-			s.files["/server.properties"] = "motd=A Minecraft Server\nonline-mode=true\n"
+			s.files["/server.properties"] = "motd=A Minecraft Server\nonline-mode=true\npvp=true\nallow-flight=false\ngamemode=survival\nforce-gamemode=false\nmax-players=20\nview-distance=10\nsimulation-distance=10\nspawn-protection=16\nenable-command-block=false\n"
 			s.files["/server.jar"] = "x"
 			mu.Unlock()
 			call("POST", "/servers/"+in.UUID+"/install", map[string]any{"successful": os.Getenv("FAIL") == "", "reinstall": false}, nil)
@@ -377,6 +377,18 @@ func main() {
 		}
 		w.WriteHeader(204)
 	}))
+	mux.HandleFunc("GET /download/file", func(w http.ResponseWriter, r *http.Request) {
+		part := strings.Split(r.URL.Query().Get("token"), ".")
+		b, _ := base64.RawURLEncoding.DecodeString(part[1])
+		var c struct {
+			ID   string `json:"server_uuid"`
+			File string `json:"file_path"`
+		}
+		json.Unmarshal(b, &c)
+		mu.Lock()
+		defer mu.Unlock()
+		io.WriteString(w, all[c.ID].files[path.Join("/", c.File)])
+	})
 	mux.HandleFunc("POST /upload/file", func(w http.ResponseWriter, r *http.Request) {
 		part := strings.Split(r.URL.Query().Get("token"), ".")
 		b, _ := base64.RawURLEncoding.DecodeString(part[1])

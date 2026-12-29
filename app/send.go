@@ -26,7 +26,7 @@ var partSize int64 = 60 << 20
 
 type sending struct {
 	World string `json:"world"`
-	Kind  string `json:"kind"`  // map или plugin
+	Kind  string `json:"kind"`  // map, plugin или file
 	Stage string `json:"stage"` // read, pack, send, apply; пусто - ничего не идёт
 	Done  int64  `json:"done"`
 	Total int64  `json:"total"`
@@ -44,6 +44,7 @@ func (a *app) sendStep(f func(s *sending)) { a.mu.Lock(); f(&a.sent); a.mu.Unloc
 
 var (
 	worldID    = regexp.MustCompile(`^[0-9a-f]{4,32}$`)
+	fileName   = regexp.MustCompile(`^[^/\\:*?"<>|\x00-\x1f]{1,120}$`)
 	pluginName = regexp.MustCompile(`^[^/\\:*?"<>|\x00-\x1f]{1,150}\.(?i:jar)$`)
 )
 
@@ -51,11 +52,16 @@ var (
 func (a *app) receive(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	id, kind, name := q.Get("id"), q.Get("kind"), q.Get("name")
-	if !worldID.MatchString(id) || (kind != "map" && kind != "plugin") {
+	if !worldID.MatchString(id) || (kind != "map" && kind != "plugin" && kind != "file") {
 		return errors.New("Something went wrong. Try again.")
 	}
 	limit := int64(maxMap)
-	if kind == "plugin" {
+	if kind == "file" {
+		limit = 95 << 20
+		if !fileName.MatchString(name) || !strings.HasPrefix(q.Get("dir"), "/") {
+			return errors.New("The server can't take a file with this name. Rename it first.")
+		}
+	} else if kind == "plugin" {
 		limit = 95 << 20
 		if !pluginName.MatchString(name) {
 			return errors.New("A plugin is a .jar file.")
@@ -96,9 +102,12 @@ func (a *app) receive(w http.ResponseWriter, r *http.Request) error {
 	go func() {
 		defer os.RemoveAll(dir)
 		var err error
-		if kind == "plugin" {
-			err = a.sendFile(id, "plugin", file, name)
-		} else {
+		switch kind {
+		case "plugin":
+			err = a.sendFile(id, map[string]string{"op": "upload", "text": "plugin"}, file, name)
+		case "file":
+			err = a.sendFile(id, map[string]string{"op": "file.upload", "path": q.Get("dir")}, file, name)
+		default:
 			err = a.sendMap(id, dir, file)
 		}
 		a.sendStep(func(s *sending) {
@@ -111,8 +120,9 @@ func (a *app) receive(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (a *app) campDo(op, id, text string) (map[string]any, error) {
-	body, _ := json.Marshal(map[string]string{"op": op, "id": id, "text": text})
+func (a *app) campDo(id string, in map[string]string) (map[string]any, error) {
+	in["id"] = id
+	body, _ := json.Marshal(in)
 	data, err := adminCall(a.kit, http.MethodPost, "/admin/camp", body)
 	if err != nil {
 		return nil, err
@@ -126,7 +136,7 @@ var workPause = time.Second
 
 // mapWork просит службу сделать шаг и ждёт, пока он закончится.
 func (a *app) mapWork(op, id, text string) error {
-	if _, err := a.campDo(op, id, text); err != nil {
+	if _, err := a.campDo(id, map[string]string{"op": op, "text": text}); err != nil {
 		return err
 	}
 	fails := 0
@@ -172,7 +182,7 @@ func (a *app) sendMap(id, dir, file string) error {
 	}
 	for _, p := range parts {
 		name := filepath.Base(p)
-		if err := a.sendFile(id, "map", p, name); err != nil {
+		if err := a.sendFile(id, map[string]string{"op": "upload", "text": "map"}, p, name); err != nil {
 			return err
 		}
 		if err := a.mapWork("map.unpack", id, name); err != nil {
@@ -192,7 +202,7 @@ type counter struct {
 func (c counter) Read(b []byte) (int, error) { n, err := c.r.Read(b); c.f(int64(n)); return n, err }
 
 // sendFile отправляет файл на машину. Сорвалось - пробует ещё дважды.
-func (a *app) sendFile(id, kind, file, name string) error {
+func (a *app) sendFile(id string, ask map[string]string, file, name string) error {
 	info, err := os.Stat(file)
 	if err != nil {
 		return err
@@ -207,7 +217,7 @@ func (a *app) sendFile(id, kind, file, name string) error {
 		if try > 0 {
 			time.Sleep(3 * workPause)
 		}
-		out, err := a.campDo("upload", id, kind)
+		out, err := a.campDo(id, ask)
 		if err != nil {
 			return err
 		}
@@ -261,6 +271,71 @@ func (a *app) post(link, file, name string) (bool, error) {
 	}
 	return false, nil
 }
+
+// takeFile скачивает файл с сервера в загрузки и отдаёт имя, под которым он там лёг.
+func (a *app) takeFile(id, from string) (string, error) {
+	if !worldID.MatchString(id) || !strings.HasPrefix(from, "/") {
+		return "", errors.New("Something went wrong. Try again.")
+	}
+	out, err := a.campDo(id, map[string]string{"op": "file.link", "path": from})
+	if err != nil {
+		return "", err
+	}
+	link, _ := out["url"].(string)
+	if !strings.HasPrefix(link, "https://") && !strings.HasPrefix(linkURL, "http://127.0.0.1") {
+		return "", errors.New("Something went wrong. Try again.")
+	}
+	dir := ""
+	for _, d := range downloadDirs() {
+		if info, err := os.Stat(d); err == nil && info.IsDir() {
+			dir = d
+			break
+		}
+	}
+	if dir == "" {
+		return "", errors.New("Can't find your Downloads folder.")
+	}
+	resp, err := (&http.Client{Timeout: time.Hour}).Get(link)
+	if err != nil {
+		return "", errors.New("The file didn't download. Check your internet and try again.")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", errors.New("The file didn't download. Check your internet and try again.")
+	}
+	// Имя с Linux может не подойти Windows, а путь из него собрать нельзя.
+	name := strings.TrimRight(regexp.MustCompile(`[/\\:*?"<>|\x00-\x1f]`).ReplaceAllString(path.Base(from), "_"), ". ")
+	if name == "" || reservedName.MatchString(name) {
+		name = "_" + name
+	}
+	ext := path.Ext(name)
+	if ext == name { // .env и похожие: это имя, а не расширение
+		ext = ""
+	}
+	base := strings.TrimSuffix(name, ext)
+	var f *os.File
+	for i := 1; ; i++ {
+		f, err = os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, os.ErrExist) || i > 200 {
+			return "", errors.New("Can't write to your Downloads folder.")
+		}
+		name = fmt.Sprintf("%s (%d)%s", base, i, ext)
+	}
+	_, err = io.Copy(f, resp.Body)
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		os.Remove(f.Name())
+		return "", errors.New("The file didn't download. Check your internet and try again.")
+	}
+	return name, nil
+}
+
+var reservedName = regexp.MustCompile(`^(?i:con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)`)
 
 // splitMap находит карту внутри архива и перекладывает её в part-1.zip, part-2.zip...
 // Внутри папка всегда называется world, как её ни назвали в архиве. Сами данные не

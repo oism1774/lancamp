@@ -477,7 +477,7 @@ func (a *app) handler(addr, path string) http.Handler {
 			answer(w, err)
 			return
 		case "camp": // правка лагеря: ответ страница разбирает сама
-			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<18))
+			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
 			if err == nil {
 				data, err = adminCall(a.kit, http.MethodPost, "/admin/camp", data)
 			}
@@ -490,6 +490,19 @@ func (a *app) handler(addr, path string) http.Handler {
 			return
 		case "send": // своя карта или плагин
 			answer(w, a.receive(w, r))
+			return
+		case "takefile": // файл с сервера в загрузки
+			var in struct{ ID, Path string }
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			name, err := a.takeFile(in.ID, in.Path)
+			if err != nil {
+				answer(w, err)
+				return
+			}
+			writeJSON(w, map[string]string{"name": name})
 			return
 		case "pack":
 			var in struct {
@@ -626,7 +639,7 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 	case "camp", "campworld": // управление лагерем, если этот человек - админ
 		path := "/admin/camp"
 		if action == "campworld" {
-			path = "/admin/world?" + url.Values{"id": {r.URL.Query().Get("id")}, "tab": {r.URL.Query().Get("tab")}}.Encode()
+			path = "/admin/world?" + url.Values{"id": {r.URL.Query().Get("id")}, "tab": {r.URL.Query().Get("tab")}, "path": {r.URL.Query().Get("path")}}.Encode()
 		} else if r.URL.Query().Has("fresh") {
 			path += "?fresh"
 		}

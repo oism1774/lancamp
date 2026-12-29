@@ -184,6 +184,9 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 @keyframes fill { from { width: 2%; } to { width: 95%; } } @keyframes calm { from { opacity: 0; } } @keyframes hop { 0%, 60% { opacity: .25; } 30% { opacity: 1; } }
 .btn.busy { opacity: 1; color: var(--glow); } .btn.busy i { width: 6px; height: 6px; margin-left: 5px; background: var(--ember); animation: hop 1.2s steps(3) infinite; } .btn.busy i:nth-of-type(2) { animation-delay: .2s; } .btn.busy i:nth-of-type(3) { animation-delay: .4s; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; } .tags .state { font-size: 19px; } .going { display: flex; flex-direction: column; gap: 10px; } .note { box-shadow: inset 0 0 0 2px var(--ember); }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; font-size: 21px; } .crumbs button { border: 0; padding: 4px 2px; background: none; color: var(--glow); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; } .crumbs > * { overflow-wrap: anywhere; } .crumbs span { color: var(--dim); }
+.card.flist { gap: 0; padding: 6px 16px; } .flist .frow { padding: 10px 0; } .flist > .frow:first-child, .flist > :first-child .frow { border-top: 0; } .frow small { flex: none; font: 18px/1.2 var(--text); color: var(--dim); } .frow .open { display: flex; align-items: center; gap: 10px; } .frow .open b { overflow-wrap: anywhere; } .frow .open svg { width: 22px; height: 22px; flex: none; color: var(--ember); } .frow .btn { min-height: 38px; } .fmore { padding: 4px 0 14px; } .flist .why { padding: 4px 0 14px; }
+.editor { width: 100%; height: max(260px, calc(var(--h, 760px) - 420px)); resize: vertical; border: 0; padding: 14px; background: #08081a; color: var(--paper); font: 20px/1.3 var(--text); tab-size: 2; box-shadow: inset 0 0 0 2px #55588c; scrollbar-color: #4b4380 #08081a; user-select: text; }
 
 /* каталог Modrinth */
 .tabs { flex: none; padding: 14px 24px 0; display: flex; gap: 12px; flex-wrap: wrap; } .pick button { padding: 0 14px; } .pick.three { grid-template-columns: repeat(3, auto); } .pick.four { grid-template-columns: repeat(4, auto); }
@@ -447,6 +450,7 @@ const art = {
   wmax: ["#######", "#.....#", "#.....#", "#.....#", "#.....#", "#.....#", "#######"],
   wback: ["..#####", "..#...#", "#####.#", "#...#.#", "#...###", "#...#..", "#####.."],
   wclose: ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"],
+  folder: ["###....", "#######", "#.....#", "#.....#", "#.....#", "#.....#", "#######"],
   back: ["...#...", "..##...", ".######", "#######", ".######", "..##...", "...#..."],
   tent: ["....#....", "...###...", "...###...", "..##.##..", "..##.##..", ".##...##.", ".##...##.", "##.....##"],
   minus: ["......", "......", "......", "######", "......", "......", "......"],
@@ -480,7 +484,7 @@ let scale = 1, auto = 1, lens = {};
 function resize() {
   auto = Math.min(Math.max(Math.min(innerWidth / 900, innerHeight / 620), 1), 1.75); const most = Math.max(1, Math.min(innerWidth / 800, innerHeight / 540));
   scale = Math.round(Math.max(.8, Math.min(auto * (conf.size || 100) / 100, most)) * 100) / 100;
-  document.body.style.zoom = scale; document.body.style.height = innerHeight / scale + "px";
+  document.body.style.zoom = scale; document.body.style.height = innerHeight / scale + "px"; document.body.style.setProperty("--h", innerHeight / scale + "px");
   document.body.classList.toggle("low", innerHeight / scale < 700); document.body.classList.toggle("slim", innerWidth / scale < 900);
   $("bigger").disabled = (conf.size || 100) >= 150 || auto * (conf.size || 100) / 100 >= most; // крупнее уже не поместится
   layout();
@@ -848,7 +852,7 @@ const choose = (list, now, act, wide) => { // список: [значение, �
   p.append(...list.map(([v, name]) => { const b = el("button", "px", name); b.setAttribute("aria-pressed", v === now); b.onclick = () => act(v); return b; })); return p;
 };
 const labeled = (name, ...kids) => el("div", "lab", el("div", "cap", t(name)), ...kids);
-const typing = () => { const a = document.activeElement; return a && $("edit").contains(a) && (a.tagName === "INPUT" || a.tagName === "SELECT"); };
+const typing = () => { const a = document.activeElement; return a && $("edit").contains(a) && ["INPUT", "SELECT", "TEXTAREA"].includes(a.tagName); };
 
 async function loadAdmin(fresh) {
   if (state.screen !== "ready") return;
@@ -860,11 +864,11 @@ async function loadAdmin(fresh) {
 }
 async function loadDetail() {
   if (spot.page !== "world") return;
-  const { id, tab: sub } = spot, w = worldNow(); if (!w || w.stage && sub) return;
-  let d; try { d = await (await fetch("campworld?" + new URLSearchParams({ id, tab: sub === "settings" ? "" : sub || "" }))).json(); } catch { return; }
-  if (spot.id !== id || spot.tab !== sub) return;
-  if (d.error) { if (!detail) { campError = d.error; drawCamp(true); } return; }
-  detail = { id, tab: sub, ...d }; drawLog(); if (!held && !typing()) drawCamp();
+  const { id, tab: sub } = spot, at = placeOf(spot), w = worldNow(); if (!w || w.stage && sub) return;
+  let d; try { d = await (await fetch("campworld?" + new URLSearchParams({ id, tab: sub === "settings" ? "rules" : spot.file ? "file" : sub || "", path: at }))).json(); } catch { return; }
+  if (spot.id !== id || spot.tab !== sub || placeOf(spot) !== at) return;
+  if (d.error) { if (!detail) { campError = d.error; detail = { id, tab: sub, at, failed: true }; drawCamp(true); } return; }
+  detail = { id, tab: sub, at, ...d }; drawLog(); if (!held && !typing()) drawCamp();
 }
 let beat = 0;
 setInterval(() => {
@@ -872,6 +876,7 @@ setInterval(() => {
   beat++; loadAdmin();
   if (spot.page === "world" && (!spot.tab || spot.tab === "players" && beat % 2 || spot.tab === "map" && detail && detail.work && detail.work.stage)) loadDetail();
 }, 4000);
+const placeOf = s => s.file || s.dir || (s.tab === "files" ? "/" : ""); // папка или файл, где сейчас стоим
 const worldNow = () => camp && camp.spaces.flatMap(s => s.worlds).find(w => w.id === spot.id);
 
 // op отправляет одну правку. Ответ с ошибкой показываем сверху, список перечитываем в любом случае.
@@ -883,6 +888,7 @@ async function op(b, data, done) {
   if (!r.error && done) done(r);
   await loadAdmin(true); if (!r.error) refresh();
   if (r.error || !typing()) drawCamp(true);
+  if (r.error) $("edit").scrollTop = 0; // ошибка пишется сверху
   return r;
 }
 
@@ -892,21 +898,25 @@ const dirty = () => Object.keys(dirt).length > 0, val = (k, was) => k in dirt ? 
 function put(k, v, was, redraw) { if (JSON.stringify(v) === JSON.stringify(was)) delete dirt[k]; else dirt[k] = v; waiting = null; if (redraw) drawCamp(true); else drawSave(); }
 function walk(to, sure) {
   if (dirty() && !sure) { waiting = to; return drawSave(); }
-  dirt = {}; waiting = null; asking = ""; spot = to; campError = ""; detail = null; drawCamp(true); $("edit").scrollTop = 0; if (to.page === "world") loadDetail();
+  dirt = {}; waiting = null; asking = ""; editor = filer = null; spot = to; campError = ""; detail = null; drawCamp(true); $("edit").scrollTop = 0; if (to.page === "world") loadDetail();
 }
-const homeOf = { space: () => ({ page: "list" }), new: () => ({ page: "space", space: spot.space }), add: () => ({ page: "space", space: spot.space }), world: () => ({ page: "space", space: spot.space }) };
+const homeOf = { space: () => ({ page: "list" }), new: () => ({ page: "space", space: spot.space }), add: () => ({ page: "space", space: spot.space }), world: () => spot.file ? { ...spot, file: "" } : spot.dir && spot.dir !== "/" ? { ...spot, dir: upOf(spot.dir) } : { page: "space", space: spot.space } };
+const upOf = p => p.replace(/\/[^/]*$/, "") || "/", inDir = (dir, name) => (dir === "/" ? "" : dir) + "/" + name;
 const goBack = () => walk(homeOf[spot.page]());
 async function save(b) {
-  const { memory, ...rest } = dirt, to = waiting, id = spot.id; let r = {};
+  if (spot.file) return saveFile(b);
+  const { memory, ...rest } = dirt, rules = {}, to = waiting, id = spot.id; let r = {};
+  for (const k of Object.keys(rest)) if (k.startsWith("rule:")) { rules[k.slice(5)] = rest[k]; delete rest[k]; }
   if (Object.keys(rest).length) r = await op(b, spot.page === "space" ? { op: "space.set", space: spot.space, ...rest } : { op: "world.set", id, ...rest });
   if (!r.error && memory) r = await op(b, { op: "world.size", id, memory });
+  if (!r.error && Object.keys(rules).length) { r = await op(b, { op: "world.rules", id, rules }); if (!r.error) { stale[id] = 1; if (detail && detail.rules) Object.assign(detail.rules, rules); } }
   if (r.error) return;
   if (rest.space) spot.space = rest.space;
-  dirt = {}; waiting = null; toast(t(memory ? "Saved. Restart the world when nobody plays." : "Saved."));
+  dirt = {}; waiting = null; toast(t(memory || Object.keys(rules).length ? "Saved. Restart the world when nobody plays." : "Saved."));
   if (to) walk(to, true); else drawCamp(true);
 }
 function drawSave() {
-  const bar = $("keep"), inside = part === "spaces" && camp, page = inside ? spot.page : "", mine = page === "space" || page === "world" && spot.tab === "settings";
+  const bar = $("keep"), inside = part === "spaces" && camp, page = inside ? spot.page : "", mine = page === "space" || page === "world" && (spot.tab === "settings" || !!spot.file);
   bar.hidden = !mine && page !== "new" && page !== "add"; if (bar.hidden) return;
   bar.classList.toggle("ask", !!waiting);
   if (!mine) return bar.replaceChildren(el("div", "grow"), button("CANCEL", "", goBack), page === "new" ? button("CREATE THE WORLD", "go", createWorld) : button("ADD", "go", addWorld));
@@ -978,14 +988,14 @@ function power(w) {
   const b = button(w.state === "stopping" ? "Turning off" : w.state === "starting" ? "Turning on" : "WAIT…", "", () => {}); b.disabled = true; b.classList.add("busy"); b.append(el("i", ""), el("i", ""), el("i", "")); return b;
 }
 
-const SUBS = [["", "Overview"], ["players", "Players"], ["plugins", "Plugins"], ["map", "Map"], ["settings", "Settings"]];
+const SUBS = [["", "Overview"], ["players", "Players"], ["plugins", "Plugins"], ["map", "Map"], ["files", "Files"], ["settings", "Settings"]];
 function drawHead(sp, w) {
   const inside = part === "spaces" && camp && spot.page !== "list" && sp, head = $("ahead"), b = button("BACK", "back", goBack); b.prepend(icon("back"));
   const cap = w || spot.page === "new" || spot.page === "add" ? sp && sp.name : t("SPACE"), title = w ? w.name : spot.page === "new" ? t("New world") : spot.page === "add" ? t("A server that already runs") : sp && sp.name;
   $("strip").replaceChildren(w ? moveStrip(w) : "");
   $("parts").hidden = !!inside; $("subs").hidden = !w || !!w.stage || !w.linked;
   head.replaceChildren(...inside ? [b, el("div", "grow", el("div", "cap", cap), el("h1", "", title)), ...w ? [stateTag(w), power(w)] : []] : [el("div", "", el("div", "cap", t("FOR THE CAMP'S ADMIN")), el("h1", "", t("Manage the camp")))]);
-  if (!$("subs").hidden) $("subs").replaceChildren(...SUBS.map(([v, n]) => { const c = el("button", "chip px", t(n)); c.setAttribute("aria-pressed", (spot.tab || "") === v); c.onclick = () => (spot.tab || "") !== v && walk({ ...spot, tab: v }); return c; }));
+  if (!$("subs").hidden) $("subs").replaceChildren(...SUBS.map(([v, n]) => { const c = el("button", "chip px", t(n)); c.setAttribute("aria-pressed", (spot.tab || "") === v); c.onclick = () => ((spot.tab || "") !== v || v === "files") && walk({ page: "world", space: spot.space, id: spot.id, tab: v }); return c; }));
 }
 function drawCamp(force) {
   if (part !== "spaces") { drawHead(); return drawSave(); }
@@ -993,7 +1003,7 @@ function drawCamp(force) {
   const key = JSON.stringify([camp, spot, String(campError), detail && { ...detail, console: 0 }, lang, asking, file, moving]);
   if (key === drawn && !force) return;
   drawn = key;
-  const top = $("edit").scrollTop, log = $("edit").querySelector(".log"), low = !log || log.scrollTop + log.clientHeight > log.scrollHeight - 30, was = log && log.scrollTop;
+  const top = $("edit").scrollTop, log = $("edit").querySelector(".log"), low = !log || log.scrollTop + log.clientHeight > log.scrollHeight - 30, was = log && log.scrollTop, ed = $("edit").querySelector(".editor"), edTop = ed && ed.scrollTop;
   const kids = [];
   if (campError) kids.push(el("div", "err px", String(campError)));
   if (camp && camp.panel) kids.push(el("div", "err px", t(camp.panel)));
@@ -1003,6 +1013,7 @@ function drawCamp(force) {
   kids.push(...!camp ? [] : page === "world" ? worldPage(sp, w) : page === "new" ? newPage() : page === "add" ? addPage() : page === "space" ? spacePage(sp) : listPage());
   drawHead(known && sp, known && w); $("edit").replaceChildren(...kids); $("edit").scrollTop = top; drawSave();
   drawLog(); const now = $("edit").querySelector(".log"); if (now) now.scrollTop = low ? now.scrollHeight : was;
+  if (ed && ed.isConnected) ed.scrollTop = edTop;
 }
 
 function listPage() {
@@ -1101,8 +1112,8 @@ function worldPage(s, w) {
     return w.error ? [card, logCard(w), removeCard(s, w)] : [card];
   }
   if (!w.linked) return [el("div", "card px", el("p", "dim", t(w.panel && w.state !== "gone" ? "Can't see this server in Pelican right now." : w.state === "gone" ? "Somebody deleted this server in Pelican." : "This server isn't in your Pelican, so here you can only show it to friends.")), el("div", "addr px", w.server)), removeCard(s, w)];
-  const d = detail && detail.id === w.id && (detail.tab || "") === (spot.tab || "") ? detail : null;
-  return { players: playersPage, plugins: pluginsPage, map: mapPage, settings: settingsPage }[spot.tab]?.(s, w, d) || overPage(s, w, d);
+  const d = detail && detail.id === w.id && (detail.tab || "") === (spot.tab || "") && detail.at === placeOf(spot) ? detail : null;
+  return { players: playersPage, plugins: pluginsPage, map: mapPage, files: spot.file ? filePage : filesPage, settings: settingsPage }[spot.tab]?.(s, w, d) || overPage(s, w, d);
 }
 function overPage(s, w, d) {
   const last = d && d.backups.find(b => b.ready), tile = (cap, big, small) => el("div", "tile px", el("div", "cap", t(cap)), el("b", "", big), el("p", "", small)), on = w.state === "running";
@@ -1114,12 +1125,31 @@ function overPage(s, w, d) {
 let stale = {}; // миры, где поменяли плагины и ещё не перезапустили
 const restart = (w, cls) => moving[w.id] ? "" : button("RESTART", cls || "", () => turn(w, "again"));
 
-function settingsPage(s, w) {
+const staleNote = w => stale[w.id] && w.state === "running" ? el("div", "card px note", el("div", "set", el("div", "", t("The changes start working after a restart")), restart(w, "go"))) : "";
+
+/* Правила мира из server.properties. Показываем только то, что есть в этой версии игры. */
+const RULES = [["pvp", "Players can hurt each other"], ["allow-flight", "Don't kick for flying", "Needed for some mods and plugins."], ["enable-command-block", "Command blocks work"], ["force-gamemode", "Put everyone back into the world's mode when they enter"]];
+const NUMBERS = [["max-players", "Players at once", [5, 10, 20, 40]], ["view-distance", "How far the world is visible, chunks", [6, 8, 10, 12, 16]], ["simulation-distance", "How far the world lives, chunks", [4, 6, 8, 10]], ["spawn-protection", "Protected blocks around the spawn", [0, 8, 16, 32]]];
+function rulesCard(d) {
+  if (!d) return el("p", "dim", t("Loading…"));
+  const all = d.rules || {}; if (!Object.keys(all).length) return "";
+  const has = k => k in all, now = k => val("rule:" + k, all[k]), set = k => v => put("rule:" + k, String(v), all[k], true), out = [el("div", "cap", t("RULES OF THE WORLD"))];
+  if (has("gamemode")) out.push(labeled("MODE", choose([["survival", "SURVIVAL"], ["creative", "CREATIVE"], ["adventure", "ADVENTURE"], ["spectator", "SPECTATOR"]].map(([v, n]) => [v, t(n)]), now("gamemode"), set("gamemode"))));
+  if (has("difficulty")) out.push(labeled("DIFFICULTY", choose(HARD.map(([v, n]) => [v, t(n)]), now("difficulty"), set("difficulty"))));
+  for (const [k, name, more] of RULES) if (has(k)) out.push(el("div", "set", el("div", "", t(name), more ? el("p", "", t(more)) : ""), toggle(now(k) === "true", t(name), set(k))));
+  for (const [k, name, list] of NUMBERS) if (has(k)) {
+    const nums = [...new Set([...list, +all[k]])].sort((a, b) => a - b);
+    out.push(el("div", "set", el("div", "", t(name)), el("div", "chips", ...nums.map(n => { const b = el("button", "chip px", String(n)); b.setAttribute("aria-pressed", String(n) === now(k)); b.onclick = () => set(k)(n); return b; }))));
+  }
+  return el("div", "card px", ...out, el("p", "dim", t("Works after a restart.")));
+}
+
+function settingsPage(s, w, d) {
   const home = val("space", s.id), guard = val("guard", w.guard);
-  return [labeled("NAME", input(val("name", w.name), 40, t("Name"), v => put("name", v, w.name))),
+  return [labeled("NAME", input(val("name", w.name), 40, t("Name"), v => put("name", v, w.name))), staleNote(w),
     labeled("SIZE", sizePick(val("memory", w.limit), m => put("memory", m, w.limit, true)), el("p", "dim", t("Works after a restart."))),
     el("div", "card px", el("div", "set", el("div", "", t("Let in only people of this space"), el("p", "", t(guard ? "LANCamp keeps the whitelist by itself. Names you added on the server by hand stay." : "Off: the whitelist lives on the server, you change it by hand."))), toggle(guard, t("Let in only people of this space"), v => put("guard", v, w.guard, true))),
-      el("div", "set", el("div", "", t("Address")), el("div", "addr px", w.server))),
+      el("div", "set", el("div", "", t("Address")), el("div", "addr px", w.server))), rulesCard(d),
     camp.spaces.length < 2 ? "" : labeled("SPACE", el("div", "chips", ...camp.spaces.map(x => { const b = el("button", "chip px", x.name); b.setAttribute("aria-pressed", x.id === home); b.onclick = () => put("space", x.id, s.id, true); return b; }))),
     removeCard(s, w)];
 }
@@ -1171,10 +1201,10 @@ function playersPage(s, w, d) {
 /* ---- свои файлы: карта и плагины ---- */
 let file = null; // что сейчас отправляется или выбрано: { id, kind, stage, done, total, error, pick }
 const pickFile = (accept, done) => { const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.onchange = () => i.files[0] && done(i.files[0]); i.click(); };
-async function sendFile(w, kind, f) {
+async function sendFile(w, kind, f, dir) {
   file = { id: w.id, kind, name: f.name, stage: "read", done: 0, total: 0 }; drawCamp(true);
   const failed = e => { file = { id: w.id, kind, error: e }; drawCamp(true); };
-  let r; try { r = await (await fetch("send?" + new URLSearchParams({ id: w.id, kind, name: f.name }), { method: "POST", body: f })).json(); } catch { r = { error: t("Something went wrong. Try again.") }; }
+  let r; try { r = await (await fetch("send?" + new URLSearchParams({ id: w.id, kind, name: f.name, dir: dir || "" }), { method: "POST", body: f })).json(); } catch { r = { error: t("Something went wrong. Try again.") }; }
   if (r.error) return failed(r.error);
   follow(w.id, kind);
 }
@@ -1183,7 +1213,7 @@ async function follow(id, kind) {
     let s; try { s = await (await fetch("sending")).json(); } catch { s = null; }
     if (s && !s.stage) {
       file = s.error ? { id, kind, error: s.error } : null;
-      if (!s.error) { if (kind === "plugin") stale[id] = 1; toast(t(kind === "map" ? "The map is in place. The world is turning on." : "The plugin is on the server.")); }
+      if (!s.error) { if (kind !== "map") stale[id] = 1; toast(t(kind === "map" ? "The map is in place. The world is turning on." : kind === "file" ? "The file is on the server." : "The plugin is on the server.")); }
       loadAdmin(true); if (spot.id === id) loadDetail(); return drawCamp(true);
     }
     if (s) { file = { ...s, id, kind }; const box = $("edit").querySelector(".going"); if (box && spot.id === id && tab === "admin") box.replaceWith(going()); else if (spot.id === id) drawCamp(); }
@@ -1212,15 +1242,80 @@ function mapPage(s, w, d) {
 
 function pluginsPage(s, w, d) {
   const f = mineFile(w, "plugin"), list = d && d.plugins || [], out = [], act = (data, text) => b => op(b, { id: w.id, ...data }, () => { stale[w.id] = 1; toast(text); loadDetail(); });
-  if (stale[w.id]) out.push(el("div", "card px note", el("div", "set", el("div", "", t("Plugins changed"), el("p", "", t("They start working after a restart."))), w.state === "running" ? restart(w, "go") : "")));
+  out.push(staleNote(w));
   out.push(el("div", "row", el("div", "cap grow", t("ON THE SERVER")), button("ADD MY .JAR", "", () => pickFile(".jar", x => sendFile(w, "plugin", x)))));
   if (f) out.push(f.stage ? going() : el("div", "err px", f.error));
   out.push(...!d ? [el("p", "dim", t("Loading…"))] : list.length ? list.map(p => el("div", "card px m tight", el("div", "grow", p.project ? titleLink("plugin", { id: p.project, slug: p.slug, title: p.title }) : el("h2", "", p.title), el("small", "", [p.number, MB(p.size)].filter(Boolean).join(" · "))),
-    p.project ? button("UPDATE", "", act({ op: "plugin.add", text: p.project }, t("{0} is up to date.", p.title))) : "", button("REMOVE", "bad", act({ op: "plugin.remove", text: p.file }, t("{0} is removed.", p.title))))) : [el("p", "dim", t("No plugins yet. Pick some below."))]);
+    p.dir ? button("SETTINGS", "", () => walk({ ...spot, tab: "files", dir: "/plugins/" + p.dir, file: "" })) : "", p.project ? button("UPDATE", "", act({ op: "plugin.add", text: p.project }, t("{0} is up to date.", p.title))) : "", button("REMOVE", "bad", act({ op: "plugin.remove", text: p.file }, t("{0} is removed.", p.title))))) : [el("p", "dim", t("No plugins yet. Pick some below."))]);
   out.push(el("div", "cap", t("CATALOG")), shelf("plugins", "plugin", h => {
     const now = worldNow(), have = detail && detail.plugins && detail.plugins.some(p => p.project === h.id), b = button(have ? "ADDED" : "ADD", have ? "" : "go", x => op(x, { op: "plugin.add", id: now.id, text: h.id }, () => { stale[now.id] = 1; toast(t("{0} is on the server. Restart the world to turn it on.", h.title)); loadDetail(); })); b.disabled = !!have; return b;
   }));
   return out;
+}
+
+/* ---- файлы сервера ---- */
+let filer = null; // что открыто в списке: { name, act } или { act: "folder" | "file" }
+const ZIP = /\.(zip|tar\.gz|tgz)$/i;
+const crumbs = dir => {
+  const parts = dir.split("/").filter(Boolean), box = el("div", "crumbs");
+  [t("Server"), ...parts].forEach((n, i) => { const last = i === parts.length, b = el(last ? "b" : "button", "", n); if (!last) b.onclick = () => walk({ ...spot, dir: "/" + parts.slice(0, i).join("/"), file: "" }); box.append(...i ? [el("span", "", "/"), b] : [b]); });
+  return box;
+};
+function sayName(hint, was, go, act) { // строка с именем и кнопками
+  const i = input(was, 120, t(hint)), sure = button(go, "go", b => { const n = i.value.trim(); if (!n) return i.focus(); i.blur(); act(b, n); });
+  i.onkeydown = e => { if (e.key === "Enter") sure.click(); if (e.key === "Escape") { filer = null; drawCamp(true); } };
+  return el("div", "said why", i, sure, button("CANCEL", "", () => { filer = null; drawCamp(true); }));
+}
+const openFiler = f => { filer = f; drawCamp(true); const i = $("edit").querySelector(".why input"); if (i) { i.focus(); i.setSelectionRange(0, i.value.lastIndexOf(".") > 0 ? i.value.lastIndexOf(".") : i.value.length); } };
+function filesPage(s, w, d) {
+  const dir = placeOf(spot), f = mineFile(w, "file"), list = d && d.files || [], here = n => list.some(x => x.name.toLowerCase() === n.toLowerCase());
+  const did = text => () => { filer = null; stale[w.id] = 1; toast(text); loadDetail(); };
+  const send = x => sendFile(w, "file", x, dir), pick = () => pickFile("", x => here(x.name) ? openFiler({ act: "over", file: x }) : send(x));
+  const out = [staleNote(w), el("div", "row", el("div", "grow", crumbs(dir)), button("UPLOAD", "go", pick), button("NEW FILE", "", () => openFiler({ act: "file" })), button("NEW FOLDER", "", () => openFiler({ act: "folder" })))];
+  if (f) out.push(f.stage ? going() : el("div", "err px", f.error));
+  if (filer && filer.act === "over") out.push(el("div", "card px", el("p", "", t("{0} is already here. Replace it?", filer.file.name)), el("div", "row", button("REPLACE", "go", () => { const x = filer.file; filer = null; send(x); }), button("CANCEL", "", () => openFiler(null)))));
+  if (filer && filer.act === "folder") out.push(el("div", "card px", sayName("Name of the folder", "", "CREATE", (b, n) => op(b, { op: "file.folder", id: w.id, path: inDir(dir, n) }, () => { filer = null; loadDetail(); }))));
+  if (filer && filer.act === "file") out.push(el("div", "card px", sayName("Name of the file, for example: config.yml", "", "CREATE", (b, n) => op(b, { op: "file.save", id: w.id, path: inDir(dir, n), text: "" }, () => walk({ ...spot, dir, file: inDir(dir, n) })))));
+  if (!d) return [...out, el("p", "dim", t("Loading…"))];
+  if (!d.files) return d.failed ? out : [...out, el("div", "err px", t("The camp's server part is too old for this. Update lancamp-link."))];
+  if (!list.length) out.push(el("p", "dim", t("This folder is empty.")));
+  else out.push(el("div", "card px flist", ...list.map(x => fileRow(w, dir, x, did))));
+  if (d.total > list.length) out.push(el("p", "dim", t("Only the first {0} of {1} are shown.", list.length, d.total)));
+  return out;
+}
+function fileRow(w, dir, x, did) {
+  const p = inDir(dir, x.name), mine = filer && filer.name === x.name ? filer.act : "", flip = act => () => openFiler(mine === act ? null : { name: x.name, act });
+  const open = el("button", "open grow", el("b", "", x.name)); if (x.dir) open.prepend(icon("folder"));
+  open.onclick = x.dir ? () => walk({ ...spot, dir: p, file: "" }) : x.text ? () => walk({ ...spot, dir, file: p }) : flip("more");
+  const row = el("div", "wrow frow", open, el("small", "", [x.dir ? "" : size(x.size), x.at ? when(x.at) : ""].filter(Boolean).join(" · ")), button("MORE", "", flip("more")));
+  if (!mine) return row;
+  const box = el("div", "", row);
+  if (mine === "more") box.append(el("div", "row fmore", x.dir ? "" : button("DOWNLOAD", "", async b => { b.disabled = true; b.textContent = t("WAIT…"); let r; try { r = await post("takefile", { id: w.id, path: p }); } catch { r = { error: t("Something went wrong. Try again.") }; } b.disabled = false; b.textContent = t("DOWNLOAD"); toast(r.error || t("{0} is in your Downloads folder.", r.name)); }),
+    !x.dir && ZIP.test(x.name) ? button("UNPACK HERE", "", b => op(b, { op: "file.unzip", id: w.id, path: p }, did(t("Unpacked.")))) : "", button("RENAME", "", flip("name")), button("DELETE", "bad", flip("remove"))));
+  if (mine === "name") box.append(sayName("New name", x.name, "RENAME", (b, n) => op(b, { op: "file.rename", id: w.id, path: p, text: n }, did(t("Renamed.")))));
+  if (mine === "remove") box.append(el("div", "row fmore", el("p", "grow", t(x.dir ? "Delete the folder {0} with everything inside? It can't be undone." : "Delete {0}? It can't be undone.", x.name)), button("DELETE", "bad", b => op(b, { op: "file.remove", id: w.id, path: p }, did(t("{0} is deleted.", x.name)))), button("CANCEL", "", () => openFiler(null))));
+  return box;
+}
+const size = n => n < 1000 ? t("{0} B", n) : n < 1e6 ? t("{0} KB", Math.round(n / 1024)) : MB(n);
+
+/* Правка текста. Поле одно на открытый файл: перерисовка страницы не сбивает курсор. */
+let editor = null; // { key, box, was, crlf, mark }
+function filePage(s, w, d) {
+  const key = w.id + spot.file, name = spot.file.split("/").pop();
+  if (d && d.text !== undefined && (!editor || editor.key !== key || !dirty() && editor.mark !== d.mark)) {
+    const box = el("textarea", "editor px"); box.spellcheck = false; box.wrap = "off"; box.setAttribute("aria-label", name);
+    editor = { key, box, was: d.text.replace(/\r\n?/g, "\n"), crlf: d.text.includes("\r\n"), mark: d.mark }; box.value = editor.was;
+    const e = editor; box.oninput = () => put("text", box.value, e.was);
+    box.onkeydown = x => { if (x.key === "Tab" && !x.shiftKey) { x.preventDefault(); box.setRangeText("  ", box.selectionStart, box.selectionEnd, "end"); box.oninput(); } if ((x.ctrlKey || x.metaKey) && x.code === "KeyS") { x.preventDefault(); if (dirty()) $("keep").querySelector(".btn.go").click(); } };
+  }
+  const mine = editor && editor.key === key ? editor : null; if (mine && !dirty() && mine.box.value !== mine.was) mine.box.value = mine.was;
+  return [staleNote(w), crumbs(spot.file), mine ? mine.box : d && d.failed ? "" : el("p", "dim", t("Loading…")), el("p", "dim", t("Most plugins and the server read their settings only when the world turns on."))];
+}
+async function saveFile(b) {
+  const e = editor, to = waiting, id = spot.id, text = e.box.value;
+  const r = await op(b, { op: "file.save", id, path: spot.file, text: e.crlf ? text.replace(/\n/g, "\r\n") : text, act: e.mark }); if (r.error) return;
+  e.was = text; e.mark = r.mark; if (detail && detail.at === spot.file) { detail.text = e.crlf ? text.replace(/\n/g, "\r\n") : text; detail.mark = r.mark; } stale[id] = 1; waiting = null; if (e.box.value === text) dirt = {}; else dirt = { text: e.box.value };
+  toast(t("Saved.")); if (to) walk(to, true); else drawCamp(true);
 }
 
 /* ---- каталог Modrinth: поиск, разделы, страницы ---- */
