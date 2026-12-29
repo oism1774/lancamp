@@ -526,6 +526,9 @@ func (a *app) handler(addr, path string) http.Handler {
 			}
 			answer(w, openBrowser(in.URL))
 			return
+		case "source":
+			answer(w, openBrowser(launcherSource))
+			return
 		case "folder":
 			answer(w, openFolder(a.gameFolder()))
 			return
@@ -697,7 +700,7 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 		if err != nil {
 			return false
 		}
-		w.Header().Set("Content-Type", map[string]string{".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain"}[filepath.Ext(name)])
+		w.Header().Set("Content-Type", map[string]string{".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}[filepath.Ext(name)])
 		w.Header().Set("Cache-Control", "private, max-age=86400")
 		w.Write(data)
 	}

@@ -341,6 +341,13 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
         <div class="set"><div>Repair the game files<p>Downloads the kit again. Saves and your sign-in stay.</p></div><button class="btn px" data-do="repair">REPAIR</button></div>
         <div class="set"><div>Remove LANCamp<p>Asks once more before it removes anything.</p></div><button class="btn px bad" data-ask="uninstall">REMOVE</button></div>
       </div>
+      <div class="card px">
+        <div class="cap">ABOUT</div>
+        <div class="set"><div>Freesm Launcher 3.0.0<p>It starts Minecraft for LANCamp. Made by the authors of Freesm, Prism Launcher and MultiMC. License: GPLv3, we ship it unchanged.</p></div><button class="btn px" data-ask="source">SOURCE CODE</button></div>
+        <div class="set"><div>Licenses<p>Freesm, Java, fonts and everything else LANCamp is built on.</p></div><button class="btn px" id="lic" aria-expanded="false" aria-controls="lictext">SHOW</button></div>
+        <pre class="log" id="lictext" tabindex="0" hidden></pre>
+        <p class="dim">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+      </div>
     </div>
   </div></div>
 </main>
@@ -686,6 +693,11 @@ $("closer").onclick = () => move(1); $("farther").onclick = () => move(-1);
 $("smaller").onclick = () => grow(-10); $("bigger").onclick = () => grow(10);
 $("more").onclick = () => change({ memory: conf.memory ? conf.memory + 1024 : 2048 });
 $("less").onclick = () => change({ memory: conf.memory > 2048 ? conf.memory - 1024 : 0 });
+$("lic").onclick = async () => {
+  const box = $("lictext"), open = box.hidden;
+  if (open && !box.textContent) try { const r = await fetch("ui/licenses.txt"); if (!r.ok) throw 0; box.textContent = await r.text(); } catch { return toast(t("Something went wrong. Try again.")); }
+  box.hidden = !open; $("lic").textContent = t(open ? "HIDE" : "SHOW"); $("lic").setAttribute("aria-expanded", open);
+};
 for (const b of all("[data-ask]")) b.onclick = async () => { const e = await ask(b.dataset.ask); if (e) toast(e); };
 
 /* ---- экраны ---- */

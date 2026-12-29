@@ -635,5 +635,14 @@
 "Can't move LANCamp: {0}. Everything stays in the old folder.":"Не получилось перенести LANCamp: {0}. В старой папке всё осталось как было.",
 "LANCamp is installed, but doesn't start: {0}":"LANCamp установлен, но не запускается: {0}",
 "The update didn't download. Try again later.":"Обновление не скачалось. Попробуй позже.",
-"LANCamp {0} is out. Install the fresh lancamp.deb to get it.":"Вышел LANCamp {0}. Чтобы получить его, поставь свежий lancamp.deb."
+"LANCamp {0} is out. Install the fresh lancamp.deb to get it.":"Вышел LANCamp {0}. Чтобы получить его, поставь свежий lancamp.deb.",
+"ABOUT":"О ПРОГРАММЕ",
+"Freesm Launcher 3.0.0":"Freesm Launcher 3.0.0",
+"It starts Minecraft for LANCamp. Made by the authors of Freesm, Prism Launcher and MultiMC. License: GPLv3, we ship it unchanged.":"Он запускает Minecraft для LANCamp. Его сделали авторы Freesm, Prism Launcher и MultiMC. Лицензия GPLv3, раздаём без изменений.",
+"SOURCE CODE":"ИСХОДНИКИ",
+"Licenses":"Лицензии",
+"Freesm, Java, fonts and everything else LANCamp is built on.":"Freesm, Java, шрифты и всё остальное, на чём построен LANCamp.",
+"SHOW":"ПОКАЗАТЬ",
+"HIDE":"СКРЫТЬ",
+"Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.":"Это не официальный продукт Minecraft. Mojang и Microsoft не одобряли LANCamp и не связаны с ним."
 }
