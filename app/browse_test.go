@@ -73,14 +73,14 @@ func TestBrowse(t *testing.T) {
 		t.Error("bad id")
 	}
 	options := filepath.Join(gameRoot(a.kit), "options.txt")
-	if err := a.applyMods(); err != nil { // игру ещё не открывали
+	if err := a.applyMods(nil, false); err != nil { // игру ещё не открывали
 		t.Fatal(err)
 	}
 	if got := read(t, filepath.Join(gameRoot(a.kit), "resourcepacks", "F 1.zip")); got != "PACK" {
 		t.Error(got)
 	}
 	os.WriteFile(options, []byte("version:4000\r\nresourcePacks:[\"vanilla\",\"file/own.zip\"]\r\nlang:ru_ru\r\n"), 0o644)
-	a.applyMods()
+	a.applyMods(nil, false)
 	on := "version:4000\r\nresourcePacks:[\"vanilla\",\"file/own.zip\",\"file/F 1.zip\"]\r\nlang:ru_ru\r\n"
 	if got := read(t, options); got != on {
 		t.Errorf("%q", got)
@@ -88,13 +88,13 @@ func TestBrowse(t *testing.T) {
 	// Человек выключил пак в самой игре - не навязываем.
 	off := strings.Replace(on, `,"file/F 1.zip"`, "", 1)
 	os.WriteFile(options, []byte(off), 0o644)
-	a.applyMods()
+	a.applyMods(nil, false)
 	if got := read(t, options); got != off {
 		t.Errorf("turned on again: %q", got)
 	}
 	os.WriteFile(options, []byte(on), 0o644)
 	a.removePack("AABBCCDD")
-	a.applyMods()
+	a.applyMods(nil, false)
 	if got := read(t, options); got != off {
 		t.Errorf("%q", got)
 	}

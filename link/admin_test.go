@@ -557,3 +557,49 @@ func filesTab(t *testing.T, x tester, s *server, id string, w campWorld, fs func
 	}
 	s.camp.p.rm(w.Panel, "/", "plugins")
 }
+
+func TestMust(t *testing.T) {
+	srv := modrinth(t, map[string]*fakeMod{"patpat": {version: "1.3"}, "bliss": {kind: "shader", version: "3"}, "old": {missing: true}})
+	defer srv.Close()
+	dir := t.TempDir()
+	s := &server{worldsFile: filepath.Join(dir, "none"), savedWorlds: savedWorldsPath(dir)}
+	s.mods = newMods(dir, "")
+	s.mods.api, s.mods.meta = srv.URL, srv.URL
+	s.camp = newCamp(s, dir)
+	w := campWorld{ID: "aa", Name: "Остров", Server: "node1.dev.khandev.xyz:25566"}
+	if err := s.camp.change(func(l *[]space) error {
+		*l = append(*l, space{ID: "bb", Name: "Друзья", All: true, Worlds: []campWorld{w}})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	must := func() []mustOut { _, w := findWorld(s.camp.view(), "aa"); return s.mustOf(*w) }
+	for _, bad := range []string{"bliss", "old", "nope"} {
+		if s.camp.setMust(w, bad, "add") == nil || len(must()) != 0 {
+			t.Error("accepted", bad)
+		}
+	}
+	for range 2 {
+		if err := s.camp.setMust(w, "patpat", "add"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if m := must(); len(m) != 1 || m[0].ID != "patpat" {
+		t.Error(m)
+	}
+	if err := s.camp.needed("patpat"); err == nil || !strings.Contains(err.Error(), "Остров") {
+		t.Error("can be taken back", err)
+	}
+	s.camp.setMust(w, "", "off")
+	if len(must()) != 0 || !strings.Contains(fmt.Sprint(s.camp.mustPage(func() campWorld { _, w := findWorld(s.camp.view(), "aa"); return *w }())), "patpat") {
+		t.Error("the switch")
+	}
+	s.camp.setMust(w, "", "on")
+	if len(must()) != 1 {
+		t.Error("back on")
+	}
+	s.camp.setMust(w, "patpat", "remove")
+	if len(must()) != 0 || s.camp.needed("patpat") != nil {
+		t.Error("removed")
+	}
+}

@@ -51,10 +51,14 @@ func main() {
 		a.target, a.autoplay = t, true
 		// Всё готово - запускаем игру сразу, окно не нужно.
 		if a.readyToPlay() {
-			_ = a.applyMods() // не вышло - играем с теми, что есть
+			must := a.mustFor(t.server)
+			if err := a.applyMods(must, false); errors.Is(err, errCloseGame) { // другое не вышло - играем с теми, что есть
+				fail(err.Error())
+			}
 			if err := a.launch(); err != nil {
 				fail(err.Error())
 			}
+			a.noteLaunch(len(must) > 0)
 			return
 		}
 	default:

@@ -143,12 +143,26 @@ func gameVersion(kit string) string {
 
 // applyMods приводит папку игры к выбору человека. Не вышло - всё остаётся как
 // было: играть с прошлыми модами лучше, чем с половиной новых.
-func (a *app) applyMods() error {
-	if launcherRunning(a.kit) {
+//
+// must - обязательные моды мира, выбор человека для них не важен. bare - запуск
+// без них, один раз.
+func (a *app) applyMods(must map[string]bool, bare bool) error {
+	running := launcherRunning(a.kit)
+	if running && len(must) == 0 {
 		return nil // файлы заняты, сделаем при следующем запуске
 	}
 	list, ok := loadMods(a.dir)
 	if !ok {
+		return nil
+	}
+	if running { // менять нельзя, но если всё уже как надо, пускаем
+		for _, m := range list.Mods {
+			for _, f := range m.Files {
+				if must[m.ID] && list.Game == gameVersion(a.kit) && fileThere(gameRoot(a.kit), f) == bare {
+					return errCloseGame
+				}
+			}
+		}
 		return nil
 	}
 	var st modState
@@ -163,7 +177,7 @@ func (a *app) applyMods() error {
 	if list.Game == gameVersion(a.kit) && versionRe.MatchString(list.Fabric) { // под другую версию игры эти моды не годятся
 		s := loadSettings(a.dir)
 		for _, m := range list.Mods {
-			if s.wants(m) {
+			if must[m.ID] && !bare || !must[m.ID] && s.wants(m) {
 				for _, f := range m.Files {
 					want[f.Dir+"/"+f.Name] = f
 				}
@@ -264,6 +278,11 @@ func (a *app) applyMods() error {
 		}
 	}
 	return saveModState(a.dir, next)
+}
+
+func fileThere(root string, f modFile) bool {
+	info, err := os.Stat(filepath.Join(root, f.Dir, f.Name))
+	return err == nil && info.Size() == f.Size
 }
 
 func saveModState(dir string, s modState) error {

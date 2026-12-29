@@ -462,7 +462,7 @@ func TestTranslated(t *testing.T) {
 			check("markup", s)
 		}
 	}
-	for _, f := range []string{"app.go", "account.go", "link.go", "main.go", "kit.go", "skin.go", "worlds.go", "browse.go", "send.go", "windows.go", "linux.go", "setup.go", "setup_windows.go"} {
+	for _, f := range []string{"app.go", "account.go", "link.go", "main.go", "kit.go", "skin.go", "worlds.go", "browse.go", "send.go", "must.go", "windows.go", "linux.go", "setup.go", "setup_windows.go"} {
 		for _, q := range regexp.MustCompile(`"([A-Z][a-z'.]*,? [^"]*|LANCamp [^"]*|[A-Z][^"]* [^"]*[.:?] ?)"`).FindAllStringSubmatch(read(t, f), -1) {
 			s := q[1]
 			for i := 0; regexp.MustCompile(`%[dws]`).MatchString(s); i++ {

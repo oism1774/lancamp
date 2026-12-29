@@ -93,6 +93,7 @@ var nickRe = regexp.MustCompile(`^[A-Za-z0-9_]{3,16}$`)
 type worldStatus struct {
 	world
 	serverStatus
+	Trouble bool `json:"trouble"` // с модами этого мира игра в прошлый раз не дошла до него
 }
 
 func pingAll(list []world) []worldStatus {
@@ -103,7 +104,7 @@ func pingAll(list []world) []worldStatus {
 		go func() {
 			defer wg.Done()
 			st, _ := ping(w.Server)
-			out[i] = worldStatus{w, st}
+			out[i] = worldStatus{world: w, serverStatus: st}
 		}()
 	}
 	wg.Wait()

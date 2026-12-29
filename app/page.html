@@ -184,6 +184,7 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 @keyframes fill { from { width: 2%; } to { width: 95%; } } @keyframes calm { from { opacity: 0; } } @keyframes hop { 0%, 60% { opacity: .25; } 30% { opacity: 1; } }
 .btn.busy { opacity: 1; color: var(--glow); } .btn.busy i { width: 6px; height: 6px; margin-left: 5px; background: var(--ember); animation: hop 1.2s steps(3) infinite; } .btn.busy i:nth-of-type(2) { animation-delay: .2s; } .btn.busy i:nth-of-type(3) { animation-delay: .4s; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; } .tags .state { font-size: 19px; } .going { display: flex; flex-direction: column; gap: 10px; } .note { box-shadow: inset 0 0 0 2px var(--ember); }
+.m .open + small { margin-left: 10px; } .m small.must { color: var(--glow); } .oops { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 16px; background: #4a2414; color: var(--paper); }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; font-size: 21px; } .crumbs button { border: 0; padding: 4px 2px; background: none; color: var(--glow); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; } .crumbs > * { overflow-wrap: anywhere; } .crumbs span { color: var(--dim); }
 .card.flist { gap: 0; padding: 6px 16px; } .flist .frow { padding: 10px 0; } .flist > .frow:first-child, .flist > :first-child .frow { border-top: 0; } .frow small { flex: none; font: 18px/1.2 var(--text); color: var(--dim); } .frow .open { display: flex; align-items: center; gap: 10px; } .frow .open b { overflow-wrap: anywhere; } .frow .open svg { width: 22px; height: 22px; flex: none; color: var(--ember); } .frow .btn { min-height: 38px; } .fmore { padding: 4px 0 14px; } .flist .why { padding: 4px 0 14px; }
 .editor { width: 100%; height: max(260px, calc(var(--h, 760px) - 420px)); resize: vertical; border: 0; padding: 14px; background: #08081a; color: var(--paper); font: 20px/1.3 var(--text); tab-size: 2; box-shadow: inset 0 0 0 2px #55588c; scrollbar-color: #4b4380 #08081a; user-select: text; }
@@ -529,6 +530,8 @@ function playButton(w, text) {
   b.onclick = () => { for (const x of all(".go")) x.disabled = true; $("pworld").textContent = w.name; ask("play", { server: w.server }); };
   return b;
 }
+const mustNames = w => (w.must || []).map(m => m.title).join(", ");
+const bareButton = (w, cls) => { const b = el("button", cls, t("ENTER WITHOUT THEM ONCE")); b.onclick = () => { for (const x of all(".go")) x.disabled = true; b.disabled = true; $("pworld").textContent = w.name; ask("play", { server: w.server, bare: true }); }; return b; };
 const inside = w => !w.checked ? t("Checking…") : !w.online ? t("Not answering right now") : w.players ? t("Players inside: {0}", w.players) : t("Nobody inside yet");
 function drawWorlds() {
   const at = here(), worlds = at ? at.worlds : [];
@@ -543,6 +546,8 @@ function drawWorlds() {
       card.append(el("div", "dim", t("Minecraft {0} · players {1} of {2}", w.version.replace(/^\D+/, "") || w.version, w.players, w.max)));
       if (w.names.length) card.append(el("div", "", t("Now playing: {0}", w.names.join(", "))));
     } else if (w.checked) card.append(el("div", "dim", t("The server is asleep or your internet is down.")));
+    if (mustNames(w)) card.append(el("div", "dim", t("This world adds its mods by itself: {0}", mustNames(w))));
+    if (w.trouble) card.append(el("div", "oops px", el("p", "", t("Last time the game crashed or closed before you got here. The mods of this world may be the reason.")), bareButton(w, "btn px")));
     card.append(el("div", "row", playButton(w), el("div", "addr px", w.server, copy)));
     return card;
   }), worlds.length ? "" : el("div", "card px empty", el("h2", "", t(at ? "No worlds here yet" : "No spaces for you yet")),
@@ -556,6 +561,7 @@ function drawWorlds() {
   const w = worlds.find(w => w.server === conf.lastWorld) || worlds[0];
   const box = el("div", "bubble px", el("div", "cap", at && spaces.length > 1 ? at.name : t("THE GAME LODGE · MINECRAFT")), el("h2", "", w ? w.name : t("No worlds yet")));
   if (w) box.append(el("p", "", inside(w)), playButton(w)); else box.append(el("p", "", t("Ask the camp's owner to add you.")));
+  if (w && w.trouble) { const b = bareButton(w, "link"); b.textContent = t("The game crashed? Enter without this world's mods"); b.style.color = "#7c2f2a"; box.append(b); }
   if (worlds.length > 1) { const m = el("button", "link", t("All worlds ({0})", worlds.length)); m.style.color = "#7c2f2a"; m.onclick = () => go("worlds"); box.append(m); }
   pins.push(pin("lodge", box, el("div", "stem"), el("div", "stem")));
   $("pins").replaceChildren(...pins);
@@ -988,7 +994,7 @@ function power(w) {
   const b = button(w.state === "stopping" ? "Turning off" : w.state === "starting" ? "Turning on" : "WAIT…", "", () => {}); b.disabled = true; b.classList.add("busy"); b.append(el("i", ""), el("i", ""), el("i", "")); return b;
 }
 
-const SUBS = [["", "Overview"], ["players", "Players"], ["plugins", "Plugins"], ["map", "Map"], ["files", "Files"], ["settings", "Settings"]];
+const SUBS = [["", "Overview"], ["players", "Players"], ["plugins", "Plugins"], ["mods", "Mods"], ["map", "Map"], ["files", "Files"], ["settings", "Settings"]];
 function drawHead(sp, w) {
   const inside = part === "spaces" && camp && spot.page !== "list" && sp, head = $("ahead"), b = button("BACK", "back", goBack); b.prepend(icon("back"));
   const cap = w || spot.page === "new" || spot.page === "add" ? sp && sp.name : t("SPACE"), title = w ? w.name : spot.page === "new" ? t("New world") : spot.page === "add" ? t("A server that already runs") : sp && sp.name;
@@ -1113,7 +1119,7 @@ function worldPage(s, w) {
   }
   if (!w.linked) return [el("div", "card px", el("p", "dim", t(w.panel && w.state !== "gone" ? "Can't see this server in Pelican right now." : w.state === "gone" ? "Somebody deleted this server in Pelican." : "This server isn't in your Pelican, so here you can only show it to friends.")), el("div", "addr px", w.server)), removeCard(s, w)];
   const d = detail && detail.id === w.id && (detail.tab || "") === (spot.tab || "") && detail.at === placeOf(spot) ? detail : null;
-  return { players: playersPage, plugins: pluginsPage, map: mapPage, files: spot.file ? filePage : filesPage, settings: settingsPage }[spot.tab]?.(s, w, d) || overPage(s, w, d);
+  return { players: playersPage, plugins: pluginsPage, mods: mustPage, map: mapPage, files: spot.file ? filePage : filesPage, settings: settingsPage }[spot.tab]?.(s, w, d) || overPage(s, w, d);
 }
 function overPage(s, w, d) {
   const last = d && d.backups.find(b => b.ready), tile = (cap, big, small) => el("div", "tile px", el("div", "cap", t(cap)), el("b", "", big), el("p", "", small)), on = w.state === "running";
@@ -1247,8 +1253,24 @@ function pluginsPage(s, w, d) {
   if (f) out.push(f.stage ? going() : el("div", "err px", f.error));
   out.push(...!d ? [el("p", "dim", t("Loading…"))] : list.length ? list.map(p => el("div", "card px m tight", el("div", "grow", p.project ? titleLink("plugin", { id: p.project, slug: p.slug, title: p.title }) : el("h2", "", p.title), el("small", "", [p.number, MB(p.size)].filter(Boolean).join(" · "))),
     p.dir ? button("SETTINGS", "", () => walk({ ...spot, tab: "files", dir: "/plugins/" + p.dir, file: "" })) : "", p.project ? button("UPDATE", "", act({ op: "plugin.add", text: p.project }, t("{0} is up to date.", p.title))) : "", button("REMOVE", "bad", act({ op: "plugin.remove", text: p.file }, t("{0} is removed.", p.title))))) : [el("p", "dim", t("No plugins yet. Pick some below."))]);
+  out.push(el("p", "dim", t("Some plugins need a mod in the players' game. Add it in the Mods tab.")));
   out.push(el("div", "cap", t("CATALOG")), shelf("plugins", "plugin", h => {
     const now = worldNow(), have = detail && detail.plugins && detail.plugins.some(p => p.project === h.id), b = button(have ? "ADDED" : "ADD", have ? "" : "go", x => op(x, { op: "plugin.add", id: now.id, text: h.id }, () => { stale[now.id] = 1; toast(t("{0} is on the server. Restart the world to turn it on.", h.title)); loadDetail(); })); b.disabled = !!have; return b;
+  }));
+  return out;
+}
+
+/* ---- обязательные моды мира ---- */
+function mustPage(s, w, d) {
+  const list = d && d.must || [], act = (id, how, text) => b => op(b, { op: "world.must", id: w.id, text: id, act: how }, () => { toast(text); loadDetail(); loadMods(); });
+  if (d && !d.must) return [d.failed ? "" : el("div", "err px", t("The camp's server part is too old for this. Update lancamp-link."))];
+  const out = [el("p", "dim", t("LANCamp puts these mods into the game of everyone who enters this world. Friends can't turn them off."))];
+  if (!d) return [...out, el("p", "dim", t("Loading…"))];
+  if (list.length) out.push(el("div", "card px" + (d.off ? " note" : ""), el("div", "set", el("div", "", t("Put the required mods in"), el("p", "", t(d.off ? "Off: friends enter without these mods. The list stays." : "If a mod breaks the game, turn this off. Friends need to start the game again."))), toggle(!d.off, t("Put the required mods in"), on => act("", on ? "on" : "off", t(on ? "The mods are required again." : "Friends enter without these mods now."))(null)))));
+  out.push(...list.map(m => el("div", "card px m tight", el("div", "grow", titleLink("mod", m), el("small", "", m.number)), button("UPDATE", "", act(m.id, "update", t("{0} is up to date.", m.title))), button("REMOVE", "bad", act(m.id, "remove", t("{0} is not required here anymore.", m.title))))));
+  if (!list.length) out.push(el("p", "dim", t("Nothing is required yet. Pick a mod below.")));
+  out.push(el("div", "cap", t("CATALOG")), shelf("must", "mod", h => {
+    const now = worldNow(), have = detail && detail.must && detail.must.some(m => m.id === h.id), b = button(have ? "ADDED" : "ADD", have ? "" : "go", x => op(x, { op: "world.must", id: now.id, text: h.id, act: "add" }, () => { toast(t("{0} is required now. Friends get it the next time they press Play.", h.title)); loadDetail(); loadMods(); })); b.disabled = !!have; return b;
   }));
   return out;
 }
@@ -1383,7 +1405,8 @@ function groupTabs(list) {
 const say = (h, p) => el("div", "card px empty", el("h2", "", t(h)), el("p", "dim", t(p)));
 function drawMods() {
   const everything = mods && mods.mods || [], list = everything.filter(m => m.kind === sort);
-  const card = m => el("div", "card px m", modHead(m, el("small", "", m.number)), toggle(m.mine, m.title, on => { m.mine = on; conf.mods = { ...conf.mods, [m.id]: on }; ask("settings", { mods: { [m.id]: on } }).then(e => e && toast(e)); }));
+  const always = m => spaces.flatMap(s => s.worlds).filter(w => (w.must || []).some(x => x.id === m.id)).map(w => w.name).join(", ");
+  const card = m => el("div", "card px m", modHead(m, el("small", "", m.number), always(m) ? el("small", "must", " · " + t("always on in: {0}", always(m))) : ""), toggle(m.mine, m.title, on => { m.mine = on; conf.mods = { ...conf.mods, [m.id]: on }; ask("settings", { mods: { [m.id]: on } }).then(e => e && toast(e)); }));
   $("modlist").replaceChildren(...sort === "resourcepack" ? packPage() : !mods || !mods.ok ? [say("Can't load the mods right now", "Check your internet and open this page again.")] :
     !mods.fits ? [say("The mods are being updated", "The game got a new version. The mods come back when the camp's admin approves new ones.")] :
     !list.length ? [sort === "mod" ? say("No mods yet", "They show up here when the camp's admin approves some.") : say("No shaders yet", "They show up here when the camp's admin approves some.")] :

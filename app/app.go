@@ -175,7 +175,7 @@ func (a *app) next() error {
 	case name == "":
 		a.show(view{Screen: "signin"})
 	case a.autoplay:
-		return a.play()
+		return a.play(false)
 	default:
 		v := view{Screen: "ready", Name: name, Spaces: loadSpaces(a.dir, a.kit)}
 		if a.warn != "" {
@@ -186,13 +186,18 @@ func (a *app) next() error {
 	return nil
 }
 
-func (a *app) play() error {
-	if err := a.applyMods(); err != nil {
+func (a *app) play(bare bool) error {
+	must := a.mustFor(a.target.server)
+	if err := a.applyMods(must, bare); errors.Is(err, errCloseGame) {
+		a.warn, a.autoplay = err.Error(), false
+		return a.next()
+	} else if err != nil {
 		a.warn = "The new mods didn't download, so the game starts without the changes."
 	}
 	if err := a.launch(); err != nil {
 		return err
 	}
+	a.noteLaunch(len(must) > 0 && !bare)
 	s := loadSettings(a.dir)
 	leave := a.autoplay || s.CloseOnPlay
 	a.autoplay = false
@@ -263,7 +268,13 @@ func (a *app) spacesNow() []spaceStatus {
 		a.v.Spaces = list
 	}
 	a.mu.Unlock()
-	return pingSpaces(list)
+	out, bad := pingSpaces(list), a.trouble()
+	for _, s := range out {
+		for i := range s.Worlds {
+			s.Worlds[i].Trouble = bad != "" && s.Worlds[i].Server == bad
+		}
+	}
+	return out
 }
 
 // installKit: скачать, распаковать рядом, перенести на место, записать версию.
@@ -568,14 +579,17 @@ func (a *app) handler(addr, path string) http.Handler {
 			}
 			return
 		case "play":
-			var in struct{ Server string }
+			var in struct {
+				Server string
+				Bare   bool // без обязательных модов этого мира, один раз
+			}
 			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || !serverRe.MatchString(in.Server) {
 				http.Error(w, "bad request", http.StatusBadRequest)
 				return
 			}
 			a.run(func() error {
 				a.target = target{in.Server, defaultInstance}
-				return a.play()
+				return a.play(in.Bare && a.trouble() == in.Server)
 			})
 		case "signout":
 			a.run(func() error {

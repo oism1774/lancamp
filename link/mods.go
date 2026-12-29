@@ -543,6 +543,11 @@ func (s *server) changeMods(w http.ResponseWriter, r *http.Request, who string) 
 	case "approve":
 		l, err = m.approve(l, in.ID)
 	case "remove", "set":
+		if in.Op == "remove" && s.camp != nil {
+			if err = s.camp.needed(in.ID); err != nil {
+				break
+			}
+		}
 		next := modList{Fabric: l.Fabric, Files: map[string]modFile{}}
 		for k, v := range l.Files {
 			next.Files[k] = v

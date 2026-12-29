@@ -53,6 +53,8 @@ type campWorld struct {
 	Alloc      int    `json:"alloc,omitempty"`
 
 	Plugins []plugin          `json:"plugins,omitempty"` // что поставили из каталога
+	Must    []string          `json:"must,omitempty"`    // моды, которые программа ставит всем в этом мире
+	MustOff bool              `json:"mustOff,omitempty"` // рубильник: пока никому не ставить
 	Listed  map[string]string `json:"listed,omitempty"`  // кого вписали в whitelist мы: uuid - ник
 }
 
@@ -324,22 +326,26 @@ func (s *server) getSpaces(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "try later", http.StatusBadGateway)
 		return
 	}
+	type spaceWorld struct {
+		world
+		Must []mustOut `json:"must"`
+	}
 	type out struct {
-		ID      string   `json:"id"`
-		Name    string   `json:"name"`
-		Color   int      `json:"color"`
-		All     bool     `json:"all"`
-		Members []string `json:"members"`
-		Worlds  []world  `json:"worlds"`
+		ID      string       `json:"id"`
+		Name    string       `json:"name"`
+		Color   int          `json:"color"`
+		All     bool         `json:"all"`
+		Members []string     `json:"members"`
+		Worlds  []spaceWorld `json:"worlds"`
 	}
 	list := []out{}
 	for _, sp := range s.camp.visible(name) {
-		o := out{sp.ID, sp.Name, sp.Color, sp.All, sp.Members, []world{}}
+		o := out{sp.ID, sp.Name, sp.Color, sp.All, sp.Members, []spaceWorld{}}
 		if o.Members == nil {
 			o.Members = []string{}
 		}
 		for _, w := range sp.Worlds {
-			o.Worlds = append(o.Worlds, world{w.Name, w.Server})
+			o.Worlds = append(o.Worlds, spaceWorld{world{w.Name, w.Server}, s.mustOf(w)})
 		}
 		list = append(list, o)
 	}

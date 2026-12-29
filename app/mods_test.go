@@ -63,7 +63,7 @@ func TestMods(t *testing.T) {
 			t.Errorf("%s: %v\n%s", what, got, pack)
 		}
 	}
-	apply := func() error { return a.applyMods() }
+	apply := func() error { return a.applyMods(nil, false) }
 	set := func(m map[string]bool) { saveSettings(a.dir, settings{Mods: m}) }
 
 	broken = true

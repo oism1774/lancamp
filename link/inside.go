@@ -700,6 +700,8 @@ func (c *camp) inside(in campOp, w campWorld) (map[string]any, error) {
 		return c.fileAct(in, w)
 	}
 	switch in.Op {
+	case "world.must":
+		return ok, c.setMust(w, in.Text, in.Act)
 	case "world.rules":
 		return ok, c.setRules(w, in.Rules)
 	case "player":
@@ -730,6 +732,8 @@ func (c *camp) inside(in campOp, w campWorld) (map[string]any, error) {
 // getInside - одна вкладка страницы мира.
 func (c *camp) getInside(sp space, w campWorld, tab, file string) (map[string]any, error) {
 	switch tab {
+	case "mods":
+		return c.mustPage(w), nil
 	case "rules":
 		return c.rules(w)
 	case "files", "file":

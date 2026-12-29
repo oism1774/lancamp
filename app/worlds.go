@@ -24,12 +24,13 @@ type space struct {
 }
 
 type world struct {
-	Name   string `json:"name"`
-	Server string `json:"server"`
+	Name   string    `json:"name"`
+	Server string    `json:"server"`
+	Must   []mustMod `json:"must,omitempty"`
 }
 
 // Самый первый запуск без связи с лагерем.
-var defaultSpaces = []space{{ID: "camp", Name: "LANCamp", All: true, Members: []string{}, Worlds: []world{{"LANCamp", defaultServer}}}}
+var defaultSpaces = []space{{ID: "camp", Name: "LANCamp", All: true, Members: []string{}, Worlds: []world{{Name: "LANCamp", Server: defaultServer}}}}
 
 func spacesCache(dir string) string { return filepath.Join(dir, "spaces.json") }
 
