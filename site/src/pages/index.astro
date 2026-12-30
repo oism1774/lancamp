@@ -5,18 +5,31 @@ import '../styles/global.css';
 import silkscreenUrl from '@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2?url';
 import vt323Url from '@fontsource/vt323/files/vt323-latin-400-normal.woff2?url';
 
-import Sky from '../components/Sky.astro';
-import CampScene from '../components/CampScene.astro';
+import camp from '../assets/camp.png';
+import campPhone from '../assets/camp-phone.png';
+import flame from '../assets/flame.png';
+import logoUrl from '../assets/logo.svg?url';
+import Download from '../components/Download.astro';
 import Sign from '../components/Sign.astro';
+import Step from '../components/Step.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const title = 'LANCamp - скачать';
-const description = 'Наш лагерь в Minecraft. Поставь LANCamp, войди и нажми «Играть».';
+const title = 'LANCamp - все тусовки в одном лагере';
+const description = 'Место для виртуальных тусовок. Сейчас тут наши миры в Minecraft, дальше будут войс, чат и кинозал.';
 // Адреса постоянные: туда конвейер lancamp-app кладёт каждую новую версию.
 const files = 'https://lancamp-files-khandev.s3.eu-north-1.amazonaws.com';
 const windows = `${files}/LANCamp-Setup.exe`;
 const debian = `${files}/lancamp.deb`;
 const pageUrl = new URL(base, Astro.site).href;
+// v меняется вместе с картинкой, иначе чаты показывают старую из кэша
+const ogImage = new URL(`${base}og.png?v=2`, Astro.site).href;
+
+// Звёзды: слева в процентах, сверху в пикселях, цвет
+const stars = [
+  [4, 60, '#f2e9dc'], [11, 180, '#5b5590'], [18, 34, '#b9b0ff'], [27, 96, '#5b5590'],
+  [36, 30, '#f2e9dc'], [48, 70, '#5b5590'], [57, 28, '#ffc067'], [69, 84, '#f2e9dc'],
+  [78, 40, '#5b5590'], [88, 110, '#b9b0ff'], [95, 52, '#f2e9dc'],
+] as const;
 ---
 
 <!doctype html>
@@ -34,78 +47,162 @@ const pageUrl = new URL(base, Astro.site).href;
     <meta property="og:url" content={pageUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL(`${base}og.png`, Astro.site).href} />
+    <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="preload" href={silkscreenUrl} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={vt323Url} as="font" type="font/woff2" crossorigin />
+
+    <script is:inline>
+      // До отрисовки, чтобы кнопка не мигала
+      (() => {
+        const ua = navigator.userAgent;
+        const phone = /Android|iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+        document.documentElement.dataset.os = phone ? 'phone'
+          : /Linux/.test(ua) && !/CrOS/.test(ua) ? 'deb'
+          : /Mac/.test(ua) ? 'mac' : 'win';
+      })();
+    </script>
   </head>
   <body>
-    <main class="camp">
-      <Sky />
-      <div class="ground" aria-hidden="true"></div>
-      <CampScene />
-      <div class="sign-spot">
-        <Sign />
+    <main>
+      <div class="way">
+        <div aria-hidden="true">
+          {stars.map(([x, y, c]) => <i class="star" style={`left:${x}%;top:${y}px;background:${c}`} />)}
+        </div>
+        <p class="tagline">Все тусовки в одном лагере</p>
+        <h1 class="wordmark" aria-label="LANCamp"><span>LAN</span>CAMP</h1>
+
+        <div class="map">
+          <picture>
+            <source media="(max-width: 860px)" srcset={campPhone.src} />
+            <img class="art" src={camp.src} alt="Ночная поляна в лесу: друзья сидят у костра, рядом дом с играми, места под кинозал, чат и войс размечены" />
+          </picture>
+          <img class="flame" src={flame.src} alt="" />
+          <span class="tag px" style="--x:118;--y:128">Игры</span>
+          <span class="tag px soon" style="--x:316;--y:104">Кинозал скоро</span>
+          <span class="tag px soon chat" style="--x:372;--y:138">Чат скоро</span>
+          <span class="tag px soon voice" style="--x:334;--y:240">Войс скоро</span>
+
+          <Sign title="Что это такое" x={240} y={318} phoneY={414}>
+            Место для виртуальных тусовок. Идея в том, чтобы игры, войс, чат и кинозал были в одном лагере. Майн&nbsp;- только начало.
+          </Sign>
+          <Sign title="Уже работает" x={140} y={426} phoneY={603}>
+            Наши миры в Minecraft. LANCamp сам скачает игру, поставит моды и обновится. Тебе&nbsp;- только «Играть».
+          </Sign>
+          <Sign title="Скоро" x={340} y={531} phoneY={785}>
+            Войс и чат, чтобы болтать прямо тут, и кинозал, чтобы смотреть вместе. Места на поляне уже размечены.
+          </Sign>
+          <Sign title="Только свои" x={140} y={636} phoneY={960}>
+            Лагерь закрытый, случайных людей нет. Видно, кто сейчас в игре: заходи и подсаживайся.
+          </Sign>
+        </div>
+
+        <div class="get">
+          <Download windows={windows} debian={debian} />
+          <p class="under not-phone">
+            <a href="#guide">Как поставить</a> <span class="bar" aria-hidden="true">|</span>{' '}
+            <a class="only-win" href={debian}>Для Debian</a><a class="only-deb" href={windows}>Для Windows</a>
+          </p>
+          <p class="under only-mac">Для Mac версии пока нет</p>
+          <p class="under only-phone" data-copied role="status">Открой её на компьютере: играем там</p>
+        </div>
       </div>
 
-      <div class="intro">
-        <p class="tagline">лагерь для своих</p>
-        <h1 class="wordmark"><span class="lan">LAN</span>Camp</h1>
-        <div class="get" id="get">
-          <a class="btn" id="main" href={windows}>Скачать для Windows</a>
-          <p class="other" id="other">Debian или Ubuntu? <a href={debian}>Скачай .deb</a></p>
+      <section id="guide" class="guide" aria-labelledby="how">
+        <div class="wrap">
+          <h2 id="how">Как поставить</h2>
+          <p class="once">Это нужно один раз. Дальше LANCamp обновляется сам.</p>
+          <ol>
+            <Step title="Скачай и открой" os="win">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Загрузки</div>
+                <div class="in file">
+                  <img src={logoUrl} alt="" width="40" height="40" />
+                  <div>LANCamp-Setup.exe<small>Готово, можно открыть</small></div>
+                </div>
+              </div>
+              Файл LANCamp-Setup.exe появится в загрузках. Открой его двойным щелчком.
+            </Step>
+            <Step title="Пройди синее окно" os="win">
+              <div slot="shot" class="blue">
+                <div class="blue-title">Система Windows защитила ваш компьютер</div>
+                <div class="blue-row"><b>1</b><span class="more">Подробнее</span></div>
+                <div class="blue-row end"><b>2</b><span class="run">Выполнить в любом случае</span></div>
+              </div>
+              Нажми «Подробнее», потом «Выполнить в любом случае». Окно вылезает, потому что у программы нет платной подписи. На английском: More info, Run anyway.
+            </Step>
+            <Step title="Нажми «Установить»" os="win">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Куда поставить LANCamp?</div>
+                <div class="in"><span class="field">C:\Games\LANCamp</span><span class="b px">Установить</span></div>
+              </div>
+              Папка уже вписана, менять её не обязательно. Дальше LANCamp всё скачает и откроется сам.
+            </Step>
+
+            <Step title="Скачай пакет" os="deb">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Загрузки</div>
+                <div class="in file">
+                  <img src={logoUrl} alt="" width="40" height="40" />
+                  <div>lancamp.deb<small>Для Debian и Ubuntu</small></div>
+                </div>
+              </div>
+              Файл lancamp.deb появится в загрузках.
+            </Step>
+            <Step title="Поставь его" os="deb">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Терминал</div>
+                <div class="in term">$ sudo apt install ./lancamp.deb</div>
+              </div>
+              Открой терминал в папке с файлом и выполни <code>sudo apt install ./lancamp.deb</code>
+            </Step>
+            <Step title="Открой LANCamp" os="deb">
+              <img slot="shot" src={logoUrl} alt="" width="120" height="120" />
+              Он появится в меню программ. Дальше всё нужное скачает сам.
+            </Step>
+
+            <Step title="Войди">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Кто идёт?</div>
+                <div class="in"><span class="b px">Я тут впервые</span><span class="b px quiet">У меня есть Ely.by</span></div>
+              </div>
+              Ник и скин хранятся на бесплатном сайте Ely.by, покупать Minecraft не нужно. Нет аккаунта? Жми «Я тут впервые», LANCamp проведёт за руку.
+            </Step>
+            <Step title="Пришли свой ник">
+              <div slot="shot" class="talk"><span class="px me">поставил, мой ник Steve_228</span><span class="px">добавил, залетай к костру</span></div>
+              Напиши его хозяину лагеря в чат. Он откроет тебе мир, без этого сервер не пустит.
+            </Step>
+            <Step title="Играй">
+              <div slot="shot" class="world px"><strong>Наш мир</strong><span>Сейчас играют: 4</span><span class="b px">Играть</span></div>
+              Жми «Играть». Первый запуск дольше обычного: скачивается сам Minecraft. Потом будет быстро.
+            </Step>
+          </ol>
+          <div class="again">
+            <Download windows={windows} debian={debian} />
+          </div>
         </div>
-        <div class="get" id="phone" hidden>
-          <button class="btn" id="copy" type="button">Скопировать ссылку</button>
-          <p class="other" id="copied" role="status">Игра идёт на компьютере. Открой эту страницу там.</p>
-        </div>
-      </div>
+      </section>
     </main>
 
-    <section class="steps" aria-labelledby="how">
-      <h2 id="how">Как зайти</h2>
-      <ol>
-        <li>
-          <h3>Поставь</h3>
-          <p id="run-win">Открой <b>LANCamp-Setup.exe</b>. Если Windows покажет синее окно, нажми «Подробнее», потом «Выполнить в любом случае»: у программы пока нет платной подписи.</p>
-          <p id="run-deb" hidden>В папке с файлом выполни <code>sudo apt install ./lancamp.deb</code> и открой LANCamp из меню программ.</p>
-        </li>
-        <li>
-          <h3>Войди</h3>
-          <p>Ник и скин хранятся на сайте Ely.by. Это бесплатно, покупать Minecraft не нужно. LANCamp сам проведёт по шагам.</p>
-        </li>
-        <li>
-          <h3>Играй</h3>
-          <p>Напиши хозяину лагеря свой ник, и он откроет тебе мир. Дальше жми «Играть»: игру и моды LANCamp скачает сам.</p>
-        </li>
-      </ol>
-    </section>
-
-    <script is:inline define:vars={{ debian, windows }}>
-      const at = (id) => document.getElementById(id);
-      const ua = navigator.userAgent;
-      if (/Android|iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) {
-        at('get').hidden = true;
-        at('phone').hidden = false;
-        at('copy').onclick = async () => {
+    <script is:inline>
+      for (const button of document.querySelectorAll('[data-copy]')) {
+        const says = button.textContent;
+        button.onclick = async () => {
+          const link = location.origin + location.pathname;
+          const note = document.querySelector('[data-copied]');
           try {
-            await navigator.clipboard.writeText(location.href);
-            at('copied').textContent = 'Скопировано. Отправь себе и открой на компьютере.';
+            await navigator.clipboard.writeText(link);
+            button.textContent = 'Скопировано';
+            note.textContent = 'Отправь себе и открой на компьютере';
+            setTimeout(() => (button.textContent = says), 2500);
           } catch {
-            at('copied').textContent = location.host + location.pathname;
+            // Встроенные браузеры чатов могут не дать буфер: показываем адрес, его можно выделить
+            note.textContent = link.replace('https://', '');
           }
         };
-      } else if (/Linux/.test(ua) && !/CrOS/.test(ua)) {
-        at('main').href = debian;
-        at('main').textContent = 'Скачать для Debian';
-        at('other').innerHTML = 'Нужен Windows? <a href="' + windows + '">Скачай .exe</a>';
-        at('run-win').hidden = true;
-        at('run-deb').hidden = false;
-      } else if (/Mac/.test(ua)) {
-        at('other').textContent = 'Для Mac версии пока нет.';
       }
     </script>
   </body>
@@ -113,261 +210,331 @@ const pageUrl = new URL(base, Astro.site).href;
 
 <style>
   /*
-   * Layout. --u is CSS px per scene unit (the scene is 2400 x 440 units, fire at 1200).
-   * Desktop (> 860px): scene on the bottom edge, fire at 68%, text in a left column,
-   * sign on the ground left of the fire. Mobile (<= 860px): everything centred.
+   * --k: сколько пикселей экрана в одном пикселе рисунка. --w и --h: размер рисунка.
+   * --ox и --s: сдвиг поляны внутри него (телефонная картинка уже и с лесом повыше).
    */
-  .camp {
-    /*
-     * Desktop: 1.2 at 1440px wide, down to 0.8 on narrow desktops. Short windows
-     * (or zoomed-in browsers) shrink it further so text + scene fit one screen:
-     * the scene's top 367 units sit under ~450px of text and padding.
-     */
-    --u: max(
-      0.5px,
-      min(clamp(0.8px, calc((100vw - 460px) / 816), 1.2px), calc((100svh - 450px) / 367))
-    );
-    /* Sign scale, 1px at the reference size. */
-    --k: calc(var(--u) / 1.2);
-    /* Fire position: 68% unless that would push the crew off the right edge. */
-    --fire-x: min(68%, calc(100% - var(--u) * 262 - 32px));
-    /* Measured sign width at --k = 1px, used to keep it on screen. */
-    --sign-w: 361;
+  .way {
+    --k: max(3px, calc(100vw / 480));
+    --w: 480;
+    --h: 708;
+    --ox: 0;
+    --s: 18;
 
     position: relative;
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
-    min-height: 100svh;
+    height: calc(var(--k) * var(--h));
     overflow: hidden;
-    background: linear-gradient(
-      180deg,
-      #0b0c22 0% 12.5%,
-      #0e0f29 12.5% 25%,
-      #111230 25% 37.5%,
-      #141436 37.5% 50%,
-      #18163b 50% 62.5%,
-      #1c183f 62.5% 75%,
-      #211a42 75% 87.5%,
-      #271c44 87.5% 100%
-    );
+    background: var(--night-1);
   }
-
-  .camp :global(.scene) {
-    left: var(--fire-x);
-    bottom: 0;
-    margin-left: calc(var(--u) * -1200);
-  }
-
-  .ground {
-    display: none;
-  }
-
-  .sign-spot {
+  .star {
     position: absolute;
-    bottom: calc(var(--u) * 50);
-    left: max(
-      calc(var(--fire-x) - var(--u) * 533),
-      calc(var(--k) * var(--sign-w) / 2 + 16px)
-    );
-    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
   }
-
-  .intro {
-    position: relative;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: flex-start;
-    gap: 20px;
-    padding: clamp(32px, 13svh, 120px) 24px calc(var(--u) * 367) clamp(24px, 9vw, 160px);
-    text-align: left;
-  }
-
   .tagline {
+    position: absolute;
+    inset: calc(var(--k) * 11) 0 auto;
     margin: 0;
-    font-family: var(--font-body);
-    font-size: clamp(24px, 2.4vw, 32px);
-    letter-spacing: 4px;
-    color: var(--muted);
+    font: 700 22px/1.3 var(--font-display);
+    text-align: center;
+    color: var(--glow);
   }
-
+  /* Стоит до рисунка: верхушки ёлок закрывают низ букв */
   .wordmark {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: calc(var(--k) * 81);
     margin: 0;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: clamp(56px, min(10vw, 17svh), 150px);
-    line-height: 1;
-    color: var(--bone);
-    text-shadow: 6px 6px 0 var(--text-shadow);
+    font: 700 min(calc(var(--k) * 60), 12.5vw) / 1 var(--font-display);
+    white-space: nowrap;
   }
-  .lan {
+  .wordmark span {
     color: var(--ember);
   }
 
-  .get {
+  .map {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: calc(var(--k) * var(--w));
+    height: 100%;
+    transform: translateX(-50%);
+  }
+  .art,
+  .flame {
+    position: absolute;
+    image-rendering: pixelated;
+  }
+  .art {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .flame {
+    left: calc(var(--k) * (218 - var(--ox)));
+    top: calc(var(--k) * (154 + var(--s)));
+    width: calc(var(--k) * 44);
+    height: calc(var(--k) * 58);
+    opacity: 0;
+    animation: flame 1s steps(1) infinite;
+  }
+  @keyframes flame {
+    50% { opacity: 1; }
+  }
+  .tag {
+    position: absolute;
+    left: calc(var(--k) * (var(--x) - var(--ox)));
+    top: calc(var(--k) * (var(--y) + var(--s)));
+    padding: 6px 12px;
+    transform: translateX(-50%);
+    background: #0e0f26;
+    font-size: 22px;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--glow);
+  }
+  .soon {
+    color: #b9b0ff;
+  }
+
+  .get,
+  .again {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 14px;
-    margin-top: 8px;
   }
-  .get[hidden] {
-    display: none;
+  .get {
+    position: absolute;
+    inset: calc(var(--k) * 87) 0 auto;
+    padding: 0 16px;
   }
-
-  .btn {
-    display: inline-block;
-    border: 0;
-    padding: 20px 28px 18px;
-    background: var(--ember);
-    box-shadow: 0 6px 0 #a94a16;
-    color: #2a160c;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 20px;
-    line-height: 1.3;
+  .under {
+    margin: 0;
+    padding: 4px 14px;
+    background: #0e0f26;
     text-align: center;
-    text-decoration: none;
-    cursor: pointer;
   }
-  .btn:hover {
-    background: var(--glow);
-  }
-  .btn:active {
-    transform: translateY(4px);
-    box-shadow: 0 2px 0 #a94a16;
+  .bar {
+    color: #5b5590;
   }
 
-  .other {
-    margin: 0;
-    font-family: var(--font-body);
-    font-size: 24px;
-    line-height: 1.2;
-    color: var(--muted);
+  .guide {
+    padding: 40px 64px 88px;
+    background: #172036;
   }
-  .other :global(a) {
+  .wrap {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .guide h2 {
+    margin: 0 0 10px;
+    font: 700 34px/1.2 var(--font-display);
+    text-align: center;
+  }
+  .once {
+    margin: 0 0 40px;
+    text-align: center;
     color: var(--glow);
-    text-underline-offset: 4px;
   }
-  .btn:focus-visible,
-  .other :global(a:focus-visible) {
-    outline: 3px solid var(--bone);
-    outline-offset: 4px;
-  }
-
-  .steps {
-    padding: 56px clamp(24px, 9vw, 160px) 96px;
-    background: var(--ground);
-    font-family: var(--font-body);
-  }
-  .steps h2,
-  .steps h3 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 700;
-    color: var(--bone);
-  }
-  .steps h2 {
-    font-size: 28px;
-  }
-  .steps ol {
+  .guide ol {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-    gap: 40px 48px;
-    margin: 32px 0 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 44px 36px;
+    margin: 0;
     padding: 0;
     list-style: none;
     counter-reset: step;
   }
-  .steps li {
-    counter-increment: step;
-  }
-  .steps h3 {
-    font-size: 20px;
-  }
-  .steps h3::before {
-    content: counter(step) ' ';
-    color: var(--ember);
-  }
-  .steps p {
-    max-width: 44ch;
-    margin: 12px 0 0;
-    font-size: 24px;
-    line-height: 1.25;
-    color: var(--muted);
-  }
-  .steps b {
-    font-weight: 400;
-    color: var(--bone);
-  }
-  .steps code {
+  .guide code {
     font-family: var(--font-body);
     color: var(--glow);
-    overflow-wrap: anywhere;
+  }
+  .again {
+    margin-top: 56px;
+  }
+
+  /* Картинки в шагах */
+  .win {
+    width: 100%;
+    max-width: 330px;
+    padding: 2px;
+    background: #3a3470;
+  }
+  .bar-top {
+    padding: 8px 12px;
+    background: #15122c;
+    font-size: 19px;
+    line-height: 1;
+    color: #cfc7e6;
+  }
+  .in {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 14px;
+    background: #0e0f26;
+  }
+  .file {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    font-size: 23px;
+    line-height: 1.1;
+  }
+  .file small {
+    display: block;
+    font-size: 19px;
+    color: #9c93bf;
+  }
+  .term {
+    font-size: 21px;
+    color: var(--glow);
+  }
+  .field {
+    padding: 9px 12px;
+    background: #08081a;
+    box-shadow: inset 0 0 0 2px #55588c;
+    font-size: 20px;
+    line-height: 1.1;
+  }
+  .b {
+    padding: 11px 10px 12px;
+    background: var(--ember);
+    font: 700 12px/1.2 var(--font-display);
+    text-align: center;
+    color: #1b1838;
+  }
+  .quiet {
+    background: #1b1838;
+    box-shadow: inset 0 0 0 2px #3a3470;
+    color: var(--bone);
+  }
+  .blue {
+    width: 100%;
+    max-width: 330px;
+    padding: 14px 16px;
+    background: #0a4f9e;
+    font: 13px/1.35 'Segoe UI', system-ui, sans-serif;
+    color: #fff;
+  }
+  .blue-title {
+    margin-bottom: 8px;
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  .blue-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .blue-row b {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    background: var(--glow);
+    font: 700 14px/1 var(--font-display);
+    color: #1b1838;
+  }
+  .end {
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+  .more {
+    outline: 2px solid var(--glow);
+    outline-offset: 3px;
+    text-decoration: underline;
+  }
+  .run {
+    padding: 5px 10px;
+    border: 2px solid #fff;
+    outline: 2px solid var(--glow);
+    outline-offset: 2px;
+  }
+  .talk {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 330px;
+    font-size: 22px;
+    line-height: 1.15;
+  }
+  .talk span {
+    align-self: flex-start;
+    padding: 9px 14px;
+    background: #2e2950;
+  }
+  .talk .me {
+    align-self: flex-end;
+    background: var(--glow);
+    color: #1b1838;
+  }
+  .world {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 300px;
+    padding: 16px 16px 18px;
+    background: var(--bone);
+    font-size: 21px;
+    line-height: 1;
+    color: #1b1838;
+  }
+  .world strong {
+    font: 700 17px/1.2 var(--font-display);
+  }
+  .world .b {
+    font-size: 15px;
   }
 
   @media (max-width: 860px) {
-    .camp {
-      --u: 0.7px;
-      --scene-top: 330px;
-
-      display: block;
-      height: 100svh;
-      min-height: 840px;
+    .way {
+      --k: max(1.4px, calc(100vw / 300));
+      --w: 300;
+      --h: 1060;
+      --ox: 90;
+      --s: 50;
     }
-
-    .camp :global(.sky) {
-      --sky-h: calc(var(--scene-top) + var(--u) * 256);
+    .tagline {
+      top: 16px;
+      font-size: 15px;
     }
-
-    .camp :global(.scene) {
-      left: 50%;
-      top: var(--scene-top);
-      bottom: auto;
-    }
-
-    .ground {
-      display: block;
-      position: absolute;
-      inset: calc(var(--scene-top) + var(--u) * 437) 0 0 0;
-      background: var(--ground);
-    }
-
-    .sign-spot {
-      left: 50%;
-      bottom: auto;
-      top: calc(var(--scene-top) + var(--u) * 486);
-    }
-
-    .intro {
-      position: absolute;
-      inset: 56px 0 auto 0;
-      align-items: center;
-      gap: 14px;
-      padding: 0 24px;
-      text-align: center;
+    .wordmark {
+      height: calc(var(--k) * 74);
+      font-size: 15vw;
     }
     .get {
-      align-items: center;
+      top: calc(var(--k) * 85);
+      gap: 8px;
     }
-
-    .tagline {
-      font-size: 24px;
-      letter-spacing: 3px;
+    .under {
+      padding: 3px 10px;
+      font-size: 21px;
     }
-
-    .wordmark {
-      /* 58px as designed; narrower phones scale it so the 6em word plus shadow fits. */
-      font-size: min(58px, calc((100vw - 40px) / 6.1));
+    .tag {
+      padding: 5px 9px;
+      font-size: 18px;
     }
-    .btn {
-      padding: 16px 18px 14px;
-      font-size: 16px;
+    .chat {
+      margin-left: -34px;
     }
-    .steps {
-      padding-top: 24px;
+    .voice {
+      margin: -24px 0 0 -16px;
     }
+    .guide {
+      padding: 32px 16px 64px;
+    }
+  }
+  @media (max-width: 370px) {
+    .tag { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flame { animation: none; }
   }
 </style>

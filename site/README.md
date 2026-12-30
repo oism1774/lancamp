@@ -1,7 +1,7 @@
-# LANCamp - coming soon
+# LANCamp - download page
 
-A one-page "coming soon" site for LANCamp, built with [Astro](https://astro.build) as a fully static site.
-It is meant to be served from GitHub Pages at <https://oism1774.github.io/lancamp/>, so every path lives under `/lancamp/`.
+The page friends open to find out what LANCamp is, download it and install it. Built with [Astro](https://astro.build) as a fully static site.
+Every push to `main` deploys it to GitHub Pages at <https://oism1774.github.io/lancamp/>, so every path lives under `/lancamp/`.
 
 ## Requirements
 
@@ -36,23 +36,24 @@ and open <http://localhost:4321/lancamp/>.
 ## Project layout
 
 ```
-astro.config.mjs        site + base ('/lancamp'), static output
-public/                 SVG assets copied as-is (favicon, campfire marks, heart-fire for later)
-src/pages/index.astro   the page: head/meta, text, and the desktop/mobile layout CSS
+astro.config.mjs            site + base ('/lancamp'), static output
+src/pages/index.astro       the page: head/meta, camp scene, install guide, layout CSS
 src/components/
-  CampScene.astro       pixel scene (hills, pines, ground, light pool, logs, crew, fire)
-  Sky.astro             stars, twinkling stars and shooting stars
-  Sign.astro            the wooden "COMING SOON / pull up a log" sign
-src/data/scene.ts       small arrays the scene is generated from
-src/data/stars.ts       star positions
-src/lib/pixels.ts       turns character-map sprites into SVG paths
-src/styles/global.css   colour and font tokens
-design/                 brief, design references and tokens (not deployed)
+  Sign.astro                a wooden sign by the trail ("what is this" texts)
+  Step.astro                one step of the install guide: picture, title, text
+  Download.astro            the main button: Windows, Debian or "copy the link" on phones
+src/assets/                 pixel art: camp (desktop and phone), second flame frame, logo
+src/styles/global.css       colour and font tokens, shared classes
+src/fonts/                  Cyrillic fallbacks for Silkscreen and VT323
+public/                     favicon, og.png (chat preview) and SVG marks, copied as-is
+design/                     the first "coming soon" brief and references (not deployed)
 ```
 
 Notes:
 
-- Fonts are self-hosted through `@fontsource/silkscreen` (700) and `@fontsource/vt323`; the page makes no third-party requests.
-- There is one layout breakpoint at 860px. On desktop the scene is anchored to the bottom with the fire at 68% of the width; at 860px and below everything is centred.
-- All animation uses `steps()` and stops under `prefers-reduced-motion: reduce`.
-- To change the scene, edit the arrays in `src/data/scene.ts`; coordinates are in a 2400 x 440 viewBox with the fire at x = 1200.
+- A small script in `<head>` sets `data-os` on `<html>` (`win`, `deb`, `mac`, `phone`). CSS shows the matching button and guide steps, so the page also works without the script, as the Windows version.
+- The download addresses never change: the `lancamp-app` release pipeline puts each new version there.
+- The scene is one picture scaled by `--k` (screen pixels per art pixel). Coordinates of signs and labels are in art pixels.
+- There is one main breakpoint at 860px: below it the phone picture is used and the signs are centred.
+- After replacing `public/og.png`, raise `?v=` in `index.astro`, otherwise chats keep the cached picture.
+- The page makes no third-party requests. Animation stops under `prefers-reduced-motion: reduce`.
