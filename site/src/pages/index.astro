@@ -16,8 +16,9 @@ import Step from '../components/Step.astro';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const title = 'LANCamp - все тусовки в одном лагере';
 const description = 'Место для виртуальных тусовок. Сейчас тут наши миры в Minecraft, дальше будут войс, чат и кинозал.';
-// Адреса постоянные: туда конвейер lancamp-app кладёт каждую новую версию.
-const files = 'https://lancamp-files-khandev.s3.eu-north-1.amazonaws.com';
+// Постоянный адрес GitHub: всегда отдаёт файлы последнего релиза.
+const source = 'https://github.com/oism1774/lancamp';
+const files = `${source}/releases/latest/download`;
 const windows = `${files}/LANCamp-Setup.exe`;
 const debian = `${files}/lancamp.deb`;
 const pageUrl = new URL(base, Astro.site).href;
@@ -182,6 +183,7 @@ const stars = [
           </ol>
           <div class="again">
             <Download windows={windows} debian={debian} />
+            <p class="open">Код открыт: <a href={source}>LANCamp на GitHub</a>, там же <a href={`${source}/releases`}>все версии</a></p>
           </div>
         </div>
       </section>
@@ -354,6 +356,11 @@ const stars = [
   }
   .again {
     margin-top: 56px;
+  }
+  .open {
+    margin: 0;
+    text-align: center;
+    color: #cfc7e6;
   }
 
   /* Картинки в шагах */
