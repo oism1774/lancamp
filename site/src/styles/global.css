@@ -1,0 +1,82 @@
+/* В Silkscreen и VT323 нет кириллицы. Те же замены, что в приложении. */
+@font-face { font-family: RuHead; src: url(../fonts/press-start-2p-cyrillic-400-normal.woff2); unicode-range: U+0400-04FF; size-adjust: 80%; font-display: swap; }
+@font-face { font-family: RuText; src: url(../fonts/handjet-cyrillic-500-normal.woff2); unicode-range: U+0400-04FF; size-adjust: 104%; font-display: swap; }
+
+/* Colours and fonts from design/tokens.json */
+:root {
+  --night-1: #0b0c22;
+  --night-2: #111230;
+  --night-3: #18163b;
+  --night-4: #271c44;
+  --ground: #0c0a18;
+  --hills: #1b1840;
+  --pines: #110f26;
+  --violet: #8a7cf2;
+  --ember: #ff8a3d;
+  --glow: #ffc067;
+  --bone: #f2e9dc;
+  --muted: #c9c0dc;
+  --online: #5ee08a;
+  --text-shadow: #1a1238;
+
+  --font-display: 'Silkscreen', RuHead, monospace;
+  --font-body: 'VT323', RuText, monospace;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--night-1);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--night-1);
+  color: var(--bone);
+  font: 24px/1.2 var(--font-body);
+}
+
+a {
+  color: var(--glow);
+  text-underline-offset: 4px;
+}
+a:hover {
+  color: #ffe2c0;
+}
+:focus-visible {
+  outline: 3px solid #fff1c1;
+  outline-offset: 3px;
+}
+
+/* Углы, срезанные на один пиксель рисунка */
+.px {
+  clip-path: polygon(
+    4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%,
+    4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px
+  );
+}
+
+/* data-os ставит скрипт в <head>: win (по умолчанию), deb, mac, phone */
+:root:is([data-os='deb'], [data-os='phone']) .only-win:not(li),
+:root[data-os='deb'] li.only-win,
+:root:not([data-os='deb']) .only-deb,
+:root:not([data-os='phone']) .only-phone,
+:root:not([data-os='mac']) .only-mac,
+:root[data-os='phone'] .not-phone {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

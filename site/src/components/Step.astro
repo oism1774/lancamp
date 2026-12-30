@@ -1,0 +1,39 @@
+---
+// Шаг гайда: картинка (слот shot), заголовок, текст. os - показать только на этой системе.
+interface Props { title: string; os?: 'win' | 'deb' }
+const { title, os } = Astro.props;
+---
+
+<li class:list={['step', os && `only-${os}`]}>
+  <div class="shot px" aria-hidden="true"><slot name="shot" /></div>
+  <h3>{title}</h3>
+  <p><slot /></p>
+</li>
+
+<style>
+  .step {
+    counter-increment: step;
+  }
+  .shot {
+    display: grid;
+    place-items: center;
+    height: 214px;
+    padding: 16px;
+    background: var(--night-1);
+  }
+  h3 {
+    display: flex;
+    gap: 12px;
+    margin: 18px 0 8px;
+    font: 700 19px/1.35 var(--font-display);
+  }
+  h3::before {
+    content: counter(step);
+    font: 34px/24px var(--font-body);
+    color: var(--ember);
+  }
+  p {
+    margin: 0;
+    color: #cfc7e6;
+  }
+</style>
