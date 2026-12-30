@@ -1,3 +1,7 @@
+/* В Silkscreen и VT323 нет кириллицы. Те же замены, что в приложении. */
+@font-face { font-family: RuHead; src: url(../fonts/press-start-2p-cyrillic-400-normal.woff2); unicode-range: U+0400-04FF; size-adjust: 80%; font-display: swap; }
+@font-face { font-family: RuText; src: url(../fonts/handjet-cyrillic-500-normal.woff2); unicode-range: U+0400-04FF; size-adjust: 104%; font-display: swap; }
+
 /* Colours and fonts from design/tokens.json */
 :root {
   --night-1: #0b0c22;
@@ -19,8 +23,8 @@
   --wood-2: #5b3a24;
   --wood-dark: #3a2216;
 
-  --font-display: 'Silkscreen', monospace;
-  --font-body: 'VT323', monospace;
+  --font-display: 'Silkscreen', RuHead, monospace;
+  --font-body: 'VT323', RuText, monospace;
 
   color-scheme: dark;
 }
