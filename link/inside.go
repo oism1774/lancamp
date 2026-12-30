@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -359,8 +360,41 @@ func (c *camp) plugins(w campWorld) ([]pluginOut, error) {
 	return out, nil
 }
 
-// pluginFile находит последнюю версию плагина под нашу игру.
-func (c *camp) pluginFile(id string) (modProject, modVersion, modFile, error) {
+// gameCmp сравнивает версии игры по числам: 26.4.1 новее 26.2, а та - новее 1.21.11.
+func gameCmp(a, b string) int {
+	x, y := strings.Split(a, "."), strings.Split(b, ".")
+	for i := range max(len(x), len(y)) {
+		n, m := 0, 0
+		if i < len(x) {
+			n, _ = strconv.Atoi(x[i])
+		}
+		if i < len(y) {
+			m, _ = strconv.Atoi(y[i])
+		}
+		if n != m {
+			return n - m
+		}
+	}
+	return 0
+}
+
+var gameRe = regexp.MustCompile(`^[0-9]+(\.[0-9]+)+$`)
+
+// newestGame - самая новая версия игры, которую назвал автор. Снапшоты не в счёт.
+func newestGame(v modVersion) string {
+	best := ""
+	for _, g := range v.GameVersions {
+		if gameRe.MatchString(g) && (best == "" || gameCmp(g, best) > 0) {
+			best = g
+		}
+	}
+	return best
+}
+
+// pluginFile находит сборку плагина: ту, что выбрали, или лучшую. Лучшая - под нашу
+// игру, а если такой нет - под самую близкую к ней: плагины часто работают и на
+// версиях новее заявленных, решать хозяину.
+func (c *camp) pluginFile(id, version string) (modProject, modVersion, modFile, error) {
 	m := c.s.mods
 	var p modProject
 	var v modVersion
@@ -372,20 +406,34 @@ func (c *camp) pluginFile(id string) (modProject, modVersion, modFile, error) {
 		return p, v, f, err
 	}
 	var all []modVersion
-	q := url.Values{"loaders": {`["paper","spigot","bukkit"]`}, "game_versions": {`["` + c.game + `"]`}}
+	q := url.Values{"loaders": {`["paper","spigot","bukkit"]`}}
 	if err := m.fetch(m.api+"/project/"+url.PathEscape(p.ID)+"/version?"+q.Encode(), &all); err != nil {
 		return p, v, f, err
 	}
 	sort.SliceStable(all, func(i, j int) bool {
+		if a, b := has(all[i].GameVersions, c.game), has(all[j].GameVersions, c.game); a != b {
+			return a
+		} else if !a {
+			if n := gameCmp(newestGame(all[i]), newestGame(all[j])); n != 0 {
+				return n > 0
+			}
+		}
 		if a, b := all[i].VersionType == "release", all[j].VersionType == "release"; a != b {
 			return a
 		}
 		return all[i].Published > all[j].Published
 	})
 	if len(all) == 0 {
-		return p, v, f, userError{text: p.Title + " has no version for Minecraft " + c.game + " yet."}
+		return p, v, f, userError{text: p.Title + " has no build for Paper."}
 	}
 	v = all[0]
+	if version != "" {
+		at := slices.IndexFunc(all, func(x modVersion) bool { return x.ID == version })
+		if at < 0 {
+			return p, v, f, userError{text: p.Title + " has no build for Paper."}
+		}
+		v = all[at]
+	}
 	for i, x := range v.Files {
 		if x.Primary || i == 0 && f.Name == "" {
 			f.Name, f.URL, f.SHA512, f.Size = x.Filename, x.URL, x.Hashes.SHA512, x.Size
@@ -400,7 +448,11 @@ func (c *camp) pluginFile(id string) (modProject, modVersion, modFile, error) {
 var pluginCDN = "https://cdn.modrinth.com/"
 
 // addPlugin ставит плагин и всё, без чего он не работает. Уже стоит - обновляет.
-func (c *camp) addPlugin(w campWorld, id string) error {
+//
+// version - сборка, которую выбрали руками, пусто - лучшая. Отдаёт, что поставили и
+// под какую игру это заявлено, если не под нашу.
+func (c *camp) addPlugin(w campWorld, id, version string) (map[string]any, error) {
+	said := map[string]any{}
 	have := slices.Clone(w.Plugins)
 	seen := map[string]bool{}
 	old := []string{}
@@ -409,7 +461,11 @@ func (c *camp) addPlugin(w campWorld, id string) error {
 		if len(seen) > 15 {
 			return userError{text: "Something went wrong. Try again."}
 		}
-		p, v, f, err := c.pluginFile(id)
+		pick := version
+		if need {
+			pick = ""
+		}
+		p, v, f, err := c.pluginFile(id, pick)
 		if err != nil || seen[p.ID] {
 			return err
 		}
@@ -417,6 +473,12 @@ func (c *camp) addPlugin(w campWorld, id string) error {
 		at := slices.IndexFunc(have, func(x plugin) bool { return x.Project == p.ID })
 		if at >= 0 && need {
 			return nil // нужный плагин уже стоит, его версию не трогаем
+		}
+		if !need {
+			said["number"] = v.VersionNumber
+			if !has(v.GameVersions, c.game) {
+				said["upto"] = newestGame(v)
+			}
 		}
 		for _, d := range v.Dependencies {
 			if d.Type == "required" && d.ProjectID != "" {
@@ -466,7 +528,7 @@ func (c *camp) addPlugin(w campWorld, id string) error {
 	if e := c.p.rm(w.Panel, "/plugins", old...); err == nil {
 		err = e
 	}
-	return err
+	return said, err
 }
 
 func (c *camp) removePlugin(w campWorld, file string) error {
@@ -707,7 +769,7 @@ func (c *camp) inside(in campOp, w campWorld) (map[string]any, error) {
 	case "player":
 		return ok, c.playerAct(w, in.Player, in.Act, in.Text, in.who)
 	case "plugin.add":
-		return ok, c.addPlugin(w, in.Text)
+		return c.addPlugin(w, in.Text, in.Act)
 	case "plugin.remove":
 		return ok, c.removePlugin(w, in.Text)
 	case "upload":
@@ -753,7 +815,7 @@ func (c *camp) getInside(sp space, w campWorld, tab, file string) (map[string]an
 		return map[string]any{"players": list}, err
 	case "plugins":
 		list, err := c.plugins(w)
-		return map[string]any{"plugins": list}, err
+		return map[string]any{"plugins": list, "must": append([]string{}, w.Must...)}, err
 	}
 	j := c.work(w.ID)
 	out := map[string]any{"work": j, "previous": false}

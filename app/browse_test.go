@@ -28,6 +28,8 @@ func TestBrowse(t *testing.T) {
 			fmt.Fprint(w, `{"hits":[{"project_id":"AABBCCDD","slug":"faithful","title":"Faithful","description":"d","author":"a","icon_url":"x","downloads":5,"display_categories":["32x"]},{"project_id":"../x","title":"bad"}],"total_hits":41}`)
 		case "/api/project/AABBCCDD":
 			fmt.Fprint(w, `{"slug":"faithful","title":"Faithful","project_type":"resourcepack"}`)
+		case "/api/projects":
+			fmt.Fprint(w, `[{"id":"AAAAAAAA","loaders":["fabric","paper"],"client_side":"required"},{"id":"BBBBBBBB","loaders":["fabric","paper"],"client_side":"unsupported"},{"id":"CCCCCCCC","loaders":["paper"],"client_side":"optional"}]`)
 		case "/api/project/AABBCCDD/version":
 			fmt.Fprintf(w, `[{"version_number":"2","version_type":"beta","date_published":"2026-12-02T00:00:00Z","files":[]},{"version_number":"1","version_type":"release","date_published":"2026-12-01T00:00:00Z","files":[{"hashes":{"sha512":"%s"},"url":"http://%s/cdn/F 1.zip","filename":"F 1.zip","primary":true,"size":4}]}]`, hex.EncodeToString(sum[:]), r.Host)
 		case "/mods":
@@ -57,6 +59,21 @@ func TestBrowse(t *testing.T) {
 	json.Unmarshal([]byte(asked.Get("facets")), &facets)
 	if f := fmt.Sprint(facets); !strings.Contains(f, "[versions:26.4.1]") || !strings.Contains(f, "[categories:optimization]") || !strings.Contains(f, "[categories:fabric]") || asked.Get("offset") != "40" || asked.Get("index") != "relevance" || asked.Get("query") != "zoom" {
 		t.Error(asked)
+	}
+	for all, seen := range map[string]bool{"0": true, "1": false} {
+		a.browse(url.Values{"kind": {"plugin"}, "all": {all}})
+		if f := asked.Get("facets"); strings.Contains(f, "versions:") != seen || !strings.Contains(f, "categories:paper") {
+			t.Error(all, f)
+		}
+	}
+	if a.browse(url.Values{"kind": {"mod"}, "all": {"1"}}); !strings.Contains(asked.Get("facets"), "versions:") {
+		t.Error("mods must fit")
+	}
+	if m, err := a.companions("AAAAAAAA,BBBBBBBB,../x,CCCCCCCC"); err != nil || m["AAAAAAAA"] != "required" || m["BBBBBBBB"] != "" || m["CCCCCCCC"] != "" {
+		t.Error(m, err)
+	}
+	if b, err := a.builds("AABBCCDD"); err != nil || len(b["builds"].([]build)) != 2 || b["builds"].([]build)[0].Number != "2" {
+		t.Error(b, err)
 	}
 	if _, err := a.browse(url.Values{"kind": {"modpack"}}); err == nil {
 		t.Error("modpack")

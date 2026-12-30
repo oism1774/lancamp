@@ -40,6 +40,7 @@ type hit struct {
 	Icon      string   `json:"icon"`
 	Downloads int64    `json:"downloads"`
 	Tags      []string `json:"tags"`
+	Client    string   `json:"client"` // у плагина: нужен ли мод в игре
 }
 
 func modrinth(link string, out any) error {
@@ -62,7 +63,7 @@ func modrinth(link string, out any) error {
 	return nil
 }
 
-// browse ищет только то, что подходит нашей версии игры.
+// browse ищет то, что подходит нашей версии игры. Плагины можно смотреть все (all).
 func (a *app) browse(q url.Values) (map[string]any, error) {
 	game := gameVersion(a.kit)
 	if game == "" {
@@ -80,6 +81,9 @@ func (a *app) browse(q url.Values) (map[string]any, error) {
 		facets[1] = []string{"categories:paper", "categories:spigot", "categories:bukkit"}
 	default:
 		return nil, errors.New("Modrinth isn't answering. Try again later.")
+	}
+	if kind == "plugin" && q.Get("all") == "1" {
+		facets = facets[1:]
 	}
 	if c := q.Get("cat"); catRe.MatchString(c) {
 		facets = append(facets, []string{"categories:" + c})
@@ -105,6 +109,8 @@ func (a *app) browse(q url.Values) (map[string]any, error) {
 			Icon       string   `json:"icon_url"`
 			Downloads  int64    `json:"downloads"`
 			Categories []string `json:"display_categories"`
+			Loaders    []string `json:"categories"`
+			ClientSide string   `json:"client_side"`
 		} `json:"hits"`
 		Total int `json:"total_hits"`
 	}
@@ -120,10 +126,84 @@ func (a *app) browse(q url.Values) (map[string]any, error) {
 			if tags == nil {
 				tags = []string{}
 			}
-			hits = append(hits, hit{h.ID, h.Slug, h.Title, h.About, h.Author, h.Icon, h.Downloads, tags})
+			hits = append(hits, hit{h.ID, h.Slug, h.Title, h.About, h.Author, h.Icon, h.Downloads, tags, clientMod(kind, h.Loaders, h.ClientSide)})
 		}
 	}
 	return map[string]any{"hits": hits, "total": in.Total, "page": page, "pages": min((in.Total+pageSize-1)/pageSize, 200)}, nil
+}
+
+// clientMod: есть ли у плагина мод для игры. Видно, только если автор держит плагин и
+// мод в одном проекте. "required" - без мода не работает, "optional" - есть, но можно и без.
+// Сборка под Fabric сама по себе ни о чём не говорит: у серверных плагинов она тоже бывает.
+func clientMod(kind string, loaders []string, side string) string {
+	if kind == "plugin" && slices.Contains(loaders, "fabric") && (side == "required" || side == "optional") {
+		return side
+	}
+	return ""
+}
+
+// companions отвечает, у каких из плагинов есть мод для игры.
+func (a *app) companions(ids string) (map[string]string, error) {
+	list := []string{}
+	for _, id := range strings.Split(ids, ",") {
+		if projRe.MatchString(id) && len(list) < 100 {
+			list = append(list, id)
+		}
+	}
+	out := map[string]string{}
+	if len(list) == 0 {
+		return out, nil
+	}
+	ask, _ := json.Marshal(list)
+	var in []struct {
+		ID         string   `json:"id"`
+		Loaders    []string `json:"loaders"`
+		ClientSide string   `json:"client_side"`
+	}
+	if err := modrinth("/projects?"+url.Values{"ids": {string(ask)}}.Encode(), &in); err != nil {
+		return nil, err
+	}
+	for _, p := range in {
+		out[p.ID] = clientMod("plugin", p.Loaders, p.ClientSide)
+	}
+	return out, nil
+}
+
+type build struct {
+	ID     string   `json:"id"`
+	Number string   `json:"number"`
+	Type   string   `json:"type"`
+	At     string   `json:"at"`
+	Games  []string `json:"games"`
+	Fits   bool     `json:"fits"`
+}
+
+type sentBuild struct {
+	ID     string   `json:"id"`
+	Number string   `json:"version_number"`
+	Type   string   `json:"version_type"`
+	At     string   `json:"date_published"`
+	Games  []string `json:"game_versions"`
+}
+
+// builds - сборки плагина под Paper, новые сверху: хозяин выбирает сам.
+func (a *app) builds(id string) (map[string]any, error) {
+	if !projRe.MatchString(id) {
+		return nil, errors.New("Modrinth isn't answering. Try again later.")
+	}
+	var all []sentBuild
+	if err := modrinth("/project/"+id+"/version?"+url.Values{"loaders": {`["paper","spigot","bukkit"]`}}.Encode(), &all); err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(all, func(x, y sentBuild) int { return strings.Compare(y.At, x.At) })
+	game, out := gameVersion(a.kit), []build{}
+	for _, v := range all[:min(len(all), 40)] {
+		if v.Games == nil {
+			v.Games = []string{}
+		}
+		out = append(out, build{v.ID, v.Number, v.Type, v.At, v.Games, slices.Contains(v.Games, game)})
+	}
+	return map[string]any{"builds": out, "game": game}, nil
 }
 
 // icon отдаёт странице картинку проекта. Сама страница в интернет не ходит.

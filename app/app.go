@@ -644,6 +644,20 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 			break
 		}
 		writeJSON(w, out)
+	case "companions":
+		out, err := a.companions(r.URL.Query().Get("ids"))
+		if err != nil {
+			answer(w, err)
+			break
+		}
+		writeJSON(w, out)
+	case "builds":
+		out, err := a.builds(r.URL.Query().Get("id"))
+		if err != nil {
+			answer(w, err)
+			break
+		}
+		writeJSON(w, out)
 	case "icon":
 		icon(w, r.URL.Query().Get("u"))
 	case "sending":

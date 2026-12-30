@@ -185,6 +185,7 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 .btn.busy { opacity: 1; color: var(--glow); } .btn.busy i { width: 6px; height: 6px; margin-left: 5px; background: var(--ember); animation: hop 1.2s steps(3) infinite; } .btn.busy i:nth-of-type(2) { animation-delay: .2s; } .btn.busy i:nth-of-type(3) { animation-delay: .4s; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; } .tags .state { font-size: 19px; } .going { display: flex; flex-direction: column; gap: 10px; } .note { box-shadow: inset 0 0 0 2px var(--ember); }
 .m .open + small { margin-left: 10px; } .m small.must { color: var(--glow); } .oops { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 16px; background: #4a2414; color: var(--paper); }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; } .m:has(.builds, .modrow, .acts) { flex-wrap: wrap; } .m:has(.builds, .modrow) > .grow { flex: 1 1 300px; } .modrow { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border-top: 2px solid var(--line); padding-top: 12px; } .modrow .grow { flex: 1 1 300px; } .build .grow { flex: 1; } .builds { flex: 1 0 100%; max-height: 340px; overflow: auto; border-top: 2px solid var(--line); scrollbar-color: #4b4380 transparent; } .build { display: flex; align-items: center; gap: 14px; padding: 9px 8px 9px 0; } .build + .build { border-top: 1px solid var(--line); } .build b { display: block; overflow-wrap: anywhere; font-weight: 400; } .build small { font: 18px/1.2 var(--text); color: var(--dim); } .build small.fits { color: var(--moss, #7ed99a); }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; font-size: 21px; } .crumbs button { border: 0; padding: 4px 2px; background: none; color: var(--glow); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; } .crumbs > * { overflow-wrap: anywhere; } .crumbs span { color: var(--dim); }
 .card.flist { gap: 0; padding: 6px 16px; } .flist .frow { padding: 10px 0; } .flist > .frow:first-child, .flist > :first-child .frow { border-top: 0; } .frow small { flex: none; font: 18px/1.2 var(--text); color: var(--dim); } .frow .open { display: flex; align-items: center; gap: 10px; } .frow .open b { overflow-wrap: anywhere; } .frow .open svg { width: 22px; height: 22px; flex: none; color: var(--ember); } .frow .btn { min-height: 38px; } .fmore { padding: 4px 0 14px; } .flist .why { padding: 4px 0 14px; }
 .editor { width: 100%; height: max(260px, calc(var(--h, 760px) - 420px)); resize: vertical; border: 0; padding: 14px; background: #08081a; color: var(--paper); font: 20px/1.3 var(--text); tab-size: 2; box-shadow: inset 0 0 0 2px #55588c; scrollbar-color: #4b4380 #08081a; user-select: text; }
@@ -1246,16 +1247,56 @@ function mapPage(s, w, d) {
   return out;
 }
 
+/* Сборки плагина: какую ставить, решает хозяин, даже если автор не назвал нашу версию игры. */
+let builds = null; // { id, at: "have" | "shop", list, game, error }
+const rangeOf = games => { const g = games.filter(x => /^[0-9.]+$/.test(x)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })); return g.length > 1 ? g[0] + " - " + g.at(-1) : g[0] || "?"; };
+const redrawPlugins = () => { if (shelves.plugins) shelves.plugins.paint(); drawCamp(true); };
+async function openBuilds(id, at) {
+  if (builds && builds.id === id && builds.at === at) { builds = null; return redrawPlugins(); }
+  const mine = builds = { id, at }; redrawPlugins();
+  let r; try { r = await (await fetch("builds?" + new URLSearchParams({ id }))).json(); } catch { r = { error: t("Something went wrong. Try again.") }; }
+  if (builds !== mine) return; builds.list = r.builds; builds.game = r.game; builds.error = r.error; redrawPlugins();
+}
+const buildsButton = (id, at) => { const b = button("VERSIONS", "", () => openBuilds(id, at)); b.setAttribute("aria-expanded", !!(builds && builds.id === id && builds.at === at)); return b; };
+const setPlugin = (id, title, act) => x => { const now = worldNow(); return op(x, { op: "plugin.add", id: now.id, text: id, act }, r => { stale[now.id] = 1; builds = null; toast(r.upto ? t("{0} {1} is on the server. Its author promises it only up to Minecraft {2}, so look at the console after the restart.", title, r.number, r.upto) : t("{0} is on the server. Restart the world to turn it on.", title)); loadDetail(); }); };
+function buildList(id, title, at) {
+  if (!builds || builds.id !== id || builds.at !== at) return "";
+  const have = (detail && detail.plugins || []).find(p => p.project === id);
+  const mine = builds, box = el("div", "builds"); box.onscroll = () => { mine.top = box.scrollTop; }; requestAnimationFrame(() => { box.scrollTop = mine.top || 0; }); // страница перерисовывается сама, место в списке не теряем
+  box.append(...builds.error ? [el("p", "dim", builds.error)] : !builds.list ? [el("p", "dim", t("Loading…"))] : !builds.list.length ? [el("p", "dim", t("This project has no build for Paper."))] : builds.list.map(v => {
+    const on = have && have.version === v.id, b = button(on ? "ADDED" : have ? "REPLACE" : "ADD", v.fits && !on ? "go" : "", setPlugin(id, title, v.id)); b.disabled = !!on;
+    return el("div", "build", el("div", "grow", el("b", "", v.number + (v.type === "release" ? "" : " · " + v.type)), el("small", v.fits ? "fits" : "", "Minecraft " + rangeOf(v.games) + " · " + new Date(v.at).toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB"))), b);
+  }));
+  return box;
+}
+
+/* Мод для игры к плагину: спрашиваем Modrinth один раз на проект. */
+const clientOf = {};
+async function askClients(list) {
+  const ids = list.map(p => p.project).filter(id => id && !(id in clientOf)); if (!ids.length) return;
+  for (const id of ids) clientOf[id] = "";
+  try { const r = await (await fetch("companions?" + new URLSearchParams({ ids: ids.join(",") }))).json(); if (r.error) throw 0; Object.assign(clientOf, r); drawCamp(true); }
+  catch { setTimeout(() => { for (const id of ids) delete clientOf[id]; }, 20000); }
+}
+function modRow(w, d, p) { // строка под плагином: у него есть мод
+  const side = clientOf[p.project]; if (!side || !d.must) return "";
+  const on = d.must.includes(p.project);
+  return el("div", "modrow", el("p", "grow", t(on ? "Everyone who enters this world gets its mod." : side === "required" ? "This plugin needs a mod in the game of every player." : "This plugin also has a mod for the game. It works without it too.")),
+    on ? "" : button("GIVE THE MOD TO EVERYONE", side === "required" ? "go" : "", b => op(b, { op: "world.must", id: w.id, text: p.project, act: "add" }, () => { toast(t("{0} is required now. Friends get it the next time they press Play.", p.title)); loadDetail(); loadMods(); })));
+}
+
 function pluginsPage(s, w, d) {
+  if (d && d.plugins) askClients(d.plugins);
   const f = mineFile(w, "plugin"), list = d && d.plugins || [], out = [], act = (data, text) => b => op(b, { id: w.id, ...data }, () => { stale[w.id] = 1; toast(text); loadDetail(); });
   out.push(staleNote(w));
   out.push(el("div", "row", el("div", "cap grow", t("ON THE SERVER")), button("ADD MY .JAR", "", () => pickFile(".jar", x => sendFile(w, "plugin", x)))));
   if (f) out.push(f.stage ? going() : el("div", "err px", f.error));
   out.push(...!d ? [el("p", "dim", t("Loading…"))] : list.length ? list.map(p => el("div", "card px m tight", el("div", "grow", p.project ? titleLink("plugin", { id: p.project, slug: p.slug, title: p.title }) : el("h2", "", p.title), el("small", "", [p.number, MB(p.size)].filter(Boolean).join(" · "))),
-    p.dir ? button("SETTINGS", "", () => walk({ ...spot, tab: "files", dir: "/plugins/" + p.dir, file: "" })) : "", p.project ? button("UPDATE", "", act({ op: "plugin.add", text: p.project }, t("{0} is up to date.", p.title))) : "", button("REMOVE", "bad", act({ op: "plugin.remove", text: p.file }, t("{0} is removed.", p.title))))) : [el("p", "dim", t("No plugins yet. Pick some below."))]);
-  out.push(el("p", "dim", t("Some plugins need a mod in the players' game. Add it in the Mods tab.")));
+    el("div", "acts", p.dir ? button("SETTINGS", "", () => walk({ ...spot, tab: "files", dir: "/plugins/" + p.dir, file: "" })) : "", p.project ? button("UPDATE", "", act({ op: "plugin.add", text: p.project }, t("{0} is up to date.", p.title))) : "", p.project ? buildsButton(p.project, "have") : "", button("REMOVE", "bad", act({ op: "plugin.remove", text: p.file }, t("{0} is removed.", p.title)))), modRow(w, d, p), p.project ? buildList(p.project, p.title, "have") : "")) : [el("p", "dim", t("No plugins yet. Pick some below."))]);
+  out.push(el("p", "dim", t("If a plugin and its mod are separate projects on Modrinth, LANCamp can't see the link. Add such a mod in the Mods tab.")));
   out.push(el("div", "cap", t("CATALOG")), shelf("plugins", "plugin", h => {
-    const now = worldNow(), have = detail && detail.plugins && detail.plugins.some(p => p.project === h.id), b = button(have ? "ADDED" : "ADD", have ? "" : "go", x => op(x, { op: "plugin.add", id: now.id, text: h.id }, () => { stale[now.id] = 1; toast(t("{0} is on the server. Restart the world to turn it on.", h.title)); loadDetail(); })); b.disabled = !!have; return b;
+    const have = detail && detail.plugins && detail.plugins.some(p => p.project === h.id), b = button(have ? "ADDED" : "ADD", have ? "" : "go", setPlugin(h.id, h.title)); b.disabled = !!have;
+    return [buildsButton(h.id, "shop"), b, buildList(h.id, h.title, "shop")];
   }));
   return out;
 }
@@ -1354,8 +1395,8 @@ const titleLink = (kind, h) => { const b = el("button", "open", el("h2", "", el(
 let shelves = {};
 function shelf(key, kind, action) { // action(h) даёт кнопку справа
   if (shelves[key]) { shelves[key].paint(); return shelves[key].root; }
-  const q = { q: "", cat: "", sort: "downloads", page: 0 }; let data = null, error = "", turn = 0;
-  const text = input("", 100, t("Search on Modrinth")), order = el("select", "px inp"), form = el("form", "find", text, order, el("button", "btn go px", t("FIND"))), cats = el("div", "chips"), body = el("div", "shelf"), root = el("div", "shelf", form, cats, body);
+  const q = { q: "", cat: "", sort: "downloads", page: 0, all: kind === "plugin" ? 1 : 0 }; let data = null, error = "", turn = 0;
+  const text = input("", 100, t("Search on Modrinth")), order = el("select", "px inp"), form = el("form", "find", text, order, el("button", "btn go px", t("FIND"))), cats = el("div", "chips"), body = el("div", "shelf"), fit = el("div", "chips"), root = el("div", "shelf", form, kind === "plugin" ? fit : "", cats, body);
   order.setAttribute("aria-label", t("Order")); order.append(...ORDER.map(([v, n]) => { const o = el("option", "", t(n)); o.value = v; return o; })); order.value = q.sort;
   const load = async () => {
     const mine = ++turn; error = ""; body.style.opacity = .5;
@@ -1367,8 +1408,9 @@ function shelf(key, kind, action) { // action(h) даёт кнопку спра�
   const jump = (n, b) => { q.page = n; load().then(() => form.scrollIntoView({ block: "start" })); };
   const draw = () => {
     cats.replaceChildren(...["", ...SHELF[kind]].map(c => { const b = el("button", "chip px", t(c ? TAGS[c] : "All")); b.setAttribute("aria-pressed", c === q.cat); b.onclick = () => { q.cat = c; q.page = 0; load(); draw(); }; return b; }));
-    body.replaceChildren(...error ? [el("div", "err px", error)] : !data ? [el("p", "dim", t("Loading…"))] : !data.hits.length ? [el("p", "dim", t("Nothing found for our Minecraft version."))] : [
-      ...data.hits.map(h => el("div", "card px m tight", pic(h.icon), el("div", "grow", titleLink(kind, h), el("p", "dim", h.about), el("small", "", [h.author, t("downloads: {0}", many(h.downloads)), ...h.tags.filter(x => TAGS[x]).slice(0, 3).map(x => t(TAGS[x]))].join(" · "))), action(h))),
+    if (kind === "plugin") fit.replaceChildren(...[[1, "All Minecraft versions"], [0, "Only for our version"]].map(([v, n]) => { const b = el("button", "chip px", t(n)); b.setAttribute("aria-pressed", q.all === v); b.onclick = () => { q.all = v; q.page = 0; load(); draw(); }; return b; }));
+    body.replaceChildren(...error ? [el("div", "err px", error)] : !data ? [el("p", "dim", t("Loading…"))] : !data.hits.length ? [el("p", "dim", t(q.all ? "Nothing found." : "Nothing found for our Minecraft version."))] : [
+      ...data.hits.map(h => el("div", "card px m tight", pic(h.icon), el("div", "grow", titleLink(kind, h), el("p", "dim", h.about), el("small", "", [h.author, t("downloads: {0}", many(h.downloads)), ...h.tags.filter(x => TAGS[x]).slice(0, 3).map(x => t(TAGS[x]))].join(" · ")), h.client === "required" ? el("small", "must", " · " + t("needs a mod in the game")) : ""), ...[action(h)].flat())),
       data.pages > 1 ? el("div", "pager", ...[["BACK", -1], ["NEXT", 1]].map(([n, by]) => { const b = button(n, "", () => jump(q.page + by)); b.disabled = q.page + by < 0 || q.page + by >= data.pages; return b; }).toSpliced(1, 0, el("span", "", t("Page {0} of {1}", q.page + 1, data.pages)))) : ""]);
   };
   form.onsubmit = e => { e.preventDefault(); q.q = text.value.trim(); q.page = 0; if (q.q && order.value === "downloads" && !order.dataset.mine) order.value = "relevance"; if (!q.q && !order.dataset.mine) order.value = "downloads"; q.sort = order.value; load(); };

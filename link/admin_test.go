@@ -603,3 +603,48 @@ func TestMust(t *testing.T) {
 		t.Error("removed")
 	}
 }
+
+func TestPluginBuilds(t *testing.T) {
+	builds := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/version") {
+			if strings.Contains(r.URL.RawQuery, "game_versions") {
+				t.Error("asked only for our version")
+			}
+			fmt.Fprint(w, "["+builds+"]")
+			return
+		}
+		fmt.Fprint(w, `{"id":"AAAAAAAA","slug":"patpat","title":"PatPat"}`)
+	}))
+	defer srv.Close()
+	old := pluginCDN
+	pluginCDN = srv.URL
+	defer func() { pluginCDN = old }()
+	c := &camp{game: "26.4.1", s: &server{mods: &mods{api: srv.URL}}}
+	b := func(id, kind, at, games string) string {
+		return fmt.Sprintf(`{"id":"%s","version_type":"%s","date_published":"%s","game_versions":[%s],"files":[{"filename":"%s.jar","url":"%s/x","primary":true,"size":3,"hashes":{"sha512":"%0128d"}}]}`, id, kind, at, games, id, srv.URL, 1)
+	}
+	want := func(pick, id, upto string) {
+		t.Helper()
+		_, v, _, err := c.pluginFile("AAAAAAAA", pick)
+		if err != nil || v.ID != id || newestGame(v) != upto {
+			t.Error(pick, v.ID, newestGame(v), err)
+		}
+	}
+	past := b("backport", "release", "2026-12-20", `"1.21.11"`) + "," + b("near", "release", "2026-02-01", `"1.16.5","26.2","26.10-rc-1"`) + "," + b("beta", "beta", "2026-03-01", `"26.1"`)
+	builds = past
+	want("", "near", "26.2")
+	want("backport", "backport", "1.21.11")
+	builds = past + "," + b("ours", "beta", "2026-01-01", `"26.4.1"`)
+	want("", "ours", "26.4.1")
+	if _, _, _, err := c.pluginFile("AAAAAAAA", "nope"); err == nil {
+		t.Error("a build of someone else")
+	}
+	builds = ""
+	if _, _, _, err := c.pluginFile("AAAAAAAA", ""); err == nil {
+		t.Error("no builds")
+	}
+	if gameCmp("26.10", "26.9") <= 0 || gameCmp("26.4", "26.4.0") != 0 {
+		t.Error("gameCmp")
+	}
+}
