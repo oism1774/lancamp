@@ -1,38 +1,73 @@
-# LANCamp
+<p align="center">
+  <a href="https://oism1774.github.io/lancamp/"><img src="site/public/og.png" alt="LANCamp: ночная поляна в лесу, друзья у костра" width="720"></a>
+</p>
 
-- `app/` - приложение для Windows и Linux: Go и системный webview, интерфейс в `page.html` и `ui/`
-- `link/` - служба `lancamp-link` на сервере с панелью: вход через Ely.by, пространства, миры, админка
-- `deploy/` - выпуск и выкатка
-- `rig/` - тестовый стенд: поддельный Wings, S3 и проверки интерфейса. В релиз не входит
+<h1 align="center">LANCamp</h1>
 
-## Как выходит релиз
+<p align="center">
+  Место для виртуальных тусовок: игры, войс, чат и кинозал в одном лагере.<br>
+  <em>A self-hosted camp for a group of friends. It starts with Minecraft.</em>
+</p>
 
-Пуш в `main`, который трогает `app/`, `link/` или `deploy/`, и дальше само:
+<p align="center">
+  <a href="https://github.com/oism1774/lancamp/releases/latest"><img alt="Последняя версия" src="https://img.shields.io/github/v/release/oism1774/lancamp?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=ff8a3d"></a>
+  <a href="https://github.com/oism1774/lancamp/actions/workflows/release.yml"><img alt="Релиз" src="https://github.com/oism1774/lancamp/actions/workflows/release.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/oism1774/lancamp/actions/workflows/security.yml"><img alt="Безопасность" src="https://github.com/oism1774/lancamp/actions/workflows/security.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPLv3-8a7cf2"></a>
+</p>
 
-1. Проверки на Linux и Windows. На Windows ещё и по-настоящему ставим LANCamp, переносим на другой диск, обновляем и удаляем (`rig/windows/install.py`). В остальных ветках конвейер делает только этот шаг.
-2. Номер версии. `VERSION` - откуда считать; если такой релиз уже есть, прибавляется единица в конце. Для крупной версии впиши туда, например, `2.8.0`.
-3. Сборка и релиз на GitHub со списком коммитов.
-4. Служба уходит в S3, панель в течение минуты ставит её сама. Не поднялась - панель возвращает прежнюю, а конвейер останавливается.
-   Если `link/` и `deploy/lancamp-update` не менялись, панель не трогаем, и она может быть выключена.
-5. Приложение уходит в S3 только после того, как служба ответила новой версией. На Windows LANCamp обновится при следующем запуске, на Debian нужен новый `lancamp.deb`.
+## Скачать
 
-Упало на полпути - в Actions открой запуск и нажми Re-run failed jobs.
-Нужно вернуть как было - `git revert` плохого коммита и пуш: выйдет новая версия со старым кодом.
+| Система | Файл |
+| --- | --- |
+| Windows 10 и 11 | [LANCamp-Setup.exe](https://github.com/oism1774/lancamp/releases/latest/download/LANCamp-Setup.exe) |
+| Debian и Ubuntu | [lancamp.deb](https://github.com/oism1774/lancamp/releases/latest/download/lancamp.deb) |
 
-## Установщик
+Как поставить, с картинками: [oism1774.github.io/lancamp](https://oism1774.github.io/lancamp/#guide). На Windows программа дальше обновляется сама.
 
-`LANCamp-Setup.exe` спрашивает папку, ставит туда `LANCamp.exe` с игрой, запускает его и закрывается. Внутри это один и тот же файл: из него же обновляются уже установленные копии. Кто он сейчас, решает `setupMode` в `app/setup_windows.go`: имя `LANCamp.exe` рядом с `state.json` - программа, всё остальное - установщик. Ставит он всегда самую новую версию из S3, даже если сам старый.
+Лагерь закрытый: программа открыта для всех, а в наши миры пускает только хозяин.
 
-## Настройка (один раз)
+## Что умеет
 
-1. `deploy/pack-setup > aws-setup.sh`, загрузить файл в AWS CloudShell и выполнить `bash aws-setup.sh`.
-2. На панели: `curl -fsS https://lancamp-files-khandev.s3.eu-north-1.amazonaws.com/deploy/lancamp-update | sudo bash -s setup`
+**Для друзей.** Одна кнопка «Играть»: программа сама ставит Minecraft, моды и обновления. Вход через Ely.by, свои скины, ресурс-паки, видно, кто сейчас в игре.
 
-Ключей AWS и SSH в GitHub нет. GitHub доказывает AWS подписанным токеном, что это ветка `main` этого репозитория, и может только класть сборки. На сервер он не заходит: сервер сам забирает сборку.
-Кто может пушить в `main`, тот может обновить программу у всех и службу на панели.
+**Для хозяина.** Всё управление внутри программы, без панели:
 
-Посмотреть на панели: `journalctl -u lancamp-update -n 40`, `systemctl list-timers lancamp-update.timer`.
+- пространства: у каждого свои люди и свои миры;
+- новый мир в пару кликов: порт, память, whitelist и ночной бэкап настраиваются сами;
+- консоль, игроки, файлы сервера, правила мира, загрузка своей карты;
+- моды и плагины из Modrinth, обязательные моды для отдельных миров.
 
-## Чего нет в истории
+**Скоро.** Войс, чат и кинозал.
 
-История до 2.7.0 собрана из архивов. У 1.4.0, 2.0.0, 2.2.1 и приложения 2.6.1 сохранились только сборки: коммиты пустые, файлы лежат в релизах. От 2.1, 2.2.0 и 2.6.0 не осталось ничего.
+## Как устроено
+
+```mermaid
+flowchart LR
+  app["Программа<br>app/"] -->|вход, миры, моды, админка| link["Служба lancamp-link<br>link/"]
+  link --> ely["Ely.by<br>вход и скины"]
+  link --> drasl["Drasl<br>аккаунты лагеря"]
+  link --> pelican["Pelican<br>серверы игры"]
+  app -->|запускает| game["Freesm Launcher<br>и Minecraft"]
+  game --> worlds["Миры"]
+  pelican --> worlds
+```
+
+| Папка | Что внутри |
+| --- | --- |
+| [`app/`](app) | программа для Windows и Linux: Go и системный webview, без Electron |
+| [`link/`](link) | служба на сервере, только стандартная библиотека Go |
+| [`site/`](site) | страница скачивания на Astro |
+| [`deploy/`](deploy) | сборка, выкатка и автообновление сервера |
+| [`test/`](test) | проверка установщика на настоящей Windows |
+| [`docs/`](docs) | [как выходит релиз](docs/release.md) |
+
+Собрать и проверить у себя: [CONTRIBUTING.md](CONTRIBUTING.md). Нашёл уязвимость: [SECURITY.md](SECURITY.md).
+
+## Лицензия
+
+[GPLv3](LICENSE) или новее. Код можно читать, менять и раздавать, но переделки, которые раздаёшь другим, тоже должны быть открыты.
+
+LANCamp запускает игру через [Freesm Launcher](https://github.com/FreesmTeam/FreesmLauncher), мы поставляем его без изменений. Остальные проекты, на которых всё держится, перечислены в [licenses.txt](app/ui/licenses.txt).
+
+Minecraft - товарный знак Mojang Synergies AB. LANCamp не официальный продукт Minecraft, не одобрен Mojang или Microsoft и не связан с ними.

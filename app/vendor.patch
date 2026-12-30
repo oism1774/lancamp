@@ -1,0 +1,11 @@
+--- a/app/vendor/github.com/jchv/go-webview2/webviewloader/module.go
++++ b/app/vendor/github.com/jchv/go-webview2/webviewloader/module.go
+@@ -10,7 +10,7 @@
+ )
+ 
+ var (
+-	nativeModule                                       = windows.NewLazyDLL("WebView2Loader")
++	nativeModule                                       = windows.NewLazySystemDLL("WebView2Loader.dll")
+ 	nativeCreate                                       = nativeModule.NewProc("CreateCoreWebView2EnvironmentWithOptions")
+ 	nativeCompareBrowserVersions                       = nativeModule.NewProc("CompareBrowserVersions")
+ 	nativeGetAvailableCoreWebView2BrowserVersionString = nativeModule.NewProc("GetAvailableCoreWebView2BrowserVersionString")

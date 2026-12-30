@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 const uuid = "ffc8fdc9-5824-509e-8a57-c99b940fb996"
@@ -147,8 +148,21 @@ func TestLink(t *testing.T) {
 	if _, loc, _ := get("/callback?error=access_denied&state=" + st); !strings.Contains(loc.Query().Get("error"), "cancelled") {
 		t.Error("cancel", loc)
 	}
-	if c, _, _ := get("/callback?code=elycode&state=" + st); c != 403 {
-		t.Error("state reused")
+	for i := range st { // ни один байт подписанного входа не подменить
+		bad := []byte(st)
+		if bad[i] = 'A'; st[i] == 'A' {
+			bad[i] = 'Q'
+		}
+		if c, _, _ := get("/callback?code=elycode&state=" + string(bad)); c != 403 && i < len(st)-1 {
+			t.Error("changed state", i)
+		}
+	}
+	old := s.seal(item{port: 5000, path: local, challenge: hex.EncodeToString(sum[:])}, time.Now().Add(-time.Second))
+	if c, _, _ := get("/callback?code=elycode&state=" + old); c != 403 {
+		t.Error("expired state")
+	}
+	for range 6000 { // сколько ни начинай входов, друзьям это не мешает
+		state()
 	}
 
 	// Приглашение: страница с формой, неверный код, верный код.

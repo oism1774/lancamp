@@ -14,5 +14,5 @@ cp link/lancamp-link.service deploy/lancamp-update "$pack/"
 echo "$version" > "$pack/VERSION"
 tar -czf dist/lancamp-link.tar.gz --owner=0 --group=0 -C "$pack" .
 rm -rf "$pack"
-(cd dist && sha256sum lancamp-link.tar.gz > lancamp-link.tar.gz.sha256)
+(cd dist && sha256sum lancamp-link.tar.gz > lancamp-link.tar.gz.sha256 && sha256sum LANCamp-Setup.exe lancamp.deb lancamp-link.tar.gz > SHA256SUMS)
 ls -l dist

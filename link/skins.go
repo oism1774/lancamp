@@ -240,9 +240,14 @@ func (k *skins) fetch(link string) ([]byte, error) {
 // refreshSkin: приложение убрало свой скин и просит вернуть скин с Ely.by
 // сразу, а не через 5 минут.
 func (s *server) refreshSkin(w http.ResponseWriter, r *http.Request) {
-	id := strings.ReplaceAll(r.URL.Query().Get("player"), "-", "")
-	if !idRe.MatchString(id) {
-		http.Error(w, "bad request", http.StatusBadRequest)
+	_, id, err := s.whoPlays(r) // только свой: каждый запрос - это походы на Ely.by
+	if errors.Is(err, errNotAdmin) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if err != nil {
+		log.Println("skin:", err)
+		http.Error(w, "try later", http.StatusBadGateway)
 		return
 	}
 	uuid := id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:]

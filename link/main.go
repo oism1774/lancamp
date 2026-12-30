@@ -15,6 +15,8 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -49,14 +51,14 @@ type server struct {
 	camp        *camp
 
 	mu      sync.Mutex
-	items   map[string]item  // начатые входы и одноразовые коды
+	items   map[string]item  // приглашения и одноразовые коды
 	known   map[string]known // кто с каким токеном пришёл
 	linking sync.Mutex       // два входа сразу не создадут аккаунт дважды
 }
 
 // item живёт 10 минут и используется один раз.
 type item struct {
-	kind      string // login, invite или code
+	kind      string // invite или code
 	expires   time.Time
 	port      int // куда вернуть браузер: 127.0.0.1:port/path
 	path      string
@@ -111,7 +113,7 @@ func main() {
 		listen = "127.0.0.1:25590"
 	}
 	log.Printf("ready on %s, redirect URI: %s/callback, invites required: %v", listen, s.public, s.invite)
-	srv := &http.Server{Addr: listen, Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
+	srv := &http.Server{Addr: listen, Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
 	log.Fatal(srv.ListenAndServe())
 }
 
@@ -119,7 +121,6 @@ func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /login", s.login)
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, version) }) // по нему выкатка видит, что служба обновилась
-	mux.HandleFunc("GET /worlds", s.worlds)
 	mux.HandleFunc("GET /spaces", s.getSpaces)
 	mux.HandleFunc("GET /admin/camp", s.admin(s.getCamp))
 	mux.HandleFunc("POST /admin/camp", s.admin(s.postCamp))
@@ -149,9 +150,6 @@ func (s *server) put(it item) (string, bool) {
 		return "", false
 	}
 	it.expires = now.Add(10 * time.Minute)
-	if it.kind == "login" {
-		it.expires = now.Add(time.Hour) // новичок ещё регистрируется и ждёт письмо от Ely.by
-	}
 	key := randomHex(24)
 	s.items[key] = it
 	return key, true
@@ -182,20 +180,47 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		page(w, http.StatusBadRequest, "This link is broken", "Go back to LANCamp and press Sign in with Ely.by again.", "")
 		return
 	}
-	state, ok := s.put(item{kind: "login", port: port, path: q.Get("path"), challenge: q.Get("challenge")})
-	if !ok {
-		page(w, http.StatusTooManyRequests, "Too many sign-ins right now", "Try again in a few minutes.", "")
-		return
-	}
 	http.Redirect(w, r, s.ely+"/oauth2/v1?"+url.Values{
 		"client_id": {s.elyClient}, "redirect_uri": {s.public + "/callback"}, "response_type": {"code"},
-		"scope": {"account_info"}, "state": {state}, "prompt": {"select_account"},
+		"scope": {"account_info"}, "state": {s.seal(item{port: port, path: q.Get("path"), challenge: q.Get("challenge")}, time.Now().Add(loginTime))}, "prompt": {"select_account"},
 	}.Encode(), http.StatusFound)
+}
+
+const loginTime = time.Hour // новичок ещё регистрируется и ждёт письмо от Ely.by
+
+// seal прячет начатый вход в сам параметр state и подписывает его. У себя не храним
+// ничего: иначе любой мог бы забить память начатыми входами, и друзья бы не вошли.
+func (s *server) seal(it item, until time.Time) string {
+	path, _ := hex.DecodeString(it.path)
+	challenge, _ := hex.DecodeString(it.challenge)
+	b := binary.BigEndian.AppendUint64(nil, uint64(until.Unix()))
+	b = binary.BigEndian.AppendUint16(b, uint16(it.port))
+	b = append(append(b, path...), challenge...)
+	return base64.RawURLEncoding.EncodeToString(append(b, s.sign(b)...))
+}
+
+const sealed = 8 + 2 + 16 + 32
+
+func (s *server) unseal(state string) (item, bool) {
+	b, err := base64.RawURLEncoding.DecodeString(state)
+	if err != nil || len(b) != sealed+sha256.Size || !hmac.Equal(b[sealed:], s.sign(b[:sealed])) {
+		return item{}, false
+	}
+	return item{
+		port: int(binary.BigEndian.Uint16(b[8:])), path: hex.EncodeToString(b[10:26]), challenge: hex.EncodeToString(b[26:sealed]),
+	}, time.Now().Unix() < int64(binary.BigEndian.Uint64(b))
+}
+
+func (s *server) sign(b []byte) []byte {
+	m := hmac.New(sha256.New, s.secret)
+	m.Write([]byte("login state\n")) // паролям из того же секрета не пересечься
+	m.Write(b)
+	return m.Sum(nil)
 }
 
 func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	it, ok := s.take(q.Get("state"), "login")
+	it, ok := s.unseal(q.Get("state"))
 	if !ok {
 		page(w, http.StatusForbidden, "This sign-in took too long", "Go back to LANCamp and press Sign in with Ely.by again.", "")
 		return
@@ -288,8 +313,10 @@ func (s *server) redeem(w http.ResponseWriter, r *http.Request) {
 func page(w http.ResponseWriter, code int, title, text, inviteID string) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(code)
 	pageTmpl.Execute(w, map[string]string{"Title": pageRu[title], "Text": pageRu[text], "TitleEn": title, "TextEn": text, "Invite": inviteID})
 }

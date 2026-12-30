@@ -5,6 +5,6 @@ Priority: optional
 Architecture: amd64
 Depends: libc6, libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37, xdg-utils, zenity
 Maintainer: LANCamp <lancamp@khandev.xyz>
-Homepage: https://khandev.xyz
+Homepage: https://github.com/oism1774/lancamp
 Description: LANCamp
  Installs the camp's Minecraft, signs you in and opens lancamp:// links.

@@ -1,0 +1,29 @@
+name: Что-то сломалось
+description: Ошибка в программе, на сайте или на сервере
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Что ты делал, чего ждал и что вышло. Скриншот очень помогает.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия LANCamp
+      description: Настройки, раздел «Обновления»
+      placeholder: 2.12.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Система
+      options: [Windows 11, Windows 10, Debian или Ubuntu, Другое]
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Не выкладывай сюда `accounts.json`, пароли и коды входа. Уязвимости присылай закрытым сообщением на вкладке Security.

@@ -11,10 +11,11 @@ mkdir -p dist
   x86_64-w64-mingw32-windres --preprocessor=cat ready.rc -O coff -o ../rsrc_windows_amd64.syso && rm ready.rc)
 GOOS=windows go build -trimpath -ldflags "-H=windowsgui $FLAGS" -o dist/LANCamp-Setup.exe .
 P=$(mktemp -d)
-mkdir -p "$P/DEBIAN" "$P/usr/bin" "$P/usr/share/applications" "$P/usr/share/icons/hicolor/scalable/apps"
+mkdir -p "$P/DEBIAN" "$P/usr/bin" "$P/usr/share/applications" "$P/usr/share/icons/hicolor/scalable/apps" "$P/usr/share/doc/lancamp"
 GOOS=linux go build -trimpath -ldflags "$FLAGS" -o "$P/usr/bin/lancamp" .
 sed "s/@VERSION@/$VERSION/" packaging/control > "$P/DEBIAN/control"
 cp packaging/lancamp.desktop "$P/usr/share/applications/"
+cp ui/licenses.txt "$P/usr/share/doc/lancamp/copyright"
 cp icon.svg "$P/usr/share/icons/hicolor/scalable/apps/lancamp.svg"
 chmod -R u=rwX,go=rX "$P"
 dpkg-deb --root-owner-group -Zxz --build "$P" dist/lancamp.deb

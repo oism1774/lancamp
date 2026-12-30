@@ -420,6 +420,8 @@ func (a *app) handler(addr, path string) http.Handler {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; sandbox") // картинки и данные - не страницы
 
 		if r.Method == http.MethodGet && action == "" {
 			nonce := randomHex(16)
@@ -549,6 +551,9 @@ func (a *app) handler(addr, path string) http.Handler {
 				return
 			}
 			answer(w, openBrowser(in.URL))
+			return
+		case "code":
+			answer(w, openBrowser(ownSource))
 			return
 		case "source":
 			answer(w, openBrowser(launcherSource))

@@ -468,7 +468,7 @@ func (c *camp) whitelist(w *campWorld, on bool) error {
 	}
 	next := map[string]string{}
 	for _, p := range all {
-		if sp.sees(p.Name) {
+		if sp.sees(p.Name, p.UUID) {
 			next[p.UUID] = p.Name
 		}
 	}
@@ -545,6 +545,9 @@ func (c *camp) whitelist(w *campWorld, on bool) error {
 
 // guardAll обходит миры, где whitelist ведём мы.
 func (c *camp) guardAll() {
+	if all, err := c.s.campers(); err == nil {
+		c.pinAll(all)
+	}
 	for _, sp := range c.view() {
 		for _, w := range sp.Worlds {
 			if !w.Guard || w.Stage != "" || w.Panel == "" {

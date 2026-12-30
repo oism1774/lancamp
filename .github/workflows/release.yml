@@ -4,7 +4,7 @@ name: Релиз
 on:
   push:
     branches: ['**'] # выкатывается только main, остальные просто проверяем
-    paths: ['app/**', 'link/**', 'deploy/**', 'rig/windows/**', 'VERSION', '.github/workflows/release.yml']
+    paths: ['app/**', 'link/**', 'deploy/**', 'test/windows/**', 'VERSION', '.github/workflows/release.yml']
   pull_request:
   workflow_dispatch:
 
@@ -28,10 +28,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: '1.24'
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable # Go закрывает дыры только в свежих версиях
           cache: false
       - name: Приложение
         working-directory: app
@@ -51,10 +53,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: '1.24'
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable # Go закрывает дыры только в свежих версиях
           cache: false
       - name: Ставим, переносим, обновляем и удаляем по-настоящему
         shell: bash
@@ -62,12 +66,12 @@ jobs:
           PYTHONUTF8: '1'
         run: |
           pip install -q playwright pillow
-          python rig/windows/install.py
-      - uses: actions/upload-artifact@v7
+          python test/windows/install.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: windows-screens
-          path: rig/windows/shots
+          path: test/windows/shots
           retention-days: 7
 
   build:
@@ -78,17 +82,19 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write # тег и релиз
+      id-token: write # подпись происхождения файлов
+      attestations: write
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.24'
+          go-version: stable # Go закрывает дыры только в свежих версиях
           cache: false
       - name: Номер версии
         id: version
@@ -99,6 +105,14 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq binutils-mingw-w64-x86-64 >/dev/null
           deploy/build "${{ steps.version.outputs.version }}"
+      - name: Подпись происхождения
+        if: steps.version.outputs.fresh == 'yes' && !github.event.repository.private # в приватных репозиториях её нет
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/LANCamp-Setup.exe
+            dist/lancamp.deb
+            dist/lancamp-link.tar.gz
       - name: Релиз
         if: steps.version.outputs.fresh == 'yes'
         run: |
@@ -119,7 +133,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.build.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Файлы релиза
@@ -129,16 +143,16 @@ jobs:
           sub=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" |
             jq -r '.value | split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | . + "=" * ((4 - length % 4) % 4) | @base64d | fromjson.sub')
           echo "$sub"
-          grep -qxF "SUB=\"$sub\"" deploy/aws-setup.sh || { echo "::error::В deploy/aws-setup.sh другая подпись, поправь SUB и запусти его заново."; exit 1; }
+          grep -qF "\"$sub\"" deploy/aws-setup.sh || { echo "::error::В deploy/aws-setup.sh нет такой подписи: впиши её в SUBS и запусти скрипт заново."; exit 1; }
       - name: Роль в AWS
         id: role
         run: |
           arn=$(curl -fsS "$FILES/deploy/role.txt") || {
-            echo "::error::AWS ещё не настроен: запусти deploy/aws-setup.sh в CloudShell (README, раздел «Настройка»), потом Re-run failed jobs."
+            echo "::error::AWS ещё не настроен: запусти deploy/aws-setup.sh в CloudShell (docs/release.md), потом Re-run failed jobs."
             exit 1
           }
           echo "arn=$arn" >> "$GITHUB_OUTPUT"
-      - uses: aws-actions/configure-aws-credentials@v6
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ steps.role.outputs.arn }}
           aws-region: eu-north-1

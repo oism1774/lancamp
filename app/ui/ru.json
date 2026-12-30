@@ -635,6 +635,8 @@
 "The update didn't download. Try again later.":"Обновление не скачалось. Попробуй позже.",
 "LANCamp {0} is out. Install the fresh lancamp.deb to get it.":"Вышел LANCamp {0}. Чтобы получить его, поставь свежий lancamp.deb.",
 "ABOUT":"О ПРОГРАММЕ",
+"LANCamp":"LANCamp",
+"Free software under GPLv3: read the code, change it, share it.":"Свободная программа под GPLv3: код можно читать, менять и раздавать.",
 "Freesm Launcher 3.0.0":"Freesm Launcher 3.0.0",
 "It starts Minecraft for LANCamp. Made by the authors of Freesm, Prism Launcher and MultiMC. License: GPLv3, we ship it unchanged.":"Он запускает Minecraft для LANCamp. Его сделали авторы Freesm, Prism Launcher и MultiMC. Лицензия GPLv3, раздаём без изменений.",
 "SOURCE CODE":"ИСХОДНИКИ",

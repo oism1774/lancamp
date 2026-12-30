@@ -416,3 +416,6 @@ func etagMatches(file, etag string) bool {
 // launcherSource - исходники той версии Freesm, что лежит в наборе: этого просит GPLv3.
 // Обновил Freesm в наборе - поменяй версию здесь, в page.html, ui/ru.json и ui/licenses.txt.
 const launcherSource = "https://github.com/FreesmTeam/FreesmLauncher/tree/3.0.0"
+
+// ownSource - исходники самого LANCamp.
+const ownSource = "https://github.com/oism1774/lancamp"

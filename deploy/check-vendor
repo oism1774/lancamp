@@ -1,0 +1,13 @@
+#!/bin/bash
+# Сверяет app/vendor с тем, что выложили авторы библиотек. Своя правка одна,
+# app/vendor.patch: искать WebView2Loader.dll только в System32. Без неё
+# установщик подхватил бы чужой файл с таким именем из папки загрузок.
+set -euo pipefail
+cd "$(dirname "$0")/../app"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -R . "$work/app"
+rm -rf "$work/app/vendor"
+(cd "$work/app" && GOFLAGS=-mod=mod go mod vendor && patch -s -p2 < vendor.patch)
+diff -r vendor "$work/app/vendor"
+echo "app/vendor в порядке"

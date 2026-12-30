@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -42,7 +41,7 @@ type cachedSpaces struct {
 // loadSpaces спрашивает пространства игрока. Нет связи - берём прошлый список.
 func loadSpaces(dir, kit string) []space {
 	name := player(kit)
-	if list, ok := askSpaces(kit, name); ok {
+	if list, ok := askSpaces(kit); ok {
 		if data, err := json.Marshal(cachedSpaces{name, list}); err == nil {
 			_ = os.WriteFile(spacesCache(dir), data, 0o644)
 		}
@@ -55,43 +54,26 @@ func loadSpaces(dir, kit string) []space {
 	return defaultSpaces
 }
 
-func askSpaces(kit, name string) ([]space, bool) {
-	client := &http.Client{Timeout: 5 * time.Second}
-	get := func(path, token string) ([]byte, int) {
-		req, err := http.NewRequest(http.MethodGet, linkURL+path, nil)
-		if err != nil {
-			return nil, 0
-		}
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			return nil, 0
-		}
-		defer resp.Body.Close()
-		data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		if err != nil {
-			return nil, 0
-		}
-		return data, resp.StatusCode
-	}
-	if _, token := playerToken(kit); token != "" {
-		data, code := get("/spaces", token)
-		if code == http.StatusOK {
-			return parseSpaces(data)
-		}
-		if code == 0 || code >= 500 {
-			return nil, false
-		}
-	}
-	// Служба на сервере старая или токен устарел: просто список миров, без пространств.
-	data, code := get("/worlds?"+url.Values{"player": {name}}.Encode(), "")
-	var in struct{ Worlds []world }
-	if code != http.StatusOK || json.Unmarshal(data, &in) != nil || in.Worlds == nil {
+func askSpaces(kit string) ([]space, bool) {
+	_, token := playerToken(kit)
+	if token == "" {
 		return nil, false
 	}
-	return clean([]space{{ID: "camp", Name: "LANCamp", All: true, Worlds: in.Worlds}}), true
+	req, err := http.NewRequest(http.MethodGet, linkURL+"/spaces", nil)
+	if err != nil {
+		return nil, false
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		return nil, false
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil || resp.StatusCode != http.StatusOK {
+		return nil, false // токен устарел или связи нет: показываем прошлый список
+	}
+	return parseSpaces(data)
 }
 
 func parseSpaces(data []byte) ([]space, bool) {

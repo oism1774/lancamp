@@ -327,6 +327,30 @@ func TestEly(t *testing.T) {
 	}
 }
 
+// Картинки и данные браузер не должен открыть как страницу с нашими правами.
+func TestHeaders(t *testing.T) {
+	a := newApp(t.TempDir())
+	h := a.handler("127.0.0.1:1", "/secret")
+	get := func(path, origin string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "http://127.0.0.1:1"+path, nil)
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if c := get("/secret/ui/logo.svg", "").Header().Get("Content-Security-Policy"); !strings.Contains(c, "sandbox") {
+		t.Error("picture", c)
+	}
+	if c := get("/secret/", "").Header().Get("Content-Security-Policy"); strings.Contains(c, "sandbox") || !strings.Contains(c, "nonce-") {
+		t.Error("page", c)
+	}
+	if w := get("/secret/state", "https://evil.com"); w.Code != 404 {
+		t.Error("foreign origin", w.Code)
+	}
+}
+
 func camper(id, name string) *session {
 	s := &session{AccessToken: "TOKEN", ClientToken: "C"}
 	s.Profile.ID, s.Profile.Name = id, name
@@ -334,24 +358,13 @@ func camper(id, name string) *session {
 }
 
 func TestSpaces(t *testing.T) {
-	// Старая служба знает только /worlds: миры попадают в одно пространство.
-	body, status, spaces := `{"worlds":[{"name":"New","server":"node1.dev.khandev.xyz:25566"},{"name":"Evil","server":"evil.com"}]}`, 503, ""
+	status, spaces := 502, ""
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == "/spaces" && spaces != "":
-			if r.Header.Get("Authorization") != "Bearer TOKEN" {
-				t.Error("no token")
-			}
-			w.Write([]byte(spaces))
-		case r.URL.Path == "/spaces" && status == 200:
-			w.WriteHeader(404)
-		default:
-			if r.URL.Path == "/worlds" && r.URL.Query().Get("player") != "khan" {
-				t.Error("request", r.URL)
-			}
-			w.WriteHeader(status)
-			w.Write([]byte(body))
+		if r.URL.Path != "/spaces" || r.Header.Get("Authorization") != "Bearer TOKEN" {
+			t.Error("request", r.URL, r.Header.Get("Authorization"))
 		}
+		w.WriteHeader(status)
+		w.Write([]byte(spaces))
 	}))
 	defer srv.Close()
 	linkURL = srv.URL
@@ -373,16 +386,14 @@ func TestSpaces(t *testing.T) {
 		t.Error("default", got)
 	}
 	status = 200
-	if got := names(); got != "LANCamp:New," {
-		t.Error("old service", got)
-	}
-	spaces = `{"spaces":[{"id":"a","name":"Друзья","color":2,"members":["khan"],"worlds":[{"name":"Silvia","server":"node1.dev.khandev.xyz:25566"},{"name":"Evil","server":"evil.com"}]},{"id":"b","name":"Работа","worlds":[]}]}`
-	if got := names(); got != "Друзья:Silvia,Работа:" {
+	spaces = `{"spaces":[{"id":"a","name":"Друзья","color":2,"members":["khan"],"worlds":[{"name":"Sylvia","server":"node1.dev.khandev.xyz:25566"},{"name":"Evil","server":"evil.com"}]},{"id":"b","name":"Работа","worlds":[]}]}`
+	if got := names(); got != "Друзья:Sylvia,Работа:" {
 		t.Error("spaces", got)
 	}
-	spaces, status = "", 502
-	if got := names(); got != "Друзья:Silvia,Работа:" {
-		t.Error("cache", got)
+	for _, status = range []int{502, 403} { // службы нет или вход устарел
+		if got := names(); got != "Друзья:Sylvia,Работа:" {
+			t.Error("cache", status, got)
+		}
 	}
 	if err := saveAccount(kit, camper("2", "other")); err != nil {
 		t.Fatal(err)

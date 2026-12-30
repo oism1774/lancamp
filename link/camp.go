@@ -11,10 +11,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,6 +38,10 @@ type space struct {
 	All     bool        `json:"all"` // открыто всем, у кого есть аккаунт лагеря
 	Members []string    `json:"members"`
 	Worlds  []campWorld `json:"worlds"`
+
+	// Чей ник: ник в нижнем регистре - UUID. Без этого, если друг сменит ник, под
+	// прежним мог бы войти кто угодно.
+	Pins map[string]string `json:"pins,omitempty"`
 }
 
 type campWorld struct {
@@ -210,17 +216,6 @@ func (c *camp) old() []space {
 	return list
 }
 
-// empty: списка ещё нигде нет, ни нашего, ни прежнего.
-func (c *camp) empty() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.own {
-		return false
-	}
-	_, err := c.s.readWorlds()
-	return err != nil
-}
-
 func clone(list []space) []space {
 	data, _ := json.Marshal(list)
 	out := []space{}
@@ -283,23 +278,93 @@ func findWorld(list []space, id string) (*space, *campWorld) {
 	return nil, nil
 }
 
-func (sp space) sees(player string) bool {
+// sees: видит ли игрок пространство. Ник решает только до первого входа, дальше - UUID.
+func (sp space) sees(player, uuid string) bool {
 	if sp.All {
 		return true
 	}
 	for _, m := range sp.Members {
-		if player != "" && strings.EqualFold(m, player) {
+		if pin := sp.Pins[strings.ToLower(m)]; pin != "" {
+			if sameID(pin, uuid) {
+				return true
+			}
+		} else if player != "" && strings.EqualFold(m, player) {
 			return true
 		}
 	}
 	return false
 }
 
+func sameID(a, b string) bool {
+	return strings.EqualFold(strings.ReplaceAll(a, "-", ""), strings.ReplaceAll(b, "-", ""))
+}
+
+// pin закрепляет ники за аккаунтами. Сменил человек ник - меняем его и в списке.
+// Удалили аккаунт - ник снова ничей. true - что-то поменялось.
+func (sp *space) pin(players []camper) bool {
+	byName, byID := map[string]camper{}, map[string]camper{}
+	for _, p := range players {
+		byName[strings.ToLower(p.Name)], byID[p.UUID] = p, p
+	}
+	members, pins, taken := []string{}, map[string]string{}, map[string]bool{}
+	for _, m := range sp.Members { // сначала закреплённые: ник их нынешнего владельца важнее
+		if _, ok := byID[sp.Pins[strings.ToLower(m)]]; ok {
+			taken[sp.Pins[strings.ToLower(m)]] = true
+		}
+	}
+	for _, m := range sp.Members {
+		key := strings.ToLower(m)
+		p, ok := byID[sp.Pins[key]]
+		if ok {
+			if !nickRe.MatchString(p.Name) {
+				p.Name = m
+			}
+		} else if p, ok = byName[key]; ok && taken[p.UUID] {
+			continue // этот человек уже в списке под прежним ником
+		} else if !ok {
+			p.Name = m // ещё не заходил
+		}
+		if key = strings.ToLower(p.Name); slices.ContainsFunc(members, func(x string) bool { return strings.EqualFold(x, key) }) {
+			continue
+		}
+		members = append(members, p.Name)
+		if p.UUID != "" {
+			pins[key] = p.UUID
+		}
+	}
+	same := slices.Equal(members, sp.Members) && maps.Equal(pins, sp.Pins)
+	sp.Members, sp.Pins = members, pins
+	return !same
+}
+
+// pinAll обходит все пространства. Пишем на диск, только если есть что.
+func (c *camp) pinAll(players []camper) {
+	if len(players) == 0 {
+		return
+	}
+	pin := func(l []space) bool {
+		changed := false
+		for i := range l {
+			changed = l[i].pin(players) || changed
+		}
+		return changed
+	}
+	c.mu.Lock()
+	own := c.own
+	c.mu.Unlock()
+	if !own || !pin(c.view()) {
+		return
+	}
+	if err := c.change(func(l *[]space) error { pin(*l); return nil }); err != nil {
+		log.Println("camp:", err)
+	}
+}
+
 // visible - пространства игрока. Мир, который ещё создаётся, друзьям не показываем.
-func (c *camp) visible(player string) []space {
+func (c *camp) visible(player, uuid string) []space {
 	out := []space{}
 	for _, sp := range c.view() {
-		if !sp.sees(player) {
+		if !sp.sees(player, uuid) {
 			continue
 		}
 		ready := []campWorld{}
@@ -316,7 +381,7 @@ func (c *camp) visible(player string) []space {
 
 // getSpaces: свои пространства игрок видит по токену игры, а не просто по нику.
 func (s *server) getSpaces(w http.ResponseWriter, r *http.Request) {
-	name, _, err := s.whoPlays(r)
+	name, id, err := s.whoPlays(r)
 	if errors.Is(err, errNotAdmin) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
@@ -339,7 +404,7 @@ func (s *server) getSpaces(w http.ResponseWriter, r *http.Request) {
 		Worlds  []spaceWorld `json:"worlds"`
 	}
 	list := []out{}
-	for _, sp := range s.camp.visible(name) {
+	for _, sp := range s.camp.visible(name, id) {
 		o := out{sp.ID, sp.Name, sp.Color, sp.All, sp.Members, []spaceWorld{}}
 		if o.Members == nil {
 			o.Members = []string{}
@@ -493,6 +558,7 @@ func (s *server) getCamp(w http.ResponseWriter, r *http.Request, _ string) {
 		if sp.Members == nil {
 			sp.Members = []string{}
 		}
+		sp.Pins = nil
 		o := spaceOut{space: sp, Worlds: make([]liveWorld, len(sp.Worlds))}
 		for i, cw := range sp.Worlds {
 			listed[cw.Panel] = true
@@ -710,7 +776,7 @@ func (s *server) postCamp(w http.ResponseWriter, r *http.Request, who string) {
 	var ue userError
 	switch {
 	case err == nil:
-		log.Printf("%s: %s %s %s %s", who, in.Op, in.Space, in.ID, in.Path)
+		log.Printf("%s: %q %q %q %q", who, in.Op, in.Space, in.ID, in.Path)
 		sendJSON(w, http.StatusOK, out)
 	case errors.As(err, &ue):
 		sendJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": ue.text})
@@ -761,6 +827,9 @@ func (c *camp) apply(in campOp) (map[string]any, error) {
 					return err
 				}
 				sp.Members = m
+				maps.DeleteFunc(sp.Pins, func(nick, _ string) bool { // убрали и вписали снова - узнаём заново
+					return !slices.ContainsFunc(m, func(x string) bool { return strings.EqualFold(x, nick) })
+				})
 			}
 			return nil
 		})

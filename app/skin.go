@@ -187,10 +187,13 @@ func resetSkin(kit string) error {
 	if err := skinRequest(kit, http.MethodDelete, "", nil); err != nil {
 		return err
 	}
-	id, _ := playerToken(kit)
+	id, token := playerToken(kit)
 	// Не вышло - не беда: сервис сам обходит всех раз в 5 минут.
-	if resp, err := skinClient.Post(linkURL+"/skin?player="+url.QueryEscape(id), "", nil); err == nil {
-		resp.Body.Close()
+	if req, err := http.NewRequest(http.MethodPost, linkURL+"/skin?player="+url.QueryEscape(id), nil); err == nil {
+		req.Header.Set("Authorization", "Bearer "+token)
+		if resp, err := skinClient.Do(req); err == nil {
+			resp.Body.Close()
+		}
 	}
 	return nil
 }

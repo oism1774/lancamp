@@ -18,7 +18,7 @@ const (
 
 var (
 	serverRe   = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)*\.khandev\.xyz(:[0-9]{1,5})?$`)
-	instanceRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+	instanceRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]{0,31}$`)
 )
 
 // target - во что играть.

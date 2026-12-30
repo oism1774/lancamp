@@ -11,7 +11,8 @@ BUCKET=lancamp-files-khandev
 REGION=eu-north-1
 ROLE=lancamp-github-release
 # С июля 2026 GitHub пишет в токен ещё и номера владельца и репозитория.
-SUB="repo:oism1774@255731294/lancamp-app@1513074761:ref:refs/heads/main"
+# Имена два: до переезда репозиторий назывался lancamp-app. Номер у него тот же.
+SUBS='"repo:oism1774@255731294/lancamp@1513074761:ref:refs/heads/main","repo:oism1774@255731294/lancamp-app@1513074761:ref:refs/heads/main"'
 HOST=token.actions.githubusercontent.com
 export AWS_PAGER="" AWS_DEFAULT_REGION=$REGION
 
@@ -31,7 +32,7 @@ echo "2/4 Роль $ROLE: может только класть сборки"
 cat > "$T/trust.json" <<J
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"sts:AssumeRoleWithWebIdentity",
  "Principal":{"Federated":"$PROVIDER"},
- "Condition":{"StringEquals":{"$HOST:aud":"sts.amazonaws.com","$HOST:sub":"$SUB"}}}]}
+ "Condition":{"StringEquals":{"$HOST:aud":"sts.amazonaws.com","$HOST:sub":[$SUBS]}}}]}
 J
 cat > "$T/allow.json" <<J
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:PutObject","Resource":[

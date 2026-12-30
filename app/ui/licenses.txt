@@ -1,3 +1,7 @@
+LANCamp. Copyright (C) 2026 Orkhan Ismayilov.
+Free software under the GNU General Public License, version 3 or later, without any warranty.
+Source code and the license: https://github.com/oism1774/lancamp
+
 LANCamp stands on the work of these projects.
 Minecraft is a trademark of Mojang Synergies AB. LANCamp is not an official Minecraft product
 and is not approved by or associated with Mojang or Microsoft.

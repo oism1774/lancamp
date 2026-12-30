@@ -8,6 +8,7 @@ BEGIN
   VALUE "FileDescription","LANCamp"
   VALUE "ProductName","LANCamp"
   VALUE "CompanyName","LANCamp"
+  VALUE "LegalCopyright","(C) 2026 Orkhan Ismayilov, GPLv3"
   VALUE "FileVersion","@VERSION@"
   VALUE "ProductVersion","@VERSION@"
  END END

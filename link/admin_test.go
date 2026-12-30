@@ -31,7 +31,7 @@ func campDrasl(locked, anna *atomic.Bool) http.HandlerFunc {
 			case "Bearer boss", "Bearer boss2":
 				send(map[string]string{"id": bossID, "name": "orinlever"})
 			case "Bearer guest":
-				send(map[string]string{"id": strings.Replace(bossID, "1", "2", 1), "name": "guest"})
+				send(map[string]string{"id": "0000000000000000000000000000000b", "name": "guest"})
 			default:
 				w.WriteHeader(401)
 			}
@@ -86,7 +86,7 @@ func TestSpaces(t *testing.T) {
 	defer drasl.Close()
 	dir := t.TempDir()
 	etc := filepath.Join(dir, "etc.txt")
-	os.WriteFile(etc, []byte("Старый мир | node1.dev.khandev.xyz | moonlever, Anna\nSilvia | node1.dev.khandev.xyz:25566 | guest\nОбщий | node1.dev.khandev.xyz:25567\nЕщё | node1.dev.khandev.xyz:25568 | anna, Moonlever\n"), 0o600)
+	os.WriteFile(etc, []byte("Старый мир | node1.dev.khandev.xyz | moonlever, Anna\nSylvia | node1.dev.khandev.xyz:25566 | guest\nОбщий | node1.dev.khandev.xyz:25567\nЕщё | node1.dev.khandev.xyz:25568 | anna, Moonlever\n"), 0o600)
 	s := &server{drasl: drasl.URL, worldsFile: etc, savedWorlds: savedWorldsPath(dir)}
 	s.camp = newCamp(s, dir)
 	x := tester{t, s.routes()}
@@ -108,7 +108,7 @@ func TestSpaces(t *testing.T) {
 	// Старый список стал пространствами: одинаковые люди - одно пространство.
 	names := func(player string) string {
 		out := []string{}
-		for _, sp := range s.camp.visible(player) {
+		for _, sp := range s.camp.visible(player, "") {
 			w := []string{}
 			for _, cw := range sp.Worlds {
 				w = append(w, cw.Name)
@@ -123,7 +123,7 @@ func TestSpaces(t *testing.T) {
 	if got := names("stranger"); got != "LANCamp=Общий" {
 		t.Error(got)
 	}
-	if c, b := x.do("GET", "/spaces", "guest", ""); c != 200 || !strings.Contains(b, `"name":"Silvia"`) || strings.Contains(b, "Старый") {
+	if c, b := x.do("GET", "/spaces", "guest", ""); c != 200 || !strings.Contains(b, `"name":"Sylvia"`) || strings.Contains(b, "Старый") {
 		t.Error(c, b)
 	}
 	for _, tok := range []string{"", "bad"} {
@@ -160,6 +160,52 @@ func TestSpaces(t *testing.T) {
 	x.op(`{"op":"world.unlist","id":"` + w + `"}`)
 	if _, b := x.do("GET", "/admin/camp", "boss", ""); strings.Contains(b, "Рядом") || !strings.Contains(b, "no key to Pelican") {
 		t.Error(b)
+	}
+}
+
+// Ник решает только до первого входа. Дальше пространство помнит сам аккаунт.
+func TestPins(t *testing.T) {
+	anna := camper{"00000000-0000-0000-0000-00000000000a", "Anna"}
+	sp := space{Members: []string{"anna", "later"}}
+	if !sp.sees("Anna", anna.UUID) || !sp.pin([]camper{anna}) || sp.pin([]camper{anna}) || sp.Members[0] != "Anna" {
+		t.Fatal("first pin", sp)
+	}
+	// Анна стала Бель, а прежний ник занял чужой.
+	belle, thief := camper{anna.UUID, "Belle"}, camper{"00000000-0000-0000-0000-00000000000b", "Anna"}
+	if sp.sees("Anna", strings.ReplaceAll(thief.UUID, "-", "")) || !sp.sees("Belle", strings.ReplaceAll(anna.UUID, "-", "")) {
+		t.Error("the nickname was stolen")
+	}
+	if !sp.pin([]camper{thief, belle}) || strings.Join(sp.Members, ",") != "Belle,later" || sp.sees(thief.Name, thief.UUID) || !sp.sees(belle.Name, belle.UUID) {
+		t.Error("after the rename", sp)
+	}
+	if !sp.sees("Later", thief.UUID) || sp.sees("", "") {
+		t.Error("not signed in yet", sp)
+	}
+	// Аккаунт удалили и завели заново.
+	fresh := camper{"00000000-0000-0000-0000-00000000000c", "belle"}
+	if !sp.pin([]camper{fresh}) || !sp.sees("belle", fresh.UUID) || sp.sees("Belle", anna.UUID) {
+		t.Error("new account", sp)
+	}
+	// Вписали и новый ник тоже: человек в списке один раз.
+	two := space{Members: []string{"Belle", "Anna"}, Pins: map[string]string{"anna": anna.UUID}}
+	if two.pin([]camper{belle}); strings.Join(two.Members, ",") != "Belle" || !two.sees("Belle", anna.UUID) {
+		t.Error("twice", two)
+	}
+}
+
+func TestSkinNeedsToken(t *testing.T) {
+	var locked, anna atomic.Bool
+	drasl := httptest.NewServer(campDrasl(&locked, &anna))
+	defer drasl.Close()
+	s := &server{drasl: drasl.URL}
+	x := tester{t, s.routes()}
+	for _, tok := range []string{"", "bad"} {
+		if c, _ := x.do("POST", "/skin?player="+bossID, tok, ""); c != 403 {
+			t.Error("skin without a token", c)
+		}
+	}
+	if c, _ := x.do("GET", "/worlds?player=orinlever", "", ""); c != 404 {
+		t.Error("worlds are open to everyone", c)
 	}
 }
 
@@ -221,7 +267,7 @@ func TestCreateWorld(t *testing.T) {
 	sp := x.op(`{"op":"space.add","name":"Друзья"}`)
 	x.op(`{"op":"space.set","space":"` + sp + `","members":["guest","Anna"]}`)
 	id := x.op(`{"op":"world.create","space":"` + sp + `","name":"Сильвия","memory":3072,"mode":"hardcore","difficulty":"hard"}`)
-	if len(s.camp.visible("guest")[0].Worlds) != 0 {
+	if len(s.camp.visible("guest", "")[0].Worlds) != 0 {
 		t.Error("an unfinished world is visible")
 	}
 	w := ready(id)

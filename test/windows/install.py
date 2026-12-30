@@ -10,7 +10,7 @@ from PIL import ImageGrab
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-SHOTS = ROOT / "rig/windows/shots"; SHOTS.mkdir(exist_ok=True)
+SHOTS = ROOT / "test/windows/shots"; SHOTS.mkdir(exist_ok=True)
 WORK = Path(os.environ["RUNNER_TEMP"]) / "lancamp"; shutil.rmtree(WORK, ignore_errors=True); WORK.mkdir()
 LOCAL = Path(os.environ["LOCALAPPDATA"]) / "LANCamp"
 DOWNLOADS = WORK / "Downloads"; DOWNLOADS.mkdir()
