@@ -1,6 +1,6 @@
 #!/bin/bash
-# Проверка пакета в чистом Arch Linux: установка, окно, набор игры, удаление.
-# Запускает GitHub Actions в контейнере archlinux. Набор игры качается настоящий.
+# Проверка пакета в чистом Debian, Arch или Fedora: установка, окно, набор игры, удаление.
+# Запускает GitHub Actions в контейнерах. Набор игры качается настоящий.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p shots
@@ -8,17 +8,38 @@ export LIBGL_ALWAYS_SOFTWARE=1
 
 ok() { echo "  ok: $1"; }
 bad() { echo "ОШИБКА: $1"; shoot failed || true; cat /tmp/app.log || true; exit 1; }
-shoot() { DISPLAY=:9 import -window root "shots/$1.png"; echo "SHOT $1 $(magick "shots/$1.png" -resize 1100x -quality 70 jpg:- | base64 -w0)"; }
+shoot() { DISPLAY=:9 import -window root "shots/$1.png"; echo "SHOT $1 $("$(command -v magick || command -v convert)" "shots/$1.png" -resize 1100x -quality 70 jpg:- | base64 -w0)"; }
 friend() { runuser -u friend -- env HOME=/home/friend DISPLAY=:9 XDG_RUNTIME_DIR=/run/friend LANG=C.UTF-8 "$@"; }
 
-pacman -Syu --noconfirm --noprogressbar >/dev/null
-pacman -U --noconfirm --noprogressbar ../../app/dist/lancamp.pkg.tar.zst
-ok "пакет встал: $(pacman -Q lancamp webkit2gtk-4.1 | tr '\n' ' ')"
-pacman -Qkk lancamp || bad "файлы пакета не сходятся с описью"
+DIST=../../app/dist
+# shellcheck source=/dev/null
+. /etc/os-release
+case $ID in
+  debian)
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq "$DIST/lancamp.deb" >/dev/null
+    dpkg -V lancamp || bad "файлы пакета не сходятся с описью"
+    apt-get install -y -qq xvfb xdotool imagemagick weston dbus procps desktop-file-utils ca-certificates >/dev/null
+    remove() { apt-get purge -y -qq lancamp >/dev/null; } ;;
+  arch)
+    pacman -Syu --noconfirm --noprogressbar >/dev/null
+    pacman -U --noconfirm --noprogressbar "$DIST/lancamp.pkg.tar.zst" >/dev/null
+    pacman -Qkk lancamp || bad "файлы пакета не сходятся с описью"
+    pacman -S --noconfirm --noprogressbar --needed xorg-server-xvfb xdotool imagemagick weston dbus ttf-dejavu >/dev/null
+    remove() { pacman -R --noconfirm lancamp >/dev/null; } ;;
+  fedora)
+    dnf install -y -q "$DIST/lancamp.rpm" >/dev/null
+    rpm -V lancamp || bad "файлы пакета не сходятся с описью"
+    dnf install -y -q xorg-x11-server-Xvfb xdotool ImageMagick weston dbus-daemon procps-ng util-linux desktop-file-utils dejavu-sans-fonts >/dev/null
+    remove() { dnf remove -y -q lancamp >/dev/null; } ;;
+  *) echo "не знаю, что делать с $ID"; exit 1 ;;
+esac
+ok "пакет встал: $PRETTY_NAME"
+update-desktop-database -q
 grep -q "x-scheme-handler/lancamp=lancamp.desktop" /usr/share/applications/mimeinfo.cache || bad "нет ссылок lancamp://"
 ok "ссылки lancamp:// знает система"
 
-pacman -S --noconfirm --noprogressbar --needed xorg-server-xvfb xdotool imagemagick weston dbus ttf-dejavu >/dev/null
 useradd -m friend
 install -d -o friend -m 700 /run/friend
 Xvfb :9 -screen 0 1400x900x24 >/dev/null 2>&1 &
@@ -47,6 +68,6 @@ pgrep -f WebKitWebProcess >/dev/null || bad "на Wayland окно не откр
 ok "окно живёт на Wayland"
 pkill -x lancamp || true; sleep 1
 
-pacman -R --noconfirm lancamp >/dev/null
+remove
 [ ! -e /usr/bin/lancamp ] && ok "пакет удаляется"
 chmod -R a+rwX shots

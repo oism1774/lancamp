@@ -1,7 +1,7 @@
 #!/bin/sh
-# build.sh 2.8.0 - собирает установщик Windows и пакеты для Debian и Arch в dist/. Запускать в Linux.
+# build.sh 2.8.0 - собирает установщик Windows и пакеты для Debian, Arch и Fedora в dist/. Запускать в Linux.
 # Нужен x86_64-w64-mingw32-windres (пакет binutils-mingw-w64-x86-64): значок и версия exe,
-# и bsdtar (пакет libarchive-tools): пакет для Arch.
+# bsdtar (пакет libarchive-tools): пакет для Arch, и rpmbuild (пакет rpm): для Fedora.
 set -e
 cd "$(dirname "$0")"
 VERSION=${1:-$(cat ../VERSION)}
@@ -32,4 +32,13 @@ OUT=$PWD/dist
 (cd "$P" &&
   bsdtar -czf .MTREE --format=mtree --uid 0 --gid 0 --options='!all,use-set,type,uid,gid,mode,time,size,sha256,link' .PKGINFO usr &&
   bsdtar -cf "$OUT/lancamp.pkg.tar.zst" --zstd --uid 0 --gid 0 --uname root --gname root .PKGINFO .MTREE usr)
-rm -rf "$P"
+
+# Fedora: снова те же файлы. Программа уже собрана, поэтому rpmbuild только упаковывает.
+rm "$P/.PKGINFO" "$P/.MTREE"
+R=$(mktemp -d)
+sed "s/@VERSION@/$VERSION/" packaging/lancamp.spec > "$R/lancamp.spec"
+rpmbuild -bb --quiet --target x86_64 --buildroot "$P" --define "_topdir $R" --define "_rpmdir $R" \
+  --define "_build_name_fmt lancamp.rpm" --define "debug_package %{nil}" --define "__os_install_post %{nil}" \
+  --define "_build_id_links none" --define "_binary_payload w19.zstdio" --define "__spec_clean_body %{nil}" "$R/lancamp.spec"
+cp "$R/lancamp.rpm" dist/
+rm -rf "$P" "$R"
