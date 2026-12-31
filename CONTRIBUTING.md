@@ -15,14 +15,14 @@ cd ../link
 go test .       # служба
 ```
 
-Установщик и пакеты собирает `app/build.sh 0.0.1` на Linux, для него нужны `binutils-mingw-w64-x86-64` и `libarchive-tools`. Сайт: `cd site && npm ci && npm run dev`.
+Установщик и пакеты собирает `app/build.sh 0.0.1` на Linux, для него нужны `binutils-mingw-w64-x86-64`, `libarchive-tools` и `rpm`. Сайт: `cd site && npm ci && npm run dev`.
 
 ## Перед пушем
 
 ```bash
 (cd app && go vet -unsafeptr=false . && go test .)
 (cd link && go vet . && go test .)
-shellcheck deploy/* app/build.sh test/arch/install.sh
+shellcheck deploy/* app/build.sh test/linux/install.sh
 ```
 
 То же самое, а ещё настоящую установку на Windows, прогоняет GitHub для каждой ветки. Выкатывается только `main`.

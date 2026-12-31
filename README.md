@@ -23,8 +23,9 @@
 | Windows 10 и 11 | [LANCamp-Setup.exe](https://github.com/oism1774/lancamp/releases/latest/download/LANCamp-Setup.exe) |
 | Debian и Ubuntu | [lancamp.deb](https://github.com/oism1774/lancamp/releases/latest/download/lancamp.deb) |
 | Arch, Omarchy, Manjaro | [lancamp.pkg.tar.zst](https://github.com/oism1774/lancamp/releases/latest/download/lancamp.pkg.tar.zst) |
+| Fedora, Nobara | [lancamp.rpm](https://github.com/oism1774/lancamp/releases/latest/download/lancamp.rpm) |
 
-Как поставить, с картинками: [Windows](https://oism1774.github.io/lancamp/#windows), [Debian](https://oism1774.github.io/lancamp/#debian), [Arch](https://oism1774.github.io/lancamp/#arch). На Windows программа дальше обновляется сама.
+Как поставить, с картинками: [Windows](https://oism1774.github.io/lancamp/#windows), [Debian](https://oism1774.github.io/lancamp/#debian), [Arch](https://oism1774.github.io/lancamp/#arch), [Fedora](https://oism1774.github.io/lancamp/#fedora). На Windows программа дальше обновляется сама.
 
 Лагерь закрытый: программа открыта для всех, а в наши миры пускает только хозяин.
 
@@ -60,7 +61,7 @@ flowchart LR
 | [`link/`](link) | служба на сервере, только стандартная библиотека Go |
 | [`site/`](site) | страница скачивания на Astro |
 | [`deploy/`](deploy) | сборка, выкатка и автообновление сервера |
-| [`test/`](test) | проверка установки на настоящих Windows и Arch |
+| [`test/`](test) | проверка установки на настоящих Windows, Debian, Arch и Fedora |
 | [`docs/`](docs) | [как выходит релиз](docs/release.md) |
 
 Собрать и проверить у себя: [CONTRIBUTING.md](CONTRIBUTING.md). Нашёл уязвимость: [SECURITY.md](SECURITY.md).
