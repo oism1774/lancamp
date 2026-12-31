@@ -24,6 +24,8 @@ const debian = `${files}/lancamp.deb`;
 const arch = `${files}/lancamp.pkg.tar.zst`;
 // -O и -LO перезаписывают прошлый файл, поэтому той же командой и обновляются
 const debianCommand = `wget -O lancamp.deb ${debian} && sudo apt install ./lancamp.deb`;
+const fedora = `${files}/lancamp.rpm`;
+const fedoraCommand = `curl -LO ${fedora} && sudo dnf install ./lancamp.rpm`;
 const archCommand = `curl -LO ${arch} && sudo pacman -U lancamp.pkg.tar.zst`;
 const pageUrl = new URL(base, Astro.site).href;
 // v меняется вместе с картинкой, иначе чаты показывают старую из кэша
@@ -67,9 +69,15 @@ const stars = [
         const phone = /Android|iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
         const root = document.documentElement.dataset;
         root.device = phone ? 'phone' : /Mac/.test(ua) ? 'mac' : 'pc';
-        // #arch, #debian, #windows - прямая ссылка на нужный гайд. Какой у человека Linux, браузер не говорит
-        const link = { '#windows': 'win', '#debian': 'deb', '#arch': 'arch' }[location.hash];
-        root.os = link || (!phone && /Linux/.test(ua) && !/CrOS/.test(ua) ? 'deb' : 'win');
+        const linux = !phone && /Linux/.test(ua) && !/CrOS/.test(ua);
+        // Прямая ссылка на гайд важнее всего, потом прошлый выбор, потом то, что говорит браузер.
+        // Дистрибутив называет только Firefox в Ubuntu, Fedora и ещё паре мест, у остальных спрашиваем.
+        const link = { '#windows': 'win', '#debian': 'deb', '#arch': 'arch', '#fedora': 'fedora', '#linux': 'linux' }[location.hash];
+        let saved;
+        try { saved = linux && localStorage.getItem('linux'); } catch {}
+        if (!['deb', 'arch', 'fedora'].includes(saved)) saved = null;
+        const told = /Ubuntu|Debian|Mint/.test(ua) ? 'deb' : /Fedora/.test(ua) ? 'fedora' : /Arch Linux|Manjaro/.test(ua) ? 'arch' : 'linux';
+        root.os = link || saved || (linux ? told : 'win');
       })();
     </script>
   </head>
@@ -108,10 +116,10 @@ const stars = [
         </div>
 
         <div class="get">
-          <Download windows={windows} debian={debian} arch={arch} />
+          <Download windows={windows} debian={debian} arch={arch} fedora={fedora} ask />
           <p class="under not-phone">
             <a href="#guide">Как поставить</a> <span class="bar" aria-hidden="true">|</span>{' '}
-            <a class="only-win" href="#debian">У меня Linux</a><a class="only-linux" href="#windows">У меня Windows</a>
+            <a class="only-win" href="#linux">У меня Linux</a><a class="only-linux" href="#linux">Другой Linux</a><a class="only-unknown" href="#windows">У меня Windows</a>
           </p>
           <p class="under only-mac">Для Mac версии пока нет</p>
           <p class="under only-phone" data-copied role="status">Открой её на компьютере: играем там</p>
@@ -156,12 +164,15 @@ const stars = [
           <div class="tabs" role="group" aria-label="Твоя система">
             <button class="px" type="button" data-guide="win">Windows</button>
             <button class="px" type="button" data-guide="deb">Debian</button>
+            <button class="px" type="button" data-guide="fedora">Fedora</button>
             <button class="px" type="button" data-guide="arch">Arch</button>
           </div>
           <p class="once only-win">Это нужно один раз. Дальше LANCamp обновляется сам.</p>
           <p class="once only-deb">Для Debian, Ubuntu, Mint и других на их основе.</p>
           <p class="once only-arch">Для Arch, Omarchy, Manjaro и других на его основе.</p>
-          <ol>
+          <p class="once only-fedora">Для Fedora, Nobara и других на её основе.</p>
+          <p class="once only-unknown">Выбери свой Linux, и тут появятся шаги.</p>
+          <ol class="not-unknown">
             <Step title="Скачай и открой" os="win">
               <div slot="shot" class="win px">
                 <div class="bar-top">Загрузки</div>
@@ -195,6 +206,7 @@ const stars = [
               </div>
               <span class="only-deb">Обычно это Ctrl + Alt + T или «Терминал» в меню программ.</span>
               <span class="only-arch">На Omarchy это Super + Enter. Super - клавиша с логотипом Windows.</span>
+              <span class="only-fedora">Нажми клавишу с логотипом Windows, набери «терминал» и Enter.</span>
             </Step>
             <Step title="Вставь команду" os="deb">
               <div slot="shot" class="win px">
@@ -214,12 +226,21 @@ const stars = [
               <code class="cmd">{archCommand}</code>
               <button class="copy px" type="button" data-command={archCommand}>Скопировать команду</button>
             </Step>
+            <Step title="Вставь команду" os="fedora">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Терминал</div>
+                <div class="in term"><span>$ curl -LO ...</span><span>$ sudo dnf install ...</span></div>
+              </div>
+              Она скачает LANCamp и поставит его. Вставить: Ctrl + Shift + V, потом Enter и твой пароль. Пока его вводишь, на экране ничего не видно. На вопрос dnf ответь y и Enter.
+              <code class="cmd">{fedoraCommand}</code>
+              <button class="copy px" type="button" data-command={fedoraCommand}>Скопировать команду</button>
+            </Step>
             <Step title="Открой LANCamp" os="linux">
               <div slot="shot" class="win px">
                 <div class="bar-top">Садись к костру</div>
                 <div class="in"><img class="mark" src={logoUrl} alt="" width="56" height="56" /><span class="b px">Установить</span></div>
               </div>
-              <span class="only-deb">Он появился в меню программ.</span><span class="only-arch">Он появился в меню программ. На Omarchy это Super + Space, набери lancamp.</span> Жми «Установить», дальше он всё скачает сам.
+              Он появился в меню программ. <span class="only-arch">На Omarchy это Super + Space, набери lancamp.</span> Жми «Установить», дальше он всё скачает сам.
             </Step>
 
             <Step title="Войди">
@@ -257,7 +278,7 @@ const stars = [
             </div>
           </dl>
           <div class="again">
-            <Download windows={windows} debian={debian} arch={arch} />
+            <Download windows={windows} debian={debian} arch={arch} fedora={fedora} />
             <p class="open">Код открыт: <a href={source}>LANCamp на GitHub</a>, там же <a href={`${source}/releases`}>все версии</a></p>
           </div>
         </div>
@@ -267,7 +288,7 @@ const stars = [
     <script is:inline>
       const root = document.documentElement.dataset;
       const tabs = document.querySelectorAll('[data-guide]');
-      const names = { win: '#windows', deb: '#debian', arch: '#arch' };
+      const names = { win: '#windows', deb: '#debian', arch: '#arch', fedora: '#fedora', linux: '#linux' };
       const show = os => {
         root.os = os;
         for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.guide === os);
@@ -280,6 +301,7 @@ const stars = [
       };
       for (const tab of tabs) tab.onclick = () => {
         show(tab.dataset.guide);
+        try { if (tab.dataset.guide !== 'win') localStorage.setItem('linux', tab.dataset.guide); } catch {}
         history.replaceState(null, '', names[tab.dataset.guide]);
       };
       show(root.os);
@@ -487,6 +509,7 @@ const stars = [
   }
   .tabs {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 10px;
     margin: 0 0 18px;

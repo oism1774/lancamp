@@ -66,17 +66,20 @@ a:hover {
 }
 
 /*
- * data-device ставит скрипт в <head>: pc, mac или phone. data-os - чей гайд открыт:
- * win, deb или arch. Без скрипта всё показывается как для Windows.
+ * data-device ставит скрипт в <head>: pc, mac или phone. data-os - чей гайд открыт: win, deb,
+ * arch, fedora или linux (Linux есть, а какой - ещё не выбрали). Без скрипта всё как для Windows.
  */
-:root:is([data-os='deb'], [data-os='arch']) .only-win,
+:root:is([data-os='deb'], [data-os='arch'], [data-os='fedora'], [data-os='linux']) .only-win,
 :root:not([data-os='deb']) .only-deb,
 :root:not([data-os='arch']) .only-arch,
-:root:not([data-os='deb'], [data-os='arch']) .only-linux,
+:root:not([data-os='fedora']) .only-fedora,
+:root:not([data-os='deb'], [data-os='arch'], [data-os='fedora']) .only-linux,
+:root:not([data-os='linux']) .only-unknown,
+:root[data-os='linux'] .not-unknown,
 :root:not([data-device='phone']) .only-phone,
 :root:not([data-device='mac']) .only-mac,
 :root[data-device='phone'] .not-phone {
-  display: none;
+  display: none !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {
