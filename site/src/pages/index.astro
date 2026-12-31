@@ -21,6 +21,7 @@ const source = 'https://github.com/oism1774/lancamp';
 const files = `${source}/releases/latest/download`;
 const windows = `${files}/LANCamp-Setup.exe`;
 const debian = `${files}/lancamp.deb`;
+const arch = `${files}/lancamp.pkg.tar.zst`;
 const pageUrl = new URL(base, Astro.site).href;
 // v меняется вместе с картинкой, иначе чаты показывают старую из кэша
 const ogImage = new URL(`${base}og.png?v=3`, Astro.site).href;
@@ -105,7 +106,8 @@ const stars = [
           <Download windows={windows} debian={debian} />
           <p class="under not-phone">
             <a href="#guide">Как поставить</a> <span class="bar" aria-hidden="true">|</span>{' '}
-            <a class="only-win" href={debian}>Для Debian</a><a class="only-deb" href={windows}>Для Windows</a>
+            <a class="only-win" href={debian}>Debian</a><a class="only-deb" href={windows}>Windows</a> <span class="bar" aria-hidden="true">|</span>{' '}
+            <a href={arch}>Arch</a>
           </p>
           <p class="under only-mac">Для Mac версии пока нет</p>
           <p class="under only-phone" data-copied role="status">Открой её на компьютере: играем там</p>
@@ -180,17 +182,17 @@ const stars = [
                 <div class="bar-top">Загрузки</div>
                 <div class="in file">
                   <img src={logoUrl} alt="" width="40" height="40" />
-                  <div>lancamp.deb<small>Для Debian и Ubuntu</small></div>
+                  <div>lancamp.deb<small>или lancamp.pkg.tar.zst</small></div>
                 </div>
               </div>
-              Файл lancamp.deb появится в загрузках.
+              Для Debian и Ubuntu - lancamp.deb. Для Arch, Omarchy и других на его основе - <a href={arch}>lancamp.pkg.tar.zst</a>.
             </Step>
             <Step title="Поставь его" os="deb">
               <div slot="shot" class="win px">
                 <div class="bar-top">Терминал</div>
                 <div class="in term">$ sudo apt install ./lancamp.deb</div>
               </div>
-              Открой терминал в папке с файлом и выполни <code>sudo apt install ./lancamp.deb</code>
+              Открой терминал в папке с файлом и выполни <code>sudo apt install ./lancamp.deb</code>, а на Arch <code>sudo pacman -U lancamp.pkg.tar.zst</code>
             </Step>
             <Step title="Открой LANCamp" os="deb">
               <img slot="shot" src={logoUrl} alt="" width="120" height="120" />
