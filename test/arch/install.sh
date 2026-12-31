@@ -28,6 +28,7 @@ friend dbus-run-session lancamp > /tmp/app.log 2>&1 &
 for _ in $(seq 60); do friend xdotool search --name '^LANCamp$' >/dev/null 2>&1 && break; sleep 0.5; done
 friend xdotool search --name '^LANCamp$' >/dev/null || bad "окно не открылось"
 sleep 5; shoot window; ok "окно открылось"
+friend xdotool mousemove 870 579 click 1 # «Установить»: без оконного менеджера окно всегда в одном месте
 
 KIT=/home/friend/.local/share/lancamp/kit
 for _ in $(seq 240); do [ -x "$KIT/bin/freesmlauncher" ] && [ -f "$KIT/manifest.txt" ] && break; sleep 1; done
