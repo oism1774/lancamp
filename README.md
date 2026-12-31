@@ -5,7 +5,7 @@
 <h1 align="center">LANCamp</h1>
 
 <p align="center">
-  Место для виртуальных тусовок: игры, войс, чат и кинозал в одном лагере.<br>
+  Скачал, нажал «Играть», и ты уже с друзьями на сервере. Сейчас Minecraft, дальше войс, чат и кинозал.<br>
   <em>A self-hosted camp for a group of friends. It starts with Minecraft.</em>
 </p>
 

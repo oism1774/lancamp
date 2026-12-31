@@ -14,8 +14,8 @@ import Sign from '../components/Sign.astro';
 import Step from '../components/Step.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const title = 'LANCamp - все тусовки в одном лагере';
-const description = 'Место для виртуальных тусовок. Сейчас тут наши миры в Minecraft, дальше будут войс, чат и кинозал.';
+const title = 'LANCamp - нажал «Играть», и ты с нами';
+const description = 'Скачал, вошёл, нажал «Играть» - и ты в нашем Minecraft. Ничего не надо искать и настраивать. Дальше тут будут войс, чат и кинозал.';
 // Постоянный адрес GitHub: всегда отдаёт файлы последнего релиза.
 const source = 'https://github.com/oism1774/lancamp';
 const files = `${source}/releases/latest/download`;
@@ -23,7 +23,7 @@ const windows = `${files}/LANCamp-Setup.exe`;
 const debian = `${files}/lancamp.deb`;
 const pageUrl = new URL(base, Astro.site).href;
 // v меняется вместе с картинкой, иначе чаты показывают старую из кэша
-const ogImage = new URL(`${base}og.png?v=2`, Astro.site).href;
+const ogImage = new URL(`${base}og.png?v=3`, Astro.site).href;
 
 // Звёзды: слева в процентах, сверху в пикселях, цвет
 const stars = [
@@ -73,7 +73,7 @@ const stars = [
         <div aria-hidden="true">
           {stars.map(([x, y, c]) => <i class="star" style={`left:${x}%;top:${y}px;background:${c}`} />)}
         </div>
-        <p class="tagline">Все тусовки в одном лагере</p>
+        <p class="tagline">Нажал «Играть», и ты с нами</p>
         <h1 class="wordmark" aria-label="LANCamp"><span>LAN</span>CAMP</h1>
 
         <div class="map">
@@ -88,16 +88,16 @@ const stars = [
           <span class="tag px soon voice" style="--x:334;--y:240">Войс скоро</span>
 
           <Sign title="Что это такое" x={240} y={318} phoneY={414}>
-            Место для виртуальных тусовок. Идея в том, чтобы игры, войс, чат и кинозал были в одном лагере. Майн&nbsp;- только начало.
+            Место, где мы собираемся поиграть и потусить. Скачал, нажал «Играть», и ты уже с нами на сервере.
           </Sign>
-          <Sign title="Уже работает" x={140} y={426} phoneY={603}>
-            Наши миры в Minecraft. LANCamp сам скачает игру, поставит моды и обновится. Тебе&nbsp;- только «Играть».
+          <Sign title="Без возни" x={140} y={426} phoneY={603}>
+            Не надо искать версию, моды и адрес сервера или спрашивать, куда нажимать. LANCamp всё подставит сам.
           </Sign>
-          <Sign title="Скоро" x={340} y={531} phoneY={785}>
-            Войс и чат, чтобы болтать прямо тут, и кинозал, чтобы смотреть вместе. Места на поляне уже размечены.
+          <Sign title="Только свои" x={340} y={531} phoneY={785}>
+            Сервер пускает по аккаунту, поэтому случайных людей нет. Видно, кто сейчас играет: заходи и подсаживайся.
           </Sign>
-          <Sign title="Только свои" x={140} y={636} phoneY={960}>
-            Лагерь закрытый, случайных людей нет. Видно, кто сейчас в игре: заходи и подсаживайся.
+          <Sign title="Это не всё" x={140} y={636} phoneY={960}>
+            Сейчас работает Minecraft. Войс, чат и кинозал ещё строим, места на поляне уже размечены.
           </Sign>
         </div>
 
@@ -111,6 +111,38 @@ const stars = [
           <p class="under only-phone" data-copied role="status">Открой её на компьютере: играем там</p>
         </div>
       </div>
+
+      <section class="guide ask" aria-labelledby="why">
+        <div class="wrap">
+          <h2 id="why">А если...</h2>
+          <dl>
+            <div class="px">
+              <dt>У меня уже есть лаунчер</dt>
+              <dd>Пусть остаётся, LANCamp его не тронет. Он нужен, чтобы попасть именно к нам: версия, моды и сервер в нём уже готовы.</dd>
+            </div>
+            <div class="px">
+              <dt>Я хочу зайти со своего</dt>
+              <dd>Не выйдет: у лагеря свои аккаунты, и сервер узнаёт только их. Зато к нам не заходят левые люди.</dd>
+            </div>
+            <div class="px">
+              <dt>Мне нужны свои моды</dt>
+              <dd>Моды и шейдеры включаешь из нашего списка, ресурс-паки ставишь любые. Нет нужного мода? Попроси хозяина лагеря.</dd>
+            </div>
+            <div class="px">
+              <dt>У меня нет лицензии</dt>
+              <dd>И не нужно. Хватит бесплатного аккаунта Ely.by, LANCamp поможет его завести. Сам он тоже бесплатный.</dd>
+            </div>
+            <div class="px">
+              <dt>Windows на него ругается</dt>
+              <dd>Так она встречает программы без платной подписи. Проверить можно самому: <a href={source}>весь код открыт</a>.</dd>
+            </div>
+            <div class="px">
+              <dt>Мне не понравится</dt>
+              <dd>Удалишь как обычную программу. Твой Minecraft и его миры останутся как были: LANCamp живёт в своей папке.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
 
       <section id="guide" class="guide" aria-labelledby="how">
         <div class="wrap">
@@ -341,6 +373,31 @@ const stars = [
     text-align: center;
     color: var(--glow);
   }
+  .ask {
+    padding-bottom: 48px;
+  }
+  .ask h2 {
+    margin-bottom: 36px;
+  }
+  .ask dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 24px;
+    margin: 0;
+  }
+  .ask dl > div {
+    padding: 22px 24px 26px;
+    background: var(--night-1);
+  }
+  .ask dt {
+    margin-bottom: 10px;
+    font: 700 18px/1.35 var(--font-display);
+    color: var(--glow);
+  }
+  .ask dd {
+    margin: 0;
+    color: #cfc7e6;
+  }
   .guide ol {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -536,6 +593,9 @@ const stars = [
     }
     .guide {
       padding: 32px 16px 64px;
+    }
+    .ask {
+      padding-bottom: 24px;
     }
   }
   @media (max-width: 370px) {
