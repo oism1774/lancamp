@@ -65,13 +65,17 @@ a:hover {
   );
 }
 
-/* data-os ставит скрипт в <head>: win (по умолчанию), deb, mac, phone */
-:root:is([data-os='deb'], [data-os='phone']) .only-win:not(li),
-:root[data-os='deb'] li.only-win,
+/*
+ * data-device ставит скрипт в <head>: pc, mac или phone. data-os - чей гайд открыт:
+ * win, deb или arch. Без скрипта всё показывается как для Windows.
+ */
+:root:is([data-os='deb'], [data-os='arch']) .only-win,
 :root:not([data-os='deb']) .only-deb,
-:root:not([data-os='phone']) .only-phone,
-:root:not([data-os='mac']) .only-mac,
-:root[data-os='phone'] .not-phone {
+:root:not([data-os='arch']) .only-arch,
+:root:not([data-os='deb'], [data-os='arch']) .only-linux,
+:root:not([data-device='phone']) .only-phone,
+:root:not([data-device='mac']) .only-mac,
+:root[data-device='phone'] .not-phone {
   display: none;
 }
 

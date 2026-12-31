@@ -24,7 +24,7 @@
 | Debian и Ubuntu | [lancamp.deb](https://github.com/oism1774/lancamp/releases/latest/download/lancamp.deb) |
 | Arch, Omarchy, Manjaro | [lancamp.pkg.tar.zst](https://github.com/oism1774/lancamp/releases/latest/download/lancamp.pkg.tar.zst) |
 
-Как поставить, с картинками: [oism1774.github.io/lancamp](https://oism1774.github.io/lancamp/#guide). На Windows программа дальше обновляется сама.
+Как поставить, с картинками: [Windows](https://oism1774.github.io/lancamp/#windows), [Debian](https://oism1774.github.io/lancamp/#debian), [Arch](https://oism1774.github.io/lancamp/#arch). На Windows программа дальше обновляется сама.
 
 Лагерь закрытый: программа открыта для всех, а в наши миры пускает только хозяин.
 

@@ -22,6 +22,9 @@ const files = `${source}/releases/latest/download`;
 const windows = `${files}/LANCamp-Setup.exe`;
 const debian = `${files}/lancamp.deb`;
 const arch = `${files}/lancamp.pkg.tar.zst`;
+// -O и -LO перезаписывают прошлый файл, поэтому той же командой и обновляются
+const debianCommand = `wget -O lancamp.deb ${debian} && sudo apt install ./lancamp.deb`;
+const archCommand = `curl -LO ${arch} && sudo pacman -U lancamp.pkg.tar.zst`;
 const pageUrl = new URL(base, Astro.site).href;
 // v меняется вместе с картинкой, иначе чаты показывают старую из кэша
 const ogImage = new URL(`${base}og.png?v=3`, Astro.site).href;
@@ -62,9 +65,11 @@ const stars = [
       (() => {
         const ua = navigator.userAgent;
         const phone = /Android|iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
-        document.documentElement.dataset.os = phone ? 'phone'
-          : /Linux/.test(ua) && !/CrOS/.test(ua) ? 'deb'
-          : /Mac/.test(ua) ? 'mac' : 'win';
+        const root = document.documentElement.dataset;
+        root.device = phone ? 'phone' : /Mac/.test(ua) ? 'mac' : 'pc';
+        // #arch, #debian, #windows - прямая ссылка на нужный гайд. Какой у человека Linux, браузер не говорит
+        const link = { '#windows': 'win', '#debian': 'deb', '#arch': 'arch' }[location.hash];
+        root.os = link || (!phone && /Linux/.test(ua) && !/CrOS/.test(ua) ? 'deb' : 'win');
       })();
     </script>
   </head>
@@ -103,11 +108,10 @@ const stars = [
         </div>
 
         <div class="get">
-          <Download windows={windows} debian={debian} />
+          <Download windows={windows} debian={debian} arch={arch} />
           <p class="under not-phone">
             <a href="#guide">Как поставить</a> <span class="bar" aria-hidden="true">|</span>{' '}
-            <a class="only-win" href={debian}>Debian</a><a class="only-deb" href={windows}>Windows</a> <span class="bar" aria-hidden="true">|</span>{' '}
-            <a href={arch}>Arch</a>
+            <a class="only-win" href="#debian">У меня Linux</a><a class="only-linux" href="#windows">У меня Windows</a>
           </p>
           <p class="under only-mac">Для Mac версии пока нет</p>
           <p class="under only-phone" data-copied role="status">Открой её на компьютере: играем там</p>
@@ -149,7 +153,14 @@ const stars = [
       <section id="guide" class="guide" aria-labelledby="how">
         <div class="wrap">
           <h2 id="how">Как поставить</h2>
-          <p class="once">Это нужно один раз. Дальше LANCamp обновляется сам.</p>
+          <div class="tabs" role="group" aria-label="Твоя система">
+            <button class="px" type="button" data-guide="win">Windows</button>
+            <button class="px" type="button" data-guide="deb">Debian</button>
+            <button class="px" type="button" data-guide="arch">Arch</button>
+          </div>
+          <p class="once only-win">Это нужно один раз. Дальше LANCamp обновляется сам.</p>
+          <p class="once only-deb">Для Debian, Ubuntu, Mint и других на их основе.</p>
+          <p class="once only-arch">Для Arch, Omarchy, Manjaro и других на его основе.</p>
           <ol>
             <Step title="Скачай и открой" os="win">
               <div slot="shot" class="win px">
@@ -177,26 +188,38 @@ const stars = [
               Папка уже вписана, менять её не обязательно. Дальше LANCamp всё скачает и откроется сам.
             </Step>
 
-            <Step title="Скачай пакет" os="deb">
-              <div slot="shot" class="win px">
-                <div class="bar-top">Загрузки</div>
-                <div class="in file">
-                  <img src={logoUrl} alt="" width="40" height="40" />
-                  <div>lancamp.deb<small>или lancamp.pkg.tar.zst</small></div>
-                </div>
-              </div>
-              Для Debian и Ubuntu - lancamp.deb. Для Arch, Omarchy и других на его основе - <a href={arch}>lancamp.pkg.tar.zst</a>.
-            </Step>
-            <Step title="Поставь его" os="deb">
+            <Step title="Открой терминал" os="linux">
               <div slot="shot" class="win px">
                 <div class="bar-top">Терминал</div>
-                <div class="in term">$ sudo apt install ./lancamp.deb</div>
+                <div class="in term"><span>$ <i class="caret"></i></span></div>
               </div>
-              Открой терминал в папке с файлом и выполни <code>sudo apt install ./lancamp.deb</code>, а на Arch <code>sudo pacman -U lancamp.pkg.tar.zst</code>
+              <span class="only-deb">Обычно это Ctrl + Alt + T или «Терминал» в меню программ.</span>
+              <span class="only-arch">На Omarchy это Super + Enter. Super - клавиша с логотипом Windows.</span>
             </Step>
-            <Step title="Открой LANCamp" os="deb">
-              <img slot="shot" src={logoUrl} alt="" width="120" height="120" />
-              Он появится в меню программ. Дальше всё нужное скачает сам.
+            <Step title="Вставь команду" os="deb">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Терминал</div>
+                <div class="in term"><span>$ wget -O lancamp.deb ...</span><span>$ sudo apt install ...</span></div>
+              </div>
+              Она скачает LANCamp и поставит его. Вставить: Ctrl + Shift + V, потом Enter и твой пароль. Пока его вводишь, на экране ничего не видно, это нормально.
+              <code class="cmd">{debianCommand}</code>
+              <button class="copy px" type="button" data-command={debianCommand}>Скопировать команду</button>
+            </Step>
+            <Step title="Вставь команду" os="arch">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Терминал</div>
+                <div class="in term"><span>$ curl -LO ...</span><span>$ sudo pacman -U ...</span></div>
+              </div>
+              Она скачает LANCamp и поставит его. Вставить: Super + V или Ctrl + Shift + V, потом Enter и твой пароль. Пока его вводишь, на экране ничего не видно. На вопрос pacman ответь Enter.
+              <code class="cmd">{archCommand}</code>
+              <button class="copy px" type="button" data-command={archCommand}>Скопировать команду</button>
+            </Step>
+            <Step title="Открой LANCamp" os="linux">
+              <div slot="shot" class="win px">
+                <div class="bar-top">Садись к костру</div>
+                <div class="in"><img class="mark" src={logoUrl} alt="" width="56" height="56" /><span class="b px">Установить</span></div>
+              </div>
+              <span class="only-deb">Он появился в меню программ.</span><span class="only-arch">Он появился в меню программ. На Omarchy это Super + Space, набери lancamp.</span> Жми «Установить», дальше он всё скачает сам.
             </Step>
 
             <Step title="Войди">
@@ -215,8 +238,26 @@ const stars = [
               Жми «Играть». Первый запуск дольше обычного: скачивается сам Minecraft. Потом будет быстро.
             </Step>
           </ol>
+          <dl class="help only-linux">
+            <div class="only-arch">
+              <dt>pacman пишет 404</dt>
+              <dd>Списки пакетов устарели. Обнови систему: <code>sudo pacman -Syu</code>, на Omarchy <code>omarchy update</code>. Потом повтори команду.</dd>
+            </div>
+            <div class="only-arch">
+              <dt>У окна нет крестика</dt>
+              <dd>На Hyprland так у всех программ. Закрыть окно: Super + W.</dd>
+            </div>
+            <div>
+              <dt>Как обновить</dt>
+              <dd>LANCamp подскажет, когда выйдет новая версия. Закрой его и вставь ту же команду ещё раз.</dd>
+            </div>
+            <div>
+              <dt>Окно пустое или игра не идёт</dt>
+              <dd>Пришли хозяину лагеря скриншот и название видеокарты, разберёмся.</dd>
+            </div>
+          </dl>
           <div class="again">
-            <Download windows={windows} debian={debian} />
+            <Download windows={windows} debian={debian} arch={arch} />
             <p class="open">Код открыт: <a href={source}>LANCamp на GitHub</a>, там же <a href={`${source}/releases`}>все версии</a></p>
           </div>
         </div>
@@ -224,10 +265,45 @@ const stars = [
     </main>
 
     <script is:inline>
+      const root = document.documentElement.dataset;
+      const tabs = document.querySelectorAll('[data-guide]');
+      const names = { win: '#windows', deb: '#debian', arch: '#arch' };
+      const show = os => {
+        root.os = os;
+        for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.guide === os);
+      };
+      const follow = () => { // открыли ссылку на гайд своей системы
+        const os = Object.keys(names).find(key => names[key] === location.hash);
+        if (!os) return;
+        show(os);
+        document.getElementById('guide').scrollIntoView();
+      };
+      for (const tab of tabs) tab.onclick = () => {
+        show(tab.dataset.guide);
+        history.replaceState(null, '', names[tab.dataset.guide]);
+      };
+      show(root.os);
+      addEventListener('hashchange', follow);
+      addEventListener('load', follow);
+
+      for (const button of document.querySelectorAll('[data-command]')) {
+        const says = button.textContent;
+        button.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(button.dataset.command);
+            button.textContent = 'Скопировано';
+          } catch { // буфера нет: выделяем саму команду
+            getSelection().selectAllChildren(button.previousElementSibling);
+            button.textContent = 'Нажми Ctrl + C';
+          }
+          setTimeout(() => (button.textContent = says), 2500);
+        };
+      }
+
       for (const button of document.querySelectorAll('[data-copy]')) {
         const says = button.textContent;
         button.onclick = async () => {
-          const link = location.origin + location.pathname;
+          const link = location.origin + location.pathname + location.hash;
           const note = document.querySelector('[data-copied]');
           try {
             await navigator.clipboard.writeText(link);
@@ -408,6 +484,79 @@ const stars = [
     padding: 0;
     list-style: none;
     counter-reset: step;
+  }
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 0 18px;
+  }
+  .tabs button {
+    padding: 14px 20px 16px;
+    border: 0;
+    background: var(--night-1);
+    font: 700 16px/1.2 var(--font-display);
+    color: #cfc7e6;
+    cursor: pointer;
+  }
+  .tabs button:hover {
+    color: var(--bone);
+  }
+  .tabs button[aria-pressed='true'] {
+    background: var(--glow);
+    color: #1b1838;
+  }
+  .tabs button:focus-visible,
+  .copy:focus-visible {
+    outline-offset: -5px;
+  }
+  .cmd {
+    display: block;
+    margin: 14px 0 12px;
+    padding: 12px 14px;
+    background: var(--night-1);
+    font-size: 20px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+  .copy {
+    padding: 13px 18px 15px;
+    border: 0;
+    background: var(--ember);
+    font: 700 14px/1.2 var(--font-display);
+    color: #1b1838;
+    cursor: pointer;
+  }
+  .copy:hover {
+    background: #ffa05c;
+  }
+  .caret {
+    display: inline-block;
+    width: 10px;
+    height: 18px;
+    background: var(--glow);
+    vertical-align: -2px;
+  }
+  .mark {
+    align-self: center;
+  }
+  .help {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 24px 32px;
+    margin: 52px 0 0;
+    padding-top: 32px;
+    border-top: 4px solid #2e2950;
+  }
+  .help dt {
+    margin-bottom: 8px;
+    font: 700 16px/1.35 var(--font-display);
+    color: var(--glow);
+  }
+  .help dd {
+    margin: 0;
+    color: #cfc7e6;
   }
   .guide code {
     font-family: var(--font-body);
@@ -598,6 +747,13 @@ const stars = [
     }
     .ask {
       padding-bottom: 24px;
+    }
+    .tabs {
+      gap: 6px;
+    }
+    .tabs button {
+      padding: 12px 12px 14px;
+      font-size: 14px;
     }
   }
   @media (max-width: 370px) {

@@ -1,11 +1,12 @@
 ---
-// Кнопка под систему гостя. Какую показать, решает data-os на <html>.
-interface Props { windows: string; debian: string }
-const { windows, debian } = Astro.props;
+// Кнопка под систему гостя. Какую показать, решает data-os и data-device на <html>.
+interface Props { windows: string; debian: string; arch: string }
+const { windows, debian, arch } = Astro.props;
 ---
 
-<a class="go px only-win" href={windows}>Скачать для Windows</a>
-<a class="go px only-deb" href={debian}>Скачать для Debian</a>
+<a class="go px not-phone only-win" href={windows}>Скачать для Windows</a>
+<a class="go px not-phone only-deb" href={debian}>Скачать для Debian</a>
+<a class="go px not-phone only-arch" href={arch}>Скачать для Arch</a>
 <button class="go px only-phone" type="button" data-copy>Скопировать ссылку</button>
 
 <style>
