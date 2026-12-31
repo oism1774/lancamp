@@ -1,15 +1,51 @@
 ---
 // Кнопка под систему гостя. Какую показать, решает data-os и data-device на <html>.
-interface Props { windows: string; debian: string; arch: string }
-const { windows, debian, arch } = Astro.props;
+interface Props { windows: string; debian: string; arch: string; fedora: string }
+const { windows, debian, arch, fedora } = Astro.props;
 ---
 
 <a class="go px not-phone only-win" href={windows}>Скачать для Windows</a>
 <a class="go px not-phone only-deb" href={debian}>Скачать для Debian</a>
 <a class="go px not-phone only-arch" href={arch}>Скачать для Arch</a>
+<a class="go px not-phone only-fedora" href={fedora}>Скачать для Fedora</a>
+<div class="which px not-phone only-unknown" role="group" aria-label="Какой у тебя Linux?">
+  <p>Какой у тебя Linux?</p>
+  <button class="px" type="button" data-guide="deb">Debian, Ubuntu</button>
+  <button class="px" type="button" data-guide="fedora">Fedora</button>
+  <button class="px" type="button" data-guide="arch">Arch, Omarchy</button>
+</div>
 <button class="go px only-phone" type="button" data-copy>Скопировать ссылку</button>
 
 <style>
+  .which {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    max-width: 100%;
+    padding: 14px 18px 18px;
+    background: #0e0f26;
+  }
+  .which p {
+    width: 100%;
+    margin: 0;
+    text-align: center;
+    color: var(--glow);
+  }
+  .which button {
+    padding: 14px 16px 16px;
+    border: 0;
+    background: var(--ember);
+    font: 700 15px/1.2 var(--font-display);
+    color: #1b1838;
+    cursor: pointer;
+  }
+  .which button:hover {
+    background: #ffa05c;
+  }
+  .which button:focus-visible {
+    outline-offset: -5px;
+  }
   .go {
     width: 440px;
     max-width: 100%;

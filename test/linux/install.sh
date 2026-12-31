@@ -49,7 +49,11 @@ friend dbus-run-session lancamp > /tmp/app.log 2>&1 &
 for _ in $(seq 60); do friend xdotool search --name '^LANCamp$' >/dev/null 2>&1 && break; sleep 0.5; done
 friend xdotool search --name '^LANCamp$' >/dev/null || bad "окно не открылось"
 sleep 5; shoot window; ok "окно открылось"
-friend xdotool mousemove 870 579 click 1 # «Установить»: без оконного менеджера окно всегда в одном месте
+# «Установить» - самое большое пятно цвета кнопки: место окна в разных дистрибутивах разное.
+button=$("$(command -v magick || command -v convert)" shots/window.png -fuzz 6% -fill white -opaque '#ff8a3d' -fill black +opaque white \
+  -define connected-components:verbose=true -connected-components 4 null: | awk '/srgb\(255,255,255\)|gray\(255\)|white/ { print $3; exit }')
+[ -n "$button" ] || bad "не нашлась кнопка «Установить»"
+friend xdotool mousemove "${button%%,*}" "${button##*,}" click 1
 
 KIT=/home/friend/.local/share/lancamp/kit
 for _ in $(seq 240); do [ -x "$KIT/bin/freesmlauncher" ] && [ -f "$KIT/manifest.txt" ] && break; sleep 1; done
