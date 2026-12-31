@@ -4,7 +4,7 @@ name: Релиз
 on:
   push:
     branches: ['**'] # выкатывается только main, остальные просто проверяем
-    paths: ['app/**', 'link/**', 'deploy/**', 'test/windows/**', 'VERSION', '.github/workflows/release.yml']
+    paths: ['app/**', 'link/**', 'deploy/**', 'test/**', 'VERSION', '.github/workflows/release.yml']
   pull_request:
   workflow_dispatch:
 
@@ -46,7 +46,7 @@ jobs:
         run: go vet . && go test .
       - name: Скрипты
         if: runner.os == 'Linux'
-        run: shellcheck deploy/* app/build.sh
+        run: shellcheck deploy/* app/build.sh test/arch/install.sh
 
   install:
     name: Установка на Windows
@@ -74,9 +74,35 @@ jobs:
           path: test/windows/shots
           retention-days: 7
 
+  arch:
+    name: Установка на Arch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable # Go закрывает дыры только в свежих версиях
+          cache: false
+      - name: Пакет
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq binutils-mingw-w64-x86-64 libarchive-tools >/dev/null
+          app/build.sh 0.0.1
+      - name: Ставим, открываем и удаляем в настоящем Arch
+        run: docker run --rm --shm-size=1g -v "$PWD:/repo" archlinux:latest bash /repo/test/arch/install.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: arch-screens
+          path: test/arch/shots
+          retention-days: 7
+
   build:
     name: Сборка и релиз
-    needs: [test, install]
+    needs: [test, install, arch]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -103,7 +129,7 @@ jobs:
         if: steps.version.outputs.fresh == 'yes'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq binutils-mingw-w64-x86-64 >/dev/null
+          sudo apt-get install -y -qq binutils-mingw-w64-x86-64 libarchive-tools >/dev/null
           deploy/build "${{ steps.version.outputs.version }}"
       - name: Подпись происхождения
         if: steps.version.outputs.fresh == 'yes' && !github.event.repository.private # в приватных репозиториях её нет
@@ -112,6 +138,7 @@ jobs:
           subject-path: |
             dist/LANCamp-Setup.exe
             dist/lancamp.deb
+            dist/lancamp.pkg.tar.zst
             dist/lancamp-link.tar.gz
       - name: Релиз
         if: steps.version.outputs.fresh == 'yes'

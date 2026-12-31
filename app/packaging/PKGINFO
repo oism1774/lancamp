@@ -1,0 +1,14 @@
+pkgname = lancamp
+pkgbase = lancamp
+pkgver = @VERSION@-1
+pkgdesc = Installs the camp's Minecraft, signs you in and opens lancamp:// links
+url = https://github.com/oism1774/lancamp
+builddate = @DATE@
+packager = LANCamp <lancamp@khandev.xyz>
+size = @SIZE@
+arch = x86_64
+license = GPL-3.0-or-later
+depend = glibc
+depend = webkit2gtk-4.1
+depend = xdg-utils
+depend = zenity

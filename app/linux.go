@@ -15,7 +15,7 @@ import (
 
 const (
 	kitName = "LANCamp.tar.gz"
-	appName = "" // программу обновляет пакет .deb
+	appName = "" // программу обновляет пакет
 )
 
 func dataHome() string {
@@ -31,7 +31,7 @@ func dataHome() string {
 
 func dataDir() string { return filepath.Join(dataHome(), "lancamp") }
 
-// installSelf: саму программу, ярлык и ссылки lancamp:// ставит .deb. Здесь
+// installSelf: саму программу, ярлык и ссылки lancamp:// ставит пакет. Здесь
 // только убираем запись прежней версии: она лежит в домашней папке и перекрывает новую.
 func installSelf(string) error {
 	old := filepath.Join(dataHome(), "applications", "lancamp.desktop")

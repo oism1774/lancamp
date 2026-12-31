@@ -4,7 +4,7 @@ package main
 
 import "errors"
 
-// На Linux LANCamp ставит пакет .deb, своего установщика нет.
+// На Linux LANCamp ставит пакет (.deb или Arch), своего установщика нет.
 const appTitle, setupTitle = "LANCamp", "LANCamp Setup"
 
 func setupMode() bool                     { return false }

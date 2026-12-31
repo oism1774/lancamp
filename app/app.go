@@ -238,7 +238,7 @@ func (a *app) update(repair bool) error {
 		} else if a.old != nil {
 			notice = "The update didn't download. Try again later."
 		} else if v := newerPackage(); v != "" {
-			notice = fmt.Sprintf("LANCamp %s is out. Install the fresh lancamp.deb to get it.", v)
+			notice = fmt.Sprintf("LANCamp %s is out. Download the fresh package from the site and install it.", v)
 		}
 	}
 	a.mu.Lock()
@@ -316,7 +316,7 @@ func (a *app) installKit(r remoteFile, title string) error {
 }
 
 // updateSelf обновляет саму программу. Работает там, где она лежит в папке
-// пользователя (Windows). На Linux программой управляет пакет .deb.
+// пользователя (Windows). На Linux программой управляет пакет.
 func (a *app) updateSelf() bool {
 	a.old = nil
 	self := installedSelf(a.dir)

@@ -326,7 +326,7 @@ func (a *app) setupPost(w http.ResponseWriter, r *http.Request, action string) {
 	}
 }
 
-// newerPackage - версия свежего .deb, если стоит старая. На Windows программа обновляется сама.
+// newerPackage - версия свежего пакета, если стоит старая. У .deb и Arch она одна. На Windows программа обновляется сама.
 func newerPackage() string {
 	if appName != "" {
 		return ""

@@ -633,7 +633,7 @@
 "Can't move LANCamp: {0}. Everything stays in the old folder.":"Не получилось перенести LANCamp: {0}. В старой папке всё осталось как было.",
 "LANCamp is installed, but doesn't start: {0}":"LANCamp установлен, но не запускается: {0}",
 "The update didn't download. Try again later.":"Обновление не скачалось. Попробуй позже.",
-"LANCamp {0} is out. Install the fresh lancamp.deb to get it.":"Вышел LANCamp {0}. Чтобы получить его, поставь свежий lancamp.deb.",
+"LANCamp {0} is out. Download the fresh package from the site and install it.":"Вышел LANCamp {0}. Скачай свежий пакет с сайта и поставь его.",
 "ABOUT":"О ПРОГРАММЕ",
 "LANCamp":"LANCamp",
 "Free software under GPLv3: read the code, change it, share it.":"Свободная программа под GPLv3: код можно читать, менять и раздавать.",

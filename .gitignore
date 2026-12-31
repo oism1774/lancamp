@@ -8,4 +8,4 @@
 accounts.json
 /app/*.syso
 /dist/
-/test/windows/shots/
+/test/*/shots/

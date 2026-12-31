@@ -22,6 +22,7 @@
 | --- | --- |
 | Windows 10 и 11 | [LANCamp-Setup.exe](https://github.com/oism1774/lancamp/releases/latest/download/LANCamp-Setup.exe) |
 | Debian и Ubuntu | [lancamp.deb](https://github.com/oism1774/lancamp/releases/latest/download/lancamp.deb) |
+| Arch, Omarchy, Manjaro | [lancamp.pkg.tar.zst](https://github.com/oism1774/lancamp/releases/latest/download/lancamp.pkg.tar.zst) |
 
 Как поставить, с картинками: [oism1774.github.io/lancamp](https://oism1774.github.io/lancamp/#guide). На Windows программа дальше обновляется сама.
 
@@ -59,7 +60,7 @@ flowchart LR
 | [`link/`](link) | служба на сервере, только стандартная библиотека Go |
 | [`site/`](site) | страница скачивания на Astro |
 | [`deploy/`](deploy) | сборка, выкатка и автообновление сервера |
-| [`test/`](test) | проверка установщика на настоящей Windows |
+| [`test/`](test) | проверка установки на настоящих Windows и Arch |
 | [`docs/`](docs) | [как выходит релиз](docs/release.md) |
 
 Собрать и проверить у себя: [CONTRIBUTING.md](CONTRIBUTING.md). Нашёл уязвимость: [SECURITY.md](SECURITY.md).
