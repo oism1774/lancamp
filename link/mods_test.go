@@ -1,11 +1,12 @@
 package main
 
 import (
-	"os"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,7 @@ type fakeMod struct {
 	kind, dep string // dep: json массива зависимостей
 	version   string
 	missing   bool
+	loader    string
 }
 
 func modrinth(t *testing.T, all map[string]*fakeMod) *httptest.Server {
@@ -47,7 +49,7 @@ func modrinth(t *testing.T, all map[string]*fakeMod) *httptest.Server {
 			if kind == "" {
 				kind = "mod"
 			}
-			fmt.Fprintf(w, `{"id":"%s","slug":"%s","title":"%s","description":"d","gallery":[{"url":"https://evil.example/x.png","featured":true},{"url":"https://cdn.modrinth.com/a.webp"},{"url":"https://cdn.modrinth.com/b.webp","featured":true}],"project_type":"%s"}`, p[1], p[1], strings.ToUpper(p[1]), kind)
+			fmt.Fprintf(w, `{"id":"%s","slug":"%s","title":"%s","description":"d","gallery":[{"url":"https://evil.example/x.png","featured":true},{"url":"https://cdn.modrinth.com/a.webp"},{"url":"https://cdn.modrinth.com/b.webp","featured":true}],"project_type":"%s","loaders":["%s"]}`, p[1], p[1], strings.ToUpper(p[1]), kind, cmp.Or(all[p[1]].loader, "fabric"))
 		default:
 			w.WriteHeader(500)
 		}
@@ -120,7 +122,7 @@ func TestMods(t *testing.T) {
 
 // Лагерь с прошлой версии: новое добавилось, настроенное хозяином не сбилось, второй раз ничего не навязываем.
 func TestStarter(t *testing.T) {
-	all := map[string]*fakeMod{"sodium": {version: "1"}, "iris": {version: "1"}, "jade": {version: "1"}, "zoomify": {missing: true},
+	all := map[string]*fakeMod{"sodium": {version: "1"}, "iris": {version: "1"}, "jade": {version: "1"}, "zoomify": {missing: true}, "forgelib": {loader: "neoforge", missing: true}, "appleskin": {version: "1", dep: `{"project_id":"forgelib","version_id":null,"dependency_type":"required"}`},
 		"mellow": {kind: "shader", version: "1"}, "bsl-shaders": {kind: "shader", version: "1"}, "solas-shader": {kind: "shader", version: "1"}}
 	srv := modrinth(t, all)
 	defer srv.Close()
@@ -141,7 +143,7 @@ func TestStarter(t *testing.T) {
 	if j := got["jade"]; j.About != "Моё" || !j.On || !j.Simple || j.Name == "" || j.Group != "handy" {
 		t.Errorf("%+v", j)
 	}
-	if len(l.Mods) != 6 || got["sodium"].Simple || !got["sodium"].On || got["mellow"].Level != 1 || got["solas-shader"].Level != 3 || got["mellow"].Pic != "https://cdn.modrinth.com/b.webp" {
+	if len(l.Mods) != 7 || got["sodium"].Simple || !got["sodium"].On || got["mellow"].Level != 1 || got["solas-shader"].Level != 3 || got["mellow"].Pic != "https://cdn.modrinth.com/b.webp" {
 		t.Errorf("%+v", l.Mods)
 	}
 	s := &server{mods: m}
@@ -157,11 +159,11 @@ func TestStarter(t *testing.T) {
 	do(`{"op":"set","id":"mellow","level":7}`)
 	do(`{"op":"remove","id":"jade"}`)
 	l = m.get()
-	if a := l.Mods[0]; a.Slug != "solas-shader" || a.Level != 1 || a.Name != "Сказка" || a.Simple || len(l.Mods) != 5 || l.Seed != starterVersion {
+	if a := l.Mods[0]; a.Slug != "solas-shader" || a.Level != 1 || a.Name != "Сказка" || a.Simple || len(l.Mods) != 6 || l.Seed != starterVersion {
 		t.Errorf("%+v", l)
 	}
 	m.first()
-	if len(m.get().Mods) != 5 {
+	if len(m.get().Mods) != 6 {
 		t.Error("the removed mod came back")
 	}
 }

@@ -232,6 +232,7 @@ type modProject struct {
 	Description string   `json:"description"`
 	Type        string   `json:"project_type"`
 	Categories  []string `json:"categories"`
+	Loaders     []string `json:"loaders"`
 	Gallery     []struct {
 		URL      string `json:"url"`
 		Featured bool   `json:"featured"`
@@ -403,6 +404,9 @@ func (m *mods) resolve(l *modList, p modProject, version string, seen map[string
 		dep, err := m.project(id)
 		if err != nil {
 			return err
+		}
+		if dep.Type == "mod" && len(dep.Loaders) > 0 && !has(dep.Loaders, "fabric") {
+			return nil // файл сразу для нескольких загрузчиков, и это нужно не нам
 		}
 		if !has(f.Needs, dep.ID) {
 			f.Needs = append(f.Needs, dep.ID)
