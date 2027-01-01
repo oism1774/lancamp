@@ -98,6 +98,8 @@ def play(command, name, shader="", create=False):
             text = open(log, errors="replace").read()
             if any(w in text for w in words):
                 return ""
+            if "Failed to create backend OpenGL" in text:
+                return "no graphics on this computer"
             if game.poll() is not None:
                 return f"the game closed with code {game.returncode}"
             time.sleep(1)
@@ -110,8 +112,9 @@ def play(command, name, shader="", create=False):
         bad = ""
         if create:
             bad = wait(["Sound engine started", "Created: 1024x"], 240)
-            time.sleep(25)
+            time.sleep(0 if bad else 25)
             shot(name + "-menu")
+        if create and not bad:
             click(W // 2, 236)  # «Одиночная игра»
             time.sleep(6)
             shot(name + "-create")
