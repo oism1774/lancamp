@@ -129,7 +129,10 @@ func parse(raw string) (target, error) {
 
 func (a *app) launch() error {
 	if !launcherRunning(a.kit) { // запущенный лаунчер держит настройки у себя и перезапишет файл
-		_ = applySettings(a.kit, loadSettings(a.dir))
+		s := loadSettings(a.dir)
+		_ = applySettings(a.kit, s)
+		_, card := videoCard()
+		_ = firstOptions(gameRoot(a.kit), s.Lang, card)
 	}
 	exe := launcherPath(a.kit)
 	if exe == "" {

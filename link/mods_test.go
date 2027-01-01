@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -46,7 +47,7 @@ func modrinth(t *testing.T, all map[string]*fakeMod) *httptest.Server {
 			if kind == "" {
 				kind = "mod"
 			}
-			fmt.Fprintf(w, `{"id":"%s","slug":"%s","title":"%s","description":"d","project_type":"%s"}`, p[1], p[1], strings.ToUpper(p[1]), kind)
+			fmt.Fprintf(w, `{"id":"%s","slug":"%s","title":"%s","description":"d","gallery":[{"url":"https://evil.example/x.png","featured":true},{"url":"https://cdn.modrinth.com/a.webp"},{"url":"https://cdn.modrinth.com/b.webp","featured":true}],"project_type":"%s"}`, p[1], p[1], strings.ToUpper(p[1]), kind)
 		default:
 			w.WriteHeader(500)
 		}
@@ -72,7 +73,7 @@ func TestMods(t *testing.T) {
 	m.api, m.meta = srv.URL, srv.URL
 	m.first()
 	l := m.get()
-	if len(l.Mods) != 3 || l.Fabric != "0.19.2" || !l.Mods[0].On || l.Mods[2].On {
+	if len(l.Mods) != 3 || l.Seed != starterVersion || l.Fabric != "0.19.2" || !l.Mods[0].On || l.Mods[2].On {
 		t.Fatalf("%+v", l)
 	}
 	// Iris требует свою версию Sodium: в лагере остаётся одна, подходящая обоим.
@@ -87,7 +88,7 @@ func TestMods(t *testing.T) {
 	}
 	all["iris"].version, all["iris"].dep = "1.3", req("sodium", "sodium-0.9")
 	l, err := m.approve(l, "iris") // новый Iris приносит новый Sodium
-	if err != nil || l.Files["sodium"].Number != "0.9" || len(l.Mods) != 3 || l.Mods[2].About != "Lets you turn on shaders in the video settings." {
+	if err != nil || l.Files["sodium"].Number != "0.9" || len(l.Mods) != 3 || l.Mods[2].About != "Shows shaders in the game." {
 		t.Error(err, l)
 	}
 	l, err = m.approve(l, "bliss")
@@ -114,5 +115,79 @@ func TestMods(t *testing.T) {
 	}
 	if len(out.Mods) != 4 || len(out.Mods[1].Files) != 1 || len(out.Mods[3].Files) != 4 { // шейдер, iris, sodium, api
 		t.Error(string(b))
+	}
+}
+
+// Лагерь с прошлой версии: новое добавилось, настроенное хозяином не сбилось, второй раз ничего не навязываем.
+func TestStarter(t *testing.T) {
+	all := map[string]*fakeMod{"sodium": {version: "1"}, "iris": {version: "1"}, "jade": {version: "1"}, "zoomify": {missing: true},
+		"mellow": {kind: "shader", version: "1"}, "bsl-shaders": {kind: "shader", version: "1"}, "solas-shader": {kind: "shader", version: "1"}}
+	srv := modrinth(t, all)
+	defer srv.Close()
+	m := newMods(t.TempDir(), "")
+	m.api, m.meta = srv.URL, srv.URL
+	l, err := m.approve(modList{}, "jade")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Mods[0].About, l.Mods[0].On = "Моё", true
+	m.save(l)
+	m.first()
+	l = m.get()
+	got := map[string]approvedMod{}
+	for _, a := range l.Mods {
+		got[a.Slug] = a
+	}
+	if j := got["jade"]; j.About != "Моё" || !j.On || !j.Simple || j.Name == "" || j.Group != "handy" {
+		t.Errorf("%+v", j)
+	}
+	if len(l.Mods) != 6 || got["sodium"].Simple || !got["sodium"].On || got["mellow"].Level != 1 || got["solas-shader"].Level != 3 || got["mellow"].Pic != "https://cdn.modrinth.com/b.webp" {
+		t.Errorf("%+v", l.Mods)
+	}
+	s := &server{mods: m}
+	do := func(body string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		s.changeMods(w, httptest.NewRequest("POST", "/", strings.NewReader(body)), "admin")
+		if w.Code != 200 {
+			t.Fatal(w.Code, w.Body)
+		}
+	}
+	do(`{"op":"set","id":"solas-shader","level":1,"first":true,"name":"  Сказка\n ","simple":true}`)
+	do(`{"op":"set","id":"mellow","level":7}`)
+	do(`{"op":"remove","id":"jade"}`)
+	l = m.get()
+	if a := l.Mods[0]; a.Slug != "solas-shader" || a.Level != 1 || a.Name != "Сказка" || a.Simple || len(l.Mods) != 5 || l.Seed != starterVersion {
+		t.Errorf("%+v", l)
+	}
+	m.first()
+	if len(m.get().Mods) != 5 {
+		t.Error("the removed mod came back")
+	}
+}
+
+// Настоящий начальный набор с Modrinth, для проверки в настоящей игре (test/game).
+func TestRealMods(t *testing.T) {
+	out := os.Getenv("REAL_MODS")
+	if out == "" {
+		t.Skip("REAL_MODS is not set")
+	}
+	m := newMods(t.TempDir(), "")
+	m.first()
+	got := map[string]bool{}
+	for _, a := range m.get().Mods {
+		got[a.Slug] = true
+	}
+	for _, a := range starter {
+		if !got[a.Slug] {
+			t.Log("LEFT OUT", a.Slug)
+		}
+	}
+	data, err := json.MarshalIndent(m.answer(), "", " ")
+	if err == nil {
+		err = os.WriteFile(out, data, 0o644)
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }

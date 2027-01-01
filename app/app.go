@@ -461,7 +461,7 @@ func (a *app) handler(addr, path string) http.Handler {
 			a.run(func() error { return a.update(true) })
 		case "settings":
 			s := loadSettings(a.dir)
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || s.Memory < 0 || s.Memory > maxMemory() || (s.Size != 0 && (s.Size < 70 || s.Size > 150)) || s.Camera < -3 || s.Camera > 5 || (s.Lang != "" && s.Lang != "ru" && s.Lang != "en") {
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || s.Memory < 0 || s.Memory > maxMemory() || (s.Size != 0 && (s.Size < 70 || s.Size > 150)) || s.Level < 0 || s.Level > 3 || len(s.Shader) > 64 || s.Camera < -3 || s.Camera > 5 || (s.Lang != "" && s.Lang != "ru" && s.Lang != "en") {
 				http.Error(w, "bad request", http.StatusBadRequest)
 				return
 			}
