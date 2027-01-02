@@ -1,0 +1,48 @@
+name: Версии игры
+
+# Пускает ли вход лагеря в старые версии: настоящий лаунчер, сервер входа и сервер игры.
+on:
+  push:
+    branches-ignore: [main]
+    paths: [test/game/versions.py, .github/workflows/versions.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  join:
+    name: ${{ matrix.game }}
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ['1.8.8', '1.12.2', '1.14.4', '1.16.5', '1.18.2', '1.20.1', '1.21.1', '26.1.2']
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Сервер входа
+        run: |
+          mkdir -p /tmp/drasl/config /tmp/drasl/data
+          cat > /tmp/drasl/config/config.toml <<'END'
+          Domain = "127.0.0.1"
+          BaseURL = "http://127.0.0.1:25585"
+          DefaultAdmins = ["boss"]
+          PlayerUUIDGeneration = "offline"
+          [RateLimit]
+          Enable = false
+          [RegistrationUsernamePassword.CreateNewPlayer]
+          Allow = true
+          RequireInvite = false
+          END
+          docker run -d --name drasl --network host -v /tmp/drasl/config:/etc/drasl:ro -v /tmp/drasl/data:/var/lib/drasl unmojang/drasl:latest
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:25585/authlib-injector >/dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:25585/authlib-injector | head -c 300 || { docker logs drasl; exit 1; }
+      - name: Программы
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb xdotool imagemagick x11-xserver-utils mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libgles2 libgl1 >/dev/null
+          v=25; d=/usr/lib/jvm/java-25-openjdk-amd64; [ -n "${JAVA_HOME_25_X64:-}" ] || { sudo apt-get install -yq openjdk-25-jre-headless >/dev/null; echo "JAVA_HOME_${v}_X64=$d" >> "$GITHUB_ENV"; }
+      - name: Заходим в мир
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 854x480x24" python3 -u test/game/versions.py "${{ matrix.game }}" /tmp/camp
