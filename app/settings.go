@@ -23,6 +23,7 @@ type settings struct {
 	Size        int             `json:"size"`    // размер интерфейса в процентах, 0 - 100
 	Camera      int             `json:"camera"`  // лагерь ближе или дальше обычного, в шагах
 	Lang        string          `json:"lang"`    // ru или en, пусто - ru
+	Seen        string          `json:"seen"`    // версия, про которую уже рассказали, что в ней нового
 }
 
 func settingsFile(dir string) string { return filepath.Join(dir, "settings.json") }

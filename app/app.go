@@ -43,6 +43,13 @@ type view struct {
 	Notice   string  `json:"notice"`
 	NoticeID int     `json:"noticeId"` // одинаковое сообщение можно показать дважды
 	Bytes    bool    `json:"bytes"`    // Done и Total - байты, показывать как МБ
+	Fresh    *fresh  `json:"fresh,omitempty"`
+}
+
+// fresh - обновление, которое вышло, пока LANCamp открыт.
+type fresh struct {
+	Version string `json:"version"` // пусто - обновились только файлы игры
+	Package bool   `json:"package"` // ставит не сама программа, а система: нужен новый пакет
 }
 
 type app struct {
@@ -60,6 +67,8 @@ type app struct {
 	setup bool   // это окно установщика
 	lang  string // язык, который выбрали в нём
 	old   error  // почему не вышло обновить саму программу
+
+	fresh *fresh
 
 	warn string // что сказать, когда вернёмся на главный экран
 
@@ -277,6 +286,7 @@ func (a *app) update(repair bool) error {
 			return err
 		}
 	}
+	a.lookForUpdate()
 	a.mu.Lock()
 	a.v.Notice, a.v.NoticeID = notice, int(time.Now().UnixMilli())
 	a.mu.Unlock()
@@ -338,6 +348,63 @@ func (a *app) installKit(r remoteFile, title string) error {
 	return saveState(a.dir, s)
 }
 
+// newerSelf - лежит ли на сервере программа новее этой.
+func (a *app) newerSelf(self string) (remoteFile, bool, error) {
+	r, err := head(appName, 5*time.Second)
+	if err != nil {
+		return r, false, err
+	}
+	buildTime, _ := strconv.ParseInt(built, 10, 64)
+	return r, loadState(a.dir).AppETag != r.etag && r.modified.Unix() > buildTime && !etagMatches(self, r.etag), nil
+}
+
+// LANCamp может часами ждать у часов, пока идёт игра, а обновляется он при запуске.
+// Поэтому раз в час только смотрим, не вышло ли новое. Ставит человек, кнопкой.
+var (
+	firstLook = 20 * time.Second
+	nextLook  = time.Hour
+)
+
+func (a *app) watchUpdates() {
+	for wait := firstLook; ; wait = nextLook {
+		select {
+		case <-a.quit:
+			return
+		case <-time.After(wait):
+		}
+		if a.installed() {
+			a.lookForUpdate()
+		}
+	}
+}
+
+func (a *app) lookForUpdate() {
+	var found *fresh
+	if self := installedSelf(a.dir); self != "" && appName != "" {
+		r, newer, err := a.newerSelf(self)
+		if err != nil {
+			return // нет связи: что знали, то и знаем
+		}
+		if newer {
+			found = &fresh{Version: r.version}
+		}
+	} else if v := newerPackage(); v != "" {
+		found = &fresh{Version: v, Package: true}
+	}
+	if found == nil {
+		r, err := head(kitName, 10*time.Second)
+		if err != nil {
+			return
+		}
+		if r.etag != loadState(a.dir).KitETag {
+			found = &fresh{}
+		}
+	}
+	a.mu.Lock()
+	a.fresh = found
+	a.mu.Unlock()
+}
+
 // updateSelf обновляет саму программу. Работает там, где она лежит в папке
 // пользователя (Windows). На Linux программой управляет пакет.
 func (a *app) updateSelf() bool {
@@ -347,16 +414,15 @@ func (a *app) updateSelf() bool {
 		return false
 	}
 	os.Remove(self + ".old") // остался от прошлого обновления
-	r, err := head(appName, 5*time.Second)
+	r, newer, err := a.newerSelf(self)
 	if err != nil {
 		a.old = err
 		return false
 	}
-	s := loadState(a.dir)
-	buildTime, _ := strconv.ParseInt(built, 10, 64)
-	if s.AppETag == r.etag || r.modified.Unix() <= buildTime || etagMatches(self, r.etag) {
+	if !newer {
 		return false
 	}
+	s := loadState(a.dir)
 	next := self + ".new"
 	defer os.Remove(next)
 	err = download(appName, next, r, func(done, total int64) {
@@ -379,7 +445,11 @@ func (a *app) updateSelf() bool {
 	s.AppETag = r.etag
 	saveState(a.dir, s)
 	a.unlock() // новая копия возьмёт блокировку сама
-	return restart(self, os.Args[1:]) == nil
+	args := os.Args[1:]
+	if !a.autoplay {
+		args = nil // пришли по ссылке, но уже поиграли: второй раз игру не запускаем
+	}
+	return restart(self, args) == nil
 }
 
 // serve поднимает страницу на 127.0.0.1 и показывает её в окне.
@@ -401,6 +471,7 @@ func (a *app) serve() error {
 	} else {
 		cleanSends(a.dir)
 		a.run(a.start)
+		go a.watchUpdates()
 	}
 	window := a.dir // у установщика a.dir меняется, а окно остаётся на месте
 	link := "http://" + addr + path + "/"
@@ -457,6 +528,7 @@ func (a *app) handler(addr, path string) http.Handler {
 			a.mu.Lock()
 			a.lastPoll = time.Now()
 			v := a.v
+			v.Fresh = a.fresh
 			a.mu.Unlock()
 			v.Title, v.Text, v.Notice = tr(v.Title), tr(v.Text), tr(v.Notice)
 			writeJSON(w, v)
@@ -478,13 +550,16 @@ func (a *app) handler(addr, path string) http.Handler {
 			a.run(a.install)
 		case "retry":
 			a.run(a.start)
+		case "site": // новый пакет для Linux
+			answer(w, openBrowser("https://lancamp.khandev.xyz"))
+			return
 		case "update":
 			a.run(func() error { return a.update(false) })
 		case "repair":
 			a.run(func() error { return a.update(true) })
 		case "settings":
 			s := loadSettings(a.dir)
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || s.Memory < 0 || s.Memory > maxMemory() || (s.Size != 0 && (s.Size < 70 || s.Size > 150)) || s.Level < 0 || s.Level > 3 || len(s.Shader) > 64 || s.Camera < -3 || s.Camera > 5 || (s.Lang != "" && s.Lang != "ru" && s.Lang != "en") {
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || s.Memory < 0 || s.Memory > maxMemory() || (s.Size != 0 && (s.Size < 70 || s.Size > 150)) || s.Level < 0 || s.Level > 3 || len(s.Shader) > 64 || len(s.Seen) > 20 || s.Camera < -3 || s.Camera > 5 || (s.Lang != "" && s.Lang != "ru" && s.Lang != "en") {
 				http.Error(w, "bad request", http.StatusBadRequest)
 				return
 			}
@@ -686,6 +761,8 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 			break
 		}
 		writeJSON(w, out)
+	case "running": // моды и шейдеры игра читает только при запуске
+		writeJSON(w, map[string]bool{"running": launcherRunning(a.kit)})
 	case "project":
 		out, err := project(r.URL.Query().Get("kind"), r.URL.Query().Get("slug"))
 		if err != nil {

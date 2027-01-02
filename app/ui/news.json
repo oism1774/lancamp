@@ -1,0 +1,150 @@
+[
+ {
+  "v": "2.13.4",
+  "date": "2027-01-02",
+  "ru": {
+   "title": "Видно, что нового и что уже в игре",
+   "new": [
+    "После обновления LANCamp сам показывает, что изменилось",
+    "Прошлые обновления - в настройках, кнопка «Что нового»",
+    "У модов и шейдеров написано, когда они заработают: игра берёт их только при запуске",
+    "Если обновление вышло, пока LANCamp открыт, слева появится кнопка «Обновить»"
+   ]
+  },
+  "en": {
+   "title": "See what is new and what is already in the game",
+   "new": [
+    "After an update LANCamp shows what has changed",
+    "Past updates are in the settings, button “What's new”",
+    "Mods and shaders say when they start working: the game takes them only when it starts",
+    "If an update comes out while LANCamp is open, a button “Update” shows up on the left"
+   ]
+  }
+ },
+ {
+  "v": "2.13.3",
+  "date": "2027-01-02",
+  "ru": {
+   "title": "Понятные моды и игра без рывков",
+   "new": [
+    "У каждого мода из набора описание на русском и клавиши, которые нажимать в игре",
+    "Мод можно включить прямо в его окне",
+    "Пока ты играешь, LANCamp может прятаться к часам: включается в настройках"
+   ],
+   "fixed": [
+    "Экран больше не должен гаснуть от Alt+Tab и снимка экрана",
+    "С модом «Видно очень далеко» меньше рывков",
+    "Слышно ветер, когда летишь на элитрах"
+   ]
+  },
+  "en": {
+   "title": "Clear mods and a smoother game",
+   "new": [
+    "Every mod of the set has a description and the keys to press in the game",
+    "Turn a mod on right in its window",
+    "LANCamp can hide next to the clock while you play: turn it on in the settings"
+   ],
+   "fixed": [
+    "The screen should no longer go black on Alt+Tab and screenshots",
+    "Fewer stutters with the mod that shows far land",
+    "You hear the wind when you fly with elytra"
+   ]
+  }
+ },
+ {
+  "v": "2.13.2",
+  "date": "2027-01-02",
+  "ru": {
+   "title": "Мод открывается внутри LANCamp",
+   "new": [
+    "Нажми на название мода - снимки и описание откроются здесь, а не в браузере"
+   ]
+  },
+  "en": {
+   "title": "Mods open inside LANCamp",
+   "new": [
+    "Press a mod's name: pictures and text open here, not in the browser"
+   ]
+  }
+ },
+ {
+  "v": "2.13.1",
+  "date": "2027-01-02",
+  "ru": {
+   "title": "Миникарту видно до того, как выбрал",
+   "new": [
+    "Три миникарты со снимками из игры",
+    "Под каждым модом его настоящее название"
+   ],
+   "fixed": [
+    "Большая карта больше не выключает миникарту"
+   ]
+  },
+  "en": {
+   "title": "See a minimap before you choose it",
+   "new": [
+    "Three minimaps with pictures from the game",
+    "The real name under every mod"
+   ],
+   "fixed": [
+    "The big map no longer turns the minimap off"
+   ]
+  }
+ },
+ {
+  "v": "2.13.0",
+  "date": "2027-01-02",
+  "ru": {
+   "title": "Моды и шейдеры одним тумблером",
+   "new": [
+    "Вкладка «Просто»: включай, что нравится, остальное LANCamp сделает сам",
+    "Шейдеры подбираются под твою видеокарту",
+    "Почти тридцать новых модов: звук, карты, удобства"
+   ]
+  },
+  "en": {
+   "title": "Mods and shaders with one switch",
+   "new": [
+    "The “Simple” tab: turn on what you like, LANCamp does the rest",
+    "Shaders are chosen for your video card",
+    "Almost thirty new mods: sound, maps, comfort"
+   ]
+  }
+ },
+ {
+  "v": "2.12.0",
+  "date": "2026-12-30",
+  "ru": {
+   "title": "LANCamp для Linux и новый сайт",
+   "new": [
+    "Установка на Debian, Arch и Fedora",
+    "Сайт сам понимает, какая у тебя система"
+   ]
+  },
+  "en": {
+   "title": "LANCamp for Linux and a new site",
+   "new": [
+    "Installs on Debian, Arch and Fedora",
+    "The site knows which system you have"
+   ]
+  }
+ },
+ {
+  "v": "2.10.0",
+  "date": "2026-12-29",
+  "ru": {
+   "title": "Моды, без которых в мир не пустят, ставятся сами",
+   "new": [
+    "Нужные миру моды включаются при входе",
+    "Если игра упала из-за мода, LANCamp предложит запуск без него"
+   ]
+  },
+  "en": {
+   "title": "Mods a world needs install themselves",
+   "new": [
+    "They turn on when you join that world",
+    "If a mod crashed the game, LANCamp offers to start without it"
+   ]
+  }
+ }
+]

@@ -67,6 +67,7 @@ type remoteFile struct {
 	etag     string
 	size     int64
 	modified time.Time
+	version  string // у самой программы
 }
 
 // head спрашивает у S3 только заголовки файла, сам файл не качает.
@@ -87,6 +88,9 @@ func head(name string, timeout time.Duration) (remoteFile, error) {
 		return remoteFile{}, fmt.Errorf("The camp's files are not available (%d). Try again later.", resp.StatusCode)
 	}
 	r.modified, _ = http.ParseTime(resp.Header.Get("Last-Modified"))
+	if v := resp.Header.Get("x-amz-meta-version"); versionRe.MatchString(v) {
+		r.version = v
+	}
 	return r, nil
 }
 

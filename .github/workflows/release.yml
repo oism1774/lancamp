@@ -46,7 +46,7 @@ jobs:
         run: go vet . && go test .
       - name: Скрипты
         if: runner.os == 'Linux'
-        run: shellcheck deploy/* app/build.sh test/linux/install.sh
+        run: shellcheck $(find deploy -type f ! -name '*.py') app/build.sh test/linux/install.sh
 
   install:
     name: Установка на Windows
@@ -152,8 +152,7 @@ jobs:
         if: steps.version.outputs.fresh == 'yes'
         run: |
           v=v${{ steps.version.outputs.version }}
-          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
-          git log --format='- %s' ${last:+$last..}HEAD > notes.md
+          python3 deploy/notes.py "${v#v}" > notes.md
           gh release create "$v" dist/* --target "$GITHUB_SHA" --title "LANCamp ${v#v}" --notes-file notes.md --latest
 
   deliver:

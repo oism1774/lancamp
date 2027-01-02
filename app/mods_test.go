@@ -4,13 +4,16 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMods(t *testing.T) {
@@ -178,6 +181,39 @@ func TestGuide(t *testing.T) {
 		ru, en := guide[s[1]]["ru"], guide[s[1]]["en"]
 		if ru.What == "" || en.What == "" || len(ru.Does) == 0 || len(ru.Does) != len(en.Does) || len(ru.Keys) != len(en.Keys) || (ru.Note == "") != (en.Note == "") {
 			t.Error("no description:", s[1])
+		}
+	}
+}
+
+// Новости идут от новой версии к старой и написаны на обоих языках.
+func TestNews(t *testing.T) {
+	data, err := uiFiles.ReadFile("ui/news.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type text struct {
+		Title      string
+		New, Fixed []string
+	}
+	var news []struct {
+		V, Date string
+		Ru, En  text
+	}
+	if err := json.Unmarshal(data, &news); err != nil || len(news) == 0 {
+		t.Fatal(err)
+	}
+	last := [3]int{1 << 30}
+	for _, n := range news {
+		var v [3]int
+		if c, _ := fmt.Sscanf(n.V, "%d.%d.%d", &v[0], &v[1], &v[2]); c != 3 || slices.Compare(v[:], last[:]) >= 0 {
+			t.Error("wrong version or order:", n.V)
+		}
+		last = v
+		if _, err := time.Parse(time.DateOnly, n.Date); err != nil {
+			t.Error(err)
+		}
+		if n.Ru.Title == "" || n.En.Title == "" || len(n.Ru.New)+len(n.Ru.Fixed) == 0 || len(n.Ru.New) != len(n.En.New) || len(n.Ru.Fixed) != len(n.En.Fixed) {
+			t.Error("not complete:", n.V)
 		}
 	}
 }

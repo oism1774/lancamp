@@ -64,6 +64,7 @@ body.framed { --top: 34px; }
 #rail button:hover { background: #1b1838; color: var(--paper); }
 #rail button[aria-current] { background: #2a2450; color: var(--glow); box-shadow: inset 4px 0 0 var(--ember); }
 #rail .sp { flex: 1; }
+#rail #fresh { color: #1a0d06; background: var(--ember); } #rail #fresh:hover { background: var(--glow); } #rail #fresh[hidden] { display: none; }
 #rail canvas { width: 32px; height: 32px; image-rendering: pixelated; }
 
 /* экран лагеря */
@@ -119,6 +120,9 @@ body.framed { --top: 34px; }
 .tog { width: 66px; height: 34px; border: 0; padding: 4px; background: #12132a; box-shadow: inset 0 0 0 2px #55588c; cursor: pointer; flex: none; }
 .tog::before { content: ""; display: block; width: 26px; height: 26px; background: #8f92c0; }
 .tog[aria-checked=true] { background: #7a3a14; box-shadow: inset 0 0 0 2px var(--ember); } .tog[aria-checked=true]::before { margin-left: 32px; background: var(--glow); }
+.tog.pend[aria-checked=true] { background: #12132a; } .tog.pend[aria-checked=true]::before { background: none; box-shadow: inset 0 0 0 5px var(--glow); } /* выбрано, но ещё не в игре */
+small.pend, .m small.pend { display: block; margin-top: 4px; font: 18px/1.2 var(--text); color: var(--glow); } .lookcard > .pend { margin: 0; padding: 0 14px 13px; }
+#later { flex: none; margin: 12px 26px 0; padding: 10px 14px; font-size: 20px; line-height: 1.2; color: var(--glow); background: #2a1c1a; box-shadow: inset 3px 0 0 var(--ember); } #later[hidden] { display: none; }
 .step { display: flex; align-items: center; gap: 6px; flex: none; } .step output { width: 86px; text-align: center; font: 15px var(--head); }
 .step .btn { width: 44px; padding: 0; }
 
@@ -227,6 +231,8 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
 .article[hidden] { display: none; } .article { max-width: 900px; }
 .modcard footer { flex: none; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 14px 22px 20px; border-top: 2px solid var(--line); }
 
+.modcard.fit { height: auto; max-height: 100%; max-width: 720px; } .news { gap: 26px; } .news small { margin: 0; } .news .facts + .facts { padding-top: 22px; border-top: 2px solid var(--line); }
+
 /* невысокое окно */
 .low .scroll { padding: 12px 16px; }
 .low .log { height: 150px; }
@@ -265,6 +271,7 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
   <button data-tab="worlds"><svg class="i" data-i="cube"></svg>Worlds</button>
   <button data-tab="mods"><svg class="i" data-i="block"></svg>Mods</button>
   <span class="sp"></span>
+  <button id="fresh" hidden><svg class="i" data-i="down"></svg>Update</button>
   <button data-tab="admin" id="adminbtn" hidden><svg class="i" data-i="key"></svg>Manage</button>
   <button data-tab="profile"><canvas id="face" width="8" height="8"></canvas>Profile</button>
   <button data-tab="settings"><svg class="i" data-i="gear"></svg>Settings</button>
@@ -330,6 +337,7 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
 <main id="mods" class="page scroll wood" hidden>
   <div class="board px"><div class="in px"><header><div class="cap">MINECRAFT</div><h1>Make it yours</h1></header>
     <div class="tabs"><div class="pick three px"><button class="px" data-sort="simple">SIMPLE</button><button class="px" data-sort="resourcepack">RESOURCE PACKS</button><button class="px" data-sort="all">ALL MODS</button></div></div>
+    <div id="later" role="status" hidden></div>
     <div class="body" id="modlist"></div></div></div>
 </main>
 
@@ -370,7 +378,7 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
           <div class="step"><button class="btn px" id="farther" aria-label="Farther"><svg class="i" data-i="minus"></svg></button><output id="camout"></output><button class="btn px" id="closer" aria-label="Closer"><svg class="i" data-i="plus"></svg></button></div></div>
         <div class="set"><div id="l2">Hide LANCamp while you play<p>It comes back by itself when the game closes. On Windows its icon waits next to the clock.</p></div><button class="tog px" role="switch" aria-labelledby="l2" data-set="closeOnPlay"></button></div>
         <div class="set"><div id="l3">Still picture<p>The fire stops moving.</p></div><button class="tog px" role="switch" aria-labelledby="l3" data-set="still"></button></div>
-        <div class="set"><div>Updates<p id="ver"></p></div><button class="btn px" data-do="update">CHECK NOW</button></div>
+        <div class="set"><div>Updates<p id="ver"></p></div><div class="row"><button class="btn px" id="news">WHAT'S NEW</button><button class="btn px" data-do="update">CHECK NOW</button></div></div>
         <div class="set"><div>Repair the game files<p>Downloads the kit again. Saves and your sign-in stay.</p></div><button class="btn px" data-do="repair">REPAIR</button></div>
         <div class="set"><div>Remove LANCamp<p>Asks once more before it removes anything.</p></div><button class="btn px bad" data-ask="uninstall">REMOVE</button></div>
       </div>
@@ -470,6 +478,7 @@ const post = (action, data) => fetch(action, { method: "POST", body: JSON.string
 
 // Значки нарисованы точками.
 const art = {
+  down: ["...##...", "...##...", "...##...", ".######.", "..####..", "...##...", "........", "########"],
   fire: ["....#...", "...##...", "..###.#.", ".#####..", ".######.", "###..###", "###..###", ".######."],
   cube: ["########", "#......#", "########", "#..##..#", "#......#", "#.#..#.#", "#......#", "########"],
   gear: ["..#..#..", ".######.", "###..###", ".#....#.", ".#....#.", "###..###", ".######.", "..#..#.."],
@@ -761,11 +770,13 @@ async function draw(s) {
     $("count").textContent = s.bytes ? t("{0} of {1} MB", mb(s.done), mb(s.total)) : `${Math.floor(part * 100)}%`;
   }
   $("etext").textContent = s.text;
+  drawFresh(s.fresh);
   if (s.screen === was) return;
   const ready = s.screen === "ready";
   if (s.screen === "browser") guide();
   if (s.screen === "setup") place("place", $("where").value, true);
   if (s.screen === "signin") { $("serror").textContent = s.text; $("serror").hidden = !s.text; }
+  if (s.screen === "playing") base = null; // игра запустилась уже с новым
   if (s.screen === "playing" && !$("pworld").textContent) $("pworld").textContent = "MINECRAFT";
   $("gate").hidden = ready; $("rail").hidden = !ready;
   for (const x of all("#gate section")) x.hidden = x.dataset.screen !== s.screen;
@@ -778,8 +789,8 @@ async function draw(s) {
     try { conf = await (await fetch("settings")).json(); } catch {}
     const old = Object.fromEntries(spaces.flatMap(x => x.worlds).map(w => [w.server, w]));
     spaces = (s.spaces || []).map(x => ({ ...x, worlds: x.worlds.map(w => ({ names: [], ...old[w.server], ...w })) }));
-    drawSettings(); resize(); drawSkin(); drawWorlds(); refresh(); loadSkin(); loadAdmin(); loadMods();
-  }
+    drawSettings(); resize(); drawSkin(); drawWorlds(); refresh(); loadSkin(); loadAdmin(); loadMods(); tellNews();
+  } else if (s.screen === "setup" || s.screen === "signin") newbie = true;
   go(tab);
   if (!ready && s.screen !== "setup") all(`[data-screen="${s.screen}"] button`)[0]?.focus();
 }
@@ -1455,22 +1466,64 @@ function controls(h, act, redraw) {
   if (m.slug === "iris" && s.on) { box.append(word(true, t("on with shaders"))); return box; }
   const now = shader ? s.on && mods.mods.find(x => x.id === s.id) : map && mods.mods.find(x => x.mine && isMinimap(x));
   const b = button(on ? "TURN OFF" : "TURN ON", on ? "" : "go", () => { if (shader) turnShader(on ? null : m); else if (map) turnMap(on ? null : m); else { keepMods({ [m.id]: !on }); drawMods(); } redraw(); });
-  box.append(b, word(on || where, where ? t("always on in: {0}", where) : on ? t("Works from the next start of the game.") : now ? t("It will replace {0}.", t(now.name || now.title)) : ""));
+  box.append(b, soon(m) && !where ? el("p", "", el("b", "on", t(on ? "Turns on when you press Play" : "Turns off when you press Play"))) : word(on || where, where ? t("always on in: {0}", where) : now && !on ? t("It will replace {0}.", t(now.name || now.title)) : ""));
   return box;
 }
 let book = null, closeCard = null;
-async function showCard(kind, h, act) {
+function openCard(name, box, first) { // окно поверх всего: Esc и щелчок мимо закрывают
   if (closeCard) closeCard();
-  const from = document.activeElement, rest = [...document.body.children].filter(x => x.id !== "toast" && x.id !== "title" && !x.inert);
+  const from = document.activeElement, rest = [...document.body.children].filter(x => x.id !== "toast" && x.id !== "title" && !x.inert), veil = el("div", "veil", box), key = e => { if (e.key === "Escape") { e.stopPropagation(); closeCard(); } };
+  box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", name);
+  veil.onpointerdown = e => { if (e.target === veil) closeCard(); }; addEventListener("keydown", key, true);
+  closeCard = () => { closeCard = null; removeEventListener("keydown", key, true); for (const x of rest) x.inert = false; veil.remove(); if (from && from.isConnected) from.focus({ preventScroll: true }); };
+  for (const x of rest) x.inert = true; document.body.append(veil); first().focus();
+  return veil;
+}
+
+/* ---- что нового ---- */
+const older = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
+async function showNews(since) { // since - версия, после которой человек ничего не видел; без неё - показать всё
+  let all; try { all = await (await fetch("ui/news.json")).json(); } catch { return; }
+  all = all.filter(n => !/^\d/.test(conf.version) || !older(conf.version, n.v));
+  const now = since === undefined ? all.slice(0, 1) : all.filter(n => since ? older(since, n.v) : n.v === conf.version), past = all.filter(n => !now.includes(n));
+  if (!now.length) return;
+  const one = n => { const x = n[lang === "ru" ? "ru" : "en"], list = (name, rows) => rows ? [el("div", "cap", t(name)), el("ul", "", ...rows.map(r => el("li", "", r)))] : [];
+    return el("section", "facts", el("small", "", t("Version {0}", n.v) + " · " + new Date(n.date + "T12:00").toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long", year: "numeric" })), el("p", "lead", x.title), ...list("NEW", x.new), ...list("FIXED", x.fixed)); };
+  const body = el("div", "cardbody news", ...now.map(one)), ok = button(since === undefined ? "CLOSE" : "GOT IT", "go", () => closeCard());
+  if (past.length) { const more = el("div", "row", button("EARLIER UPDATES", "", () => more.replaceWith(...past.map(one)))); body.append(more); }
+  const title = t(since === undefined ? "What's new" : "LANCamp is updated");
+  openCard(title, el("div", "modcard fit px", el("header", "", pic(""), el("div", "grow", el("h2", "", title))), body, el("footer", "", ok)), () => ok);
+}
+let newbie = false; // только что установил: рассказывать про обновления нечего
+function tellNews() {
+  if (!/^\d/.test(conf.version || "") || conf.seen === conf.version) return;
+  const since = conf.seen || ""; conf.seen = conf.version; ask("settings", { seen: conf.version });
+  if (!newbie && !(since && older(conf.version, since))) showNews(since);
+}
+$("news").onclick = () => showNews();
+
+/* ---- вышло обновление, пока LANCamp открыт ---- */
+let freshSaid = "";
+function drawFresh(f) {
+  $("fresh").hidden = !f; if (!f) return;
+  const id = f.version + f.package; if (freshSaid === id || state.screen !== "ready") return;
+  freshSaid = id; toast(t("A LANCamp update is out. Press Update when you are ready."));
+}
+async function showFresh() {
+  const f = state.fresh; if (!f) return;
+  let open = false; if (!f.package) try { open = (await (await fetch("running")).json()).running; } catch {}
+  const title = f.version ? t("LANCamp {0} is out", f.version) : t("New game files are out");
+  const text = f.package ? "Download the fresh package from the site and install it over this one. Your worlds and sign-in stay." : open ? "The game is open now. Finish playing and close it, then press Update again." : "LANCamp downloads the update and opens again by itself. Your worlds and sign-in stay.";
+  const go = open ? null : button(f.package ? "OPEN THE SITE" : "UPDATE NOW", "go", () => { closeCard(); ask(f.package ? "site" : "update").then(e => e && toast(e)); }), later = button(open ? "GOT IT" : "LATER", open ? "go" : "", () => closeCard());
+  openCard(title, el("div", "modcard fit px", el("header", "", pic(""), el("div", "grow", el("h2", "", title))), el("div", "cardbody", el("p", "lead", t(text))), el("footer", "", later, go || "")), () => go || later);
+}
+$("fresh").onclick = showFresh;
+async function showCard(kind, h, act) {
   const body = el("div", "cardbody", el("p", "dim", t("Loading…"))), name = h.name ? t(h.name) : h.title, line = el("small", "", h.name && name !== h.title ? t(KINDS[kind], h.title) : "");
   const foot = el("footer"), shut = button("CLOSE", "", () => closeCard()), web = button("IN THE BROWSER", "", async () => { const e = await ask("modpage", { kind, slug: h.slug || h.id }); if (e) toast(e); });
   const redraw = () => { foot.replaceChildren(controls(h, act, redraw), web); (foot.querySelector(".ctl .btn") || shut).focus(); };
   const head = el("header", "", pic(h.icon), el("div", "grow", el("h2", "", name), line), shut), box = el("div", "modcard px", head, body, foot);
-  const veil = el("div", "veil", box), key = e => { if (e.key === "Escape") { e.stopPropagation(); closeCard(); } };
-  box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", name);
-  veil.onpointerdown = e => { if (e.target === veil) closeCard(); }; addEventListener("keydown", key, true);
-  closeCard = () => { closeCard = null; removeEventListener("keydown", key, true); for (const x of rest) x.inert = false; veil.remove(); if (from && from.isConnected) from.focus({ preventScroll: true }); };
-  for (const x of rest) x.inert = true; document.body.append(veil); redraw();
+  redraw(); const veil = openCard(name, box, () => foot.querySelector(".ctl .btn") || shut);
   const load = async u => { try { return await (await fetch(u)).json(); } catch { return { error: t("Something went wrong. Try again.") }; } };
   const ready = load("project?" + new URLSearchParams({ kind, slug: h.slug || h.id }));
   if (!book) { const g = await load("ui/guide.json"); book = g.error ? null : g; }
@@ -1535,12 +1588,13 @@ let group = "", mods = null, packs = [], part = "spaces", side = "shop", sort = 
 async function loadMods() {
   if (state.screen !== "ready") return;
   try { [mods, packs] = await Promise.all(["mods", "packs"].map(async u => (await fetch(u)).json())); } catch {}
+  if (!base && mods && mods.ok) base = snap();
   drawMods();
 }
 const about = m => m.about ? el("p", "dim", t(m.about)) : "";
 const modHead = (m, ...more) => el("div", "grow", titleLink(m.kind, m), about(m), ...more);
-function toggle(on, label, change) {
-  const b = el("button", "tog px"); b.setAttribute("role", "switch"); b.setAttribute("aria-label", label); b.setAttribute("aria-checked", on);
+function toggle(on, label, change, later) {
+  const b = el("button", "tog px" + (later ? " pend" : "")); b.setAttribute("role", "switch"); b.setAttribute("aria-label", label); b.setAttribute("aria-checked", on);
   b.onclick = () => { on = !on; b.setAttribute("aria-checked", on); change(on); };
   return b;
 }
@@ -1559,8 +1613,21 @@ const say = (h, p) => el("div", "card px empty", el("h2", "", t(h)), el("p", "di
 const LEVELS = ["", "WEAK", "MEDIUM", "STRONG"];
 const keepSettings = data => ask("settings", data).then(e => e && toast(e));
 const isMinimap = m => groupIn(m) === "map" && m.slug !== "xaeros-world-map";
+/* Игра читает моды и шейдеры только при запуске. Помним, с чем она запускалась в последний раз,
+   и у всего, что изменилось, пишем, когда это заработает. */
+let base = null, gameOpen = false, lookAgain = 0;
+const snap = () => ({ mods: Object.fromEntries(mods.mods.map(m => [m.id, m.mine])), shader: mods.shaders.on ? mods.shaders.id : "" });
+const isOn = m => m.kind === "shader" ? mods.shaders.on && mods.shaders.id === m.id : m.mine;
+const soon = m => !!base && (m.kind === "shader" ? isOn(m) !== (base.shader === m.id) : m.id in base.mods && m.mine !== base.mods[m.id]);
+const soonText = on => el("small", "pend", t(on ? "Turns on when you press Play" : "Turns off when you press Play"));
+function drawLater() {
+  clearTimeout(lookAgain); const yes = !!base && mods && mods.ok && mods.fits && mods.mods.some(soon); $("later").hidden = !yes; if (!yes) return;
+  const say = () => $("later").textContent = t(gameOpen ? "The game is open now, and nothing changes in it yet. Close it and press Play again." : "Saved. It will be in the game when you press Play."); say();
+  fetch("running").then(r => r.json()).then(d => { gameOpen = d.running; say(); }).catch(() => {});
+  if (tab === "mods") lookAgain = setTimeout(drawLater, 5000);
+}
 const keepMods = set => { for (const m of mods.mods) if (m.id in set) m.mine = set[m.id]; conf.mods = { ...conf.mods, ...set }; keepSettings({ mods: set }); };
-const modToggle = m => toggle(m.mine, t(m.name || m.title), on => keepMods({ [m.id]: on }));
+const modToggle = m => toggle(m.mine, t(m.name || m.title), on => { keepMods({ [m.id]: on }); drawMods(); }, soon(m));
 const mustIn = m => spaces.flatMap(s => s.worlds).filter(w => (w.must || []).some(x => x.id === m.id)).map(w => w.name).join(", ");
 const turnMap = m => { if (m) lastMap = m.id; keepMods(Object.fromEntries(mods.mods.filter(isMinimap).map(x => [x.id, !!m && x.id === m.id]))); drawMods(); }; // миникарта одна: две сразу роняют игру
 const turnShader = m => { const s = mods.shaders; s.on = !!m; if (m) { s.id = m.id; s.auto = false; } keepSettings(m ? { shaders: true, shader: m.id, level: m.level || 0 } : { shaders: false }); drawMods(); };
@@ -1570,26 +1637,27 @@ function realName(m, full) { // как мод называется на само
 }
 function modLine(m, full) {
   const byShaders = m.slug === "iris" && mods.shaders.on; // Iris приходит вместе с шейдером, выключить его отдельно нельзя
-  return el("div", "m", el("div", "grow", el("h2", "", t(m.name || m.title)), about(m), realName(m, full)), byShaders ? el("small", "", t("on with shaders")) : modToggle(m));
+  return el("div", "m", el("div", "grow", el("h2", "", t(m.name || m.title)), about(m), realName(m, full), soon(m) && !byShaders ? soonText(m.mine) : ""), byShaders ? el("small", "", t("on with shaders")) : modToggle(m));
 }
 const look = (m, on, src, act) => {
   const b = el("button", "face"), img = pic(m.pic); img.className = ""; if (src) img.src = src; else if (!m.pic) img.hidden = true;
-  b.append(img, el("span", "", el("b", "", t(m.name || m.title)), about(m))); b.setAttribute("aria-pressed", on); b.onclick = act; return el("div", "lookcard px" + (on ? " on" : ""), b, realName(m));
+  b.append(img, el("span", "", el("b", "", t(m.name || m.title)), about(m))); b.setAttribute("aria-pressed", on); b.onclick = act; return el("div", "lookcard px" + (on ? " on" : ""), b, realName(m), on && soon(m) ? soonText(true) : "");
 };
 const MAP_PICS = ["xaeros-minimap", "journeymap", "voxelmap-updated"]; // снято в нашей игре, с одного места
 let lastMap = "";
 function mapCard(maps) {
-  const now = mods.mods.find(m => m.mine && isMinimap(m)), turn = turnMap;
-  const box = el("div", "card px shade", el("div", "m", el("div", "grow", el("h2", "", t("Minimap")), el("p", "dim", t("A small map in the corner of the screen."))),
-    toggle(!!now, t("Minimap"), on => turn(on ? maps.find(m => m.id === lastMap) || maps[0] : null))));
+  const now = mods.mods.find(m => m.mine && isMinimap(m)), turn = turnMap, was = !!base && mods.mods.some(m => isMinimap(m) && base.mods[m.id]), later = !!base && was !== !!now;
+  const box = el("div", "card px shade", el("div", "m", el("div", "grow", el("h2", "", t("Minimap")), el("p", "dim", t("A small map in the corner of the screen.")), later ? soonText(!!now) : ""),
+    toggle(!!now, t("Minimap"), on => turn(on ? maps.find(m => m.id === lastMap) || maps[0] : null), later)));
   if (now) box.append(el("div", "looks three", ...maps.map(m => look(m, m.mine, MAP_PICS.includes(m.slug) ? "ui/maps/" + m.slug + ".jpg" : "", () => turn(m)))));
   return box;
 }
 function shaderCard(list) { // один тумблер, сила и вид: остальное LANCamp делает сам
   const s = mods.shaders, now = list.find(m => m.id === s.id), have = [1, 2, 3].filter(l => list.some(m => m.level === l)), level = now && now.level || 0;
   const pick = (data, m) => { s.id = m.id; s.auto = false; keepSettings({ shaders: true, ...data }); drawMods(); };
-  const box = el("div", "card px shade", el("div", "m", el("div", "grow", el("h2", "", t("Shaders")), el("p", "dim", t("Beautiful light, water and shadows. They need a good video card."))),
-    toggle(s.on, t("Shaders"), on => { s.on = on; keepSettings({ shaders: on }); drawMods(); })));
+  const later = !!base && s.on !== !!base.shader;
+  const box = el("div", "card px shade", el("div", "m", el("div", "grow", el("h2", "", t("Shaders")), el("p", "dim", t("Beautiful light, water and shadows. They need a good video card.")), later ? soonText(s.on) : ""),
+    toggle(s.on, t("Shaders"), on => { s.on = on; keepSettings({ shaders: on }); drawMods(); }, later)));
   if (!s.on) return box;
   if (have.length > 1) {
     const row = el("div", "pick px " + (have.length > 2 ? "three" : ""));
@@ -1620,6 +1688,7 @@ function modsPage(everything, full) {
   return out;
 }
 function drawMods() {
+  drawLater();
   const everything = mods && mods.mods || [];
   const top = $("modlist").scrollTop, at = document.activeElement && $("modlist").contains(document.activeElement) ? all("#modlist button").indexOf(document.activeElement) : -1;
   $("modlist").replaceChildren(...sort === "resourcepack" ? packPage() : !mods || !mods.ok ? [say("Can't load the mods right now", "Check your internet and open this page again.")] :

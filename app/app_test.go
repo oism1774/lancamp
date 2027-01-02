@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -152,6 +153,28 @@ func TestInstallAndUpdate(t *testing.T) {
 		if got := read(t, k(p)); got != want {
 			t.Errorf("%s = %q, want %q", p, got, want)
 		}
+	}
+
+	// Вышло новое, пока LANCamp открыт: говорим, но сами ничего не трогаем.
+	a.lookForUpdate()
+	if a.fresh != nil {
+		t.Errorf("nothing new, but %+v", a.fresh)
+	}
+	now := store.data
+	store.data = append(slices.Clone(now), 0)
+	a.lookForUpdate()
+	if a.fresh == nil || read(t, k(exe)) != "v2" {
+		t.Errorf("missed the update: %+v", a.fresh)
+	}
+	store.down = true
+	a.lookForUpdate()
+	if a.fresh == nil {
+		t.Error("forgot the update when the internet went away")
+	}
+	store.down, store.data = false, now
+	a.lookForUpdate()
+	if a.fresh != nil {
+		t.Error("still offers what is already here")
 	}
 
 	// Битый архив и пропавший S3 не ломают установленное.
