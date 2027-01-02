@@ -171,7 +171,7 @@ def menus(command):
     log = HOME + "/menus.log"
     game = subprocess.Popen(command + ["--quickPlaySingleplayer", os.listdir(GAME + "/saves")[0]], cwd=GAME, stdout=open(log, "w"), stderr=subprocess.STDOUT)
     end = time.time() + 300
-    while "joined the game" not in open(log, errors="replace").read():
+    while "logged in with entity id" not in open(log, errors="replace").read():
         if game.poll() is not None or time.time() > end:
             shot("menus-failed")
             return "the world did not open"
