@@ -6,10 +6,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
+          set +e
           v=$(curl -fsS https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | jq -r '.versions[]|select(.id=="26.4.1").url')
           curl -fsSo c.jar $(curl -fsS $v | jq -r .downloads.client.url)
           export PATH=/usr/lib/jvm/temurin-25-jdk-amd64/bin:$PATH; java -version 2>&1 | head -1
-          unzip -l c.jar | awk '{print $4}' | grep -E 'client/gui/(screens/[A-Z]|screens/(options|multiplayer)/|components/[A-Z]|layouts/|Gui)|client/(Options?|Minecraft|OptionInstance)\.class|quickplay|ServerData|ServerAddress' | grep -v '\$' | sed 's/^/LS /'
+          unzip -l c.jar | awk '{print $4}' | grep -E 'client/gui/(screens/[A-Z]|screens/(options|multiplayer)/|screens/options|components/[A-Z]|layouts/|Gui)|client/(Options?|Minecraft|OptionInstance)\.class|quickplay|ServerData|ServerAddress' | grep -v '\$' | sed 's/^/LS /'
           G=net.minecraft.client.gui; for c in $G.screens.TitleScreen $G.screens.PauseScreen $G.screens.Screen $G.screens.DisconnectedScreen $G.screens.ConnectScreen $G.screens.options.OptionsScreen $G.screens.options.OptionsSubScreen $G.screens.options.SoundOptionsScreen $G.components.Button '$G.components.Button$Builder' $G.components.LogoRenderer $G.components.AbstractWidget $G.components.StringWidget $G.components.ImageWidget $G.GuiGraphicsExtractor net.minecraft.client.Options net.minecraft.client.OptionInstance net.minecraft.client.Minecraft net.minecraft.client.multiplayer.ServerData net.minecraft.client.quickplay.QuickPlay $G.layouts.GridLayout $G.layouts.LinearLayout $G.layouts.HeaderAndFooterLayout; do echo "CLASS $c"; javap -p -cp c.jar "$c" | grep -vE 'lambda\$|access\$'; done
           for c in TitleScreen PauseScreen DisconnectedScreen; do echo "CODE $c"; javap -p -c -cp c.jar $G.screens.$c | grep -E '^  [a-z].*\(|invoke|ldc |getstatic|new ' | cut -c1-230; done
           echo "CODE Minecraft"; javap -p -c -cp c.jar net.minecraft.client.Minecraft | grep -E '^  [a-z].*\(|TitleScreen|JoinMultiplayer' | grep -B1 -E 'TitleScreen|JoinMultiplayer' | cut -c1-230
