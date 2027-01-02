@@ -27,6 +27,8 @@ shellcheck deploy/* app/build.sh test/linux/install.sh
 
 То же самое, а ещё настоящую установку на Windows, прогоняет GitHub для каждой ветки. Выкатывается только `main`.
 
+Начальный набор модов (`starter` в `link/mods.go`) ещё запускается в настоящем Minecraft: `test/game/play.py`, в Actions это «Моды в игре». Снимки экрана лежат в логе строками `SHOT`.
+
 ## Правила
 
 - **Пуш в `main` с изменениями в `app/`, `link/` или `deploy/` сразу выходит всем.** Большое - сначала в отдельной ветке. Подробности в [docs/release.md](docs/release.md).
