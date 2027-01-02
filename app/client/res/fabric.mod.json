@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "lancamp",
+  "version": "@VERSION@",
+  "name": "LANCamp",
+  "description": "Меню лагеря вместо главного меню. Не официальный продукт Minecraft.",
+  "authors": ["Orkhan Ismayilov"],
+  "contact": {"sources": "https://github.com/oism1774/lancamp"},
+  "license": "GPL-3.0-or-later",
+  "environment": "client",
+  "mixins": ["lancamp.mixins.json"],
+  "depends": {"fabricloader": "*", "minecraft": "@GAME@", "java": ">=25"}
+}

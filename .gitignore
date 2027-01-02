@@ -9,3 +9,4 @@ accounts.json
 /app/*.syso
 /dist/
 /test/*/shots/
+/app/client/out/*.jar

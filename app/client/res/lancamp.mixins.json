@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "lancamp.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GuiMixin", "DisconnectedScreenAccess"],
+  "injectors": {"defaultRequire": 0}
+}

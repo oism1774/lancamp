@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Запускает настоящий Minecraft с модами лагеря: сначала все сразу, потом каждый шейдер.
 
-play.py mods.json папка - mods.json это ответ lancamp-link (/mods).
+play.py mods.json папка [lancamp-client.jar] - mods.json это ответ lancamp-link (/mods).
+С jar проверяется и меню лагеря. Переменная QUICK=1: только меню, без остальных модов.
 Нужны Java, Xvfb (DISPLAY), xdotool и ImageMagick. В сеть игра не входит: мир одиночный.
 """
-import base64, concurrent.futures as cf, hashlib, json, os, subprocess, sys, time, urllib.parse, urllib.request
+import base64, concurrent.futures as cf, hashlib, json, os, shutil, subprocess, sys, time, urllib.parse, urllib.request
 
 LIST, HOME = json.load(open(sys.argv[1])), os.path.abspath(sys.argv[2])
 GAME, W, H = HOME + "/game", 854, 480
@@ -164,11 +165,65 @@ def play(command, name, shader="", create=False):
             game.kill()
 
 
+def menus(command):
+    """Меню лагеря: Esc, настройки, выход из мира, потеря связи, закрытие игры. Координаты для масштаба 2."""
+    json.dump({"server": "127.0.0.1:1", "world": "Выживание"}, open(GAME + "/config/lancamp.json", "w"))
+    log = HOME + "/menus.log"
+    game = subprocess.Popen(command + ["--quickPlaySingleplayer", os.listdir(GAME + "/saves")[0]], cwd=GAME, stdout=open(log, "w"), stderr=subprocess.STDOUT)
+    end = time.time() + 300
+    while "joined the game" not in open(log, errors="replace").read():
+        if game.poll() is not None or time.time() > end:
+            shot("menus-failed")
+            return "the world did not open"
+        time.sleep(1)
+    time.sleep(25)
+
+    def step(name, *keys, pause=6):
+        subprocess.run(["xdotool", *keys], check=False)
+        time.sleep(pause)
+        shot("menu-" + name)
+
+    def click(x, y):
+        return "mousemove", str(x), str(y), "sleep", "0.3", "click", "1"
+
+    step("1-pause", "key", "Escape")
+    step("2-settings", *click(324, 212))
+    step("3-back", "key", "Escape")
+    step("4-more", *click(532, 212))
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    time.sleep(3)
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    time.sleep(3)
+    step("5-camp", *click(324, 276), pause=15)
+    step("6-lost", *click(426, 236), pause=12)
+    subprocess.run(["xdotool", *click(426, 356)], check=False)
+    try:
+        code = game.wait(40)
+    except subprocess.TimeoutExpired:
+        shot("menu-7-stuck")
+        game.kill()
+        return "the game did not close from the menu"
+    text = open(log, errors="replace").read()
+    for line in text.splitlines():
+        if "[LANCamp]" in line or "lancamp" in line and ("ERROR" in line or "Mixin apply" in line):
+            return line[:300]
+    return f"closed with code {code}" if code else ""
+
+
+if os.environ.get("QUICK"):
+    LIST["mods"] = []
 command = install()
+if len(sys.argv) > 3:
+    os.makedirs(GAME + "/mods", exist_ok=True)
+    shutil.copy(sys.argv[3], GAME + "/mods/")
+os.makedirs(GAME, exist_ok=True)
 open(GAME + "/options.txt", "w").write(os.environ.get("OPTIONS", ""))
 shaders = [(m["slug"], f["name"]) for m in LIST["mods"] if m["kind"] == "shader" for f in m["files"] if f["dir"] == "shaderpacks"]
 maps = only("xaeros-minimap")
 bad = {"all-mods": play(command, "all-mods", create=True)}
+if not bad["all-mods"] and len(sys.argv) > 3:
+    bad["menus"] = menus(command)
+    os.remove(GAME + "/config/lancamp.json")
 if not bad["all-mods"]:
     for slug, file in shaders:
         bad[slug] = play(command, slug, shader=file)
