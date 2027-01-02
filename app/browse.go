@@ -225,7 +225,48 @@ func icon(w http.ResponseWriter, link string) {
 	}
 	w.Header().Set("Content-Type", kind)
 	w.Header().Set("Cache-Control", "private, max-age=86400")
-	io.Copy(w, io.LimitReader(resp.Body, 4<<20))
+	io.Copy(w, io.LimitReader(resp.Body, 20<<20))
+}
+
+// project - всё для окошка с модом: снимки и описание автора. Браузер открываем только по кнопке.
+func project(kind, slug string) (map[string]any, error) {
+	if _, err := modrinthPage(kind, slug); err != nil {
+		return nil, err
+	}
+	var in struct {
+		Title, Description, Body, Updated string
+		Icon                              string `json:"icon_url"`
+		Downloads                         int64
+		Gallery                           []struct {
+			URL, Title string
+			Raw        string `json:"raw_url"`
+			Featured   bool
+			Ordering   int
+		}
+	}
+	if err := modrinth("/project/"+url.PathEscape(slug), &in); err != nil {
+		return nil, err
+	}
+	sort.SliceStable(in.Gallery, func(i, j int) bool {
+		x, y := in.Gallery[i], in.Gallery[j]
+		if x.Featured != y.Featured {
+			return x.Featured
+		}
+		return x.Ordering < y.Ordering
+	})
+	pics := []map[string]string{}
+	for _, g := range in.Gallery {
+		if strings.HasPrefix(g.URL, modCDN) && len(pics) < 16 {
+			if !strings.HasPrefix(g.Raw, modCDN) {
+				g.Raw = g.URL
+			}
+			pics = append(pics, map[string]string{"small": g.URL, "big": g.Raw, "title": g.Title})
+		}
+	}
+	if body := []rune(in.Body); len(body) > 40000 {
+		in.Body = string(body[:40000])
+	}
+	return map[string]any{"title": in.Title, "about": in.Description, "body": in.Body, "icon": in.Icon, "downloads": in.Downloads, "updated": in.Updated, "pics": pics}, nil
 }
 
 func modrinthPage(kind, slug string) (string, error) {

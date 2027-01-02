@@ -663,6 +663,13 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 			break
 		}
 		writeJSON(w, out)
+	case "project":
+		out, err := project(r.URL.Query().Get("kind"), r.URL.Query().Get("slug"))
+		if err != nil {
+			answer(w, err)
+			break
+		}
+		writeJSON(w, out)
 	case "icon":
 		icon(w, r.URL.Query().Get("u"))
 	case "sending":

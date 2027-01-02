@@ -27,7 +27,7 @@ func TestBrowse(t *testing.T) {
 			asked = r.URL.Query()
 			fmt.Fprint(w, `{"hits":[{"project_id":"AABBCCDD","slug":"faithful","title":"Faithful","description":"d","author":"a","icon_url":"x","downloads":5,"display_categories":["32x"]},{"project_id":"../x","title":"bad"}],"total_hits":41}`)
 		case "/api/project/AABBCCDD":
-			fmt.Fprint(w, `{"slug":"faithful","title":"Faithful","project_type":"resourcepack"}`)
+			fmt.Fprintf(w, `{"slug":"faithful","title":"Faithful","project_type":"resourcepack","body":"# Hi","downloads":7,"gallery":[{"url":"https://evil.example/a.png"},{"url":"%[1]sa.webp","raw_url":"https://evil.example/b.png","ordering":1},{"url":"%[1]sc_350.webp","raw_url":"%[1]sc.webp","title":"C","featured":true,"ordering":9}]}`, modCDN)
 		case "/api/projects":
 			fmt.Fprint(w, `[{"id":"AAAAAAAA","loaders":["fabric","paper"],"client_side":"required"},{"id":"BBBBBBBB","loaders":["fabric","paper"],"client_side":"unsupported"},{"id":"CCCCCCCC","loaders":["paper"],"client_side":"optional"}]`)
 		case "/api/project/AABBCCDD/version":
@@ -74,6 +74,19 @@ func TestBrowse(t *testing.T) {
 	}
 	if b, err := a.builds("AABBCCDD"); err != nil || len(b["builds"].([]build)) != 2 || b["builds"].([]build)[0].Number != "2" {
 		t.Error(b, err)
+	}
+	p, err := project("resourcepack", "AABBCCDD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pics := p["pics"].([]map[string]string); p["body"] != "# Hi" || len(pics) != 2 || pics[0]["title"] != "C" || pics[0]["big"] != modCDN+"c.webp" || pics[1]["big"] != modCDN+"a.webp" {
+		t.Error(p) // главный снимок первым, чужих адресов нет
+	}
+	if _, err := project("modpack", "AABBCCDD"); err == nil {
+		t.Error("a card for a modpack")
+	}
+	if _, err := project("mod", "../user"); err == nil {
+		t.Error("a path instead of a name")
 	}
 	if _, err := a.browse(url.Values{"kind": {"modpack"}}); err == nil {
 		t.Error("modpack")

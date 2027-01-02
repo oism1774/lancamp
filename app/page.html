@@ -184,7 +184,7 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 @keyframes fill { from { width: 2%; } to { width: 95%; } } @keyframes calm { from { opacity: 0; } } @keyframes hop { 0%, 60% { opacity: .25; } 30% { opacity: 1; } }
 .btn.busy { opacity: 1; color: var(--glow); } .btn.busy i { width: 6px; height: 6px; margin-left: 5px; background: var(--ember); animation: hop 1.2s steps(3) infinite; } .btn.busy i:nth-of-type(2) { animation-delay: .2s; } .btn.busy i:nth-of-type(3) { animation-delay: .4s; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; } .tags .state { font-size: 19px; } .going { display: flex; flex-direction: column; gap: 10px; } .note { box-shadow: inset 0 0 0 2px var(--ember); }
-.m .open + small { margin-left: 10px; } .m small.must, .m .must { color: var(--glow); } .oops { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 16px; background: #4a2414; color: var(--paper); }
+.m .open + small { margin-left: 10px; } .m small.must, .real .must { color: var(--glow); } .oops { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 16px; background: #4a2414; color: var(--paper); }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; } .m:has(.builds, .modrow, .acts) { flex-wrap: wrap; } .m:has(.builds, .modrow) > .grow { flex: 1 1 300px; } .modrow { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border-top: 2px solid var(--line); padding-top: 12px; } .modrow .grow { flex: 1 1 300px; } .build .grow { flex: 1; } .builds { flex: 1 0 100%; max-height: 340px; overflow: auto; border-top: 2px solid var(--line); scrollbar-color: #4b4380 transparent; } .build { display: flex; align-items: center; gap: 14px; padding: 9px 8px 9px 0; } .build + .build { border-top: 1px solid var(--line); } .build b { display: block; overflow-wrap: anywhere; font-weight: 400; } .build small { font: 18px/1.2 var(--text); color: var(--dim); } .build small.fits { color: var(--moss, #7ed99a); }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; font-size: 21px; } .crumbs button { border: 0; padding: 4px 2px; background: none; color: var(--glow); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; } .crumbs > * { overflow-wrap: anywhere; } .crumbs span { color: var(--dim); }
 .card.flist { gap: 0; padding: 6px 16px; } .flist .frow { padding: 10px 0; } .flist > .frow:first-child, .flist > :first-child .frow { border-top: 0; } .frow small { flex: none; font: 18px/1.2 var(--text); color: var(--dim); } .frow .open { display: flex; align-items: center; gap: 10px; } .frow .open b { overflow-wrap: anywhere; } .frow .open svg { width: 22px; height: 22px; flex: none; color: var(--ember); } .frow .btn { min-height: 38px; } .fmore { padding: 4px 0 14px; } .flist .why { padding: 4px 0 14px; }
@@ -201,15 +201,26 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
 .shade h2 { font-size: 17px; } .shade .pick { width: 100%; } .shade .pick button { min-height: 44px; }
 .looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
 .looks.three { grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); }
-.lookcard { display: flex; flex-direction: column; padding: 0; border: 0; background: #15162e; color: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 2px #373a66; }
+.lookcard { display: flex; flex-direction: column; background: #15162e; box-shadow: inset 0 0 0 2px #373a66; }
 .lookcard img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0c0d1f; opacity: .7; }
-.real, .lookcard small { display: block; margin-top: 3px; } .lookcard small { font: 18px/1.2 var(--text); color: #a99fd0; } .lookcard p { margin: 0; font-size: 19px; }
-.m .real button { padding: 0; border: 0; background: none; font: inherit; color: #a99fd0; text-align: left; cursor: pointer; } .m .real button:hover { color: var(--ember); text-decoration: underline; }
+.real { display: block; margin-top: 3px; font: 18px/1.2 var(--text); color: var(--dim); } .lookcard p { margin: 0; font-size: 19px; }
+.real button { user-select: none; text-decoration: underline; text-decoration-color: #55588c; text-underline-offset: 4px; padding: 0; border: 0; background: none; font: inherit; color: #a99fd0; text-align: left; cursor: pointer; } .real button:hover { color: var(--ember); }
 #modlist .card.rows.one { display: flex; }
-.lookcard span { padding: 11px 14px 13px; font-size: 19px; line-height: 1.2; color: var(--dim); } .lookcard b { display: block; margin-bottom: 3px; font: 22px/1.2 var(--text); color: var(--paper); }
-.lookcard:hover img, .lookcard[aria-pressed=true] img { opacity: 1; } .lookcard[aria-pressed=true] { background: #2b2450; box-shadow: inset 0 0 0 3px var(--ember); } .lookcard[aria-pressed=true] img { padding: 3px 3px 0; }
+.lookcard .face span { padding: 11px 14px 4px; font-size: 19px; line-height: 1.2; color: var(--dim); } .lookcard b { display: block; margin-bottom: 3px; font: 22px/1.2 var(--text); color: var(--paper); }
+.lookcard .face { flex: 1; display: flex; flex-direction: column; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .lookcard > .real { margin: 0; padding: 0 14px 13px; }
+.lookcard:hover img, .lookcard.on img { opacity: 1; } .lookcard.on { background: #2b2450; box-shadow: inset 0 0 0 3px var(--ember); } .lookcard.on img { padding: 3px 3px 0; box-sizing: border-box; }
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .names label { display: flex; flex-direction: column; gap: 6px; font: 18px/1.2 var(--text); letter-spacing: 0; text-transform: none; color: var(--dim); min-width: 0; } @media (max-width: 760px) { .names { grid-template-columns: 1fr; } }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 6px 0; } .pager .btn { min-height: 40px; }
+
+/* окошко с модом */
+.veil { position: fixed; inset: var(--top) 0 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 24px; background: #05050fcc; }
+.modcard { width: 100%; max-width: 760px; max-height: 100%; min-height: 0; display: flex; flex-direction: column; background: #1b1526; box-shadow: inset 0 0 0 3px #6b4a35; }
+.modcard header { flex: none; display: flex; align-items: center; gap: 16px; padding: 18px 22px 14px; } .modcard header .pic { width: 56px; height: 56px; flex: none; object-fit: cover; } .modcard h2 { font-size: 19px; overflow-wrap: anywhere; } .modcard small { display: block; margin-top: 5px; font: 18px/1.2 var(--text); color: var(--dim); } .modcard small[hidden] { display: none; }
+.cardbody { flex: 1; min-height: 0; overflow-y: auto; margin: 0 3px; padding: 4px 19px 18px; display: flex; flex-direction: column; gap: 12px; scrollbar-color: #4b4380 transparent; } .cardbody > * { flex: none; margin: 0; }
+.cardbody .lead { font-size: 22px; line-height: 1.2; } .cardbody .big { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: calc(var(--h, 760px) * .42); object-fit: contain; background: #0c0d1f; }
+.thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-color: #4b4380 transparent; } .thumbs button { flex: none; padding: 0; border: 0; background: none; cursor: pointer; opacity: .6; } .thumbs button:hover, .thumbs button[aria-pressed=true] { opacity: 1; } .thumbs button[aria-pressed=true] { box-shadow: 0 3px 0 var(--ember); } .thumbs img { display: block; width: 104px; height: 58px; object-fit: cover; }
+.article { font-size: 20px; line-height: 1.25; color: #d9cfe6; overflow-wrap: anywhere; user-select: text; } .article p, .article ul, .article pre { margin: 0 0 11px; } .article h3 { margin: 18px 0 8px; font: 700 14px/1.3 var(--head); color: var(--paper); } .article h3:first-child { margin-top: 0; } .article ul { padding-left: 22px; } .article li { margin-bottom: 4px; } .article pre { padding: 10px 12px; background: #0c0d1f; white-space: pre-wrap; font: inherit; } .article code { color: var(--glow); font: inherit; } .article b { color: var(--paper); font-weight: 400; }
+.modcard footer { flex: none; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 14px 22px 20px; border-top: 2px solid var(--line); }
 
 /* невысокое окно */
 .low .scroll { padding: 12px 16px; }
@@ -1404,7 +1415,59 @@ const SHELF = { mod: ["optimization", "utility", "decoration", "game-mechanics",
 const ORDER = [["relevance", "Best match"], ["downloads", "Most downloaded"], ["follows", "Most loved"], ["updated", "Just updated"], ["newest", "Newest"]];
 const many = n => n >= 1e6 ? t("{0}M", (n / 1e6).toFixed(1).replace(".", lang === "ru" ? "," : ".")) : n >= 1e3 ? t("{0}K", Math.round(n / 1e3)) : String(n);
 const pic = url => { const i = el("img", "pic px"); i.alt = ""; i.loading = "lazy"; i.src = url ? "icon?u=" + encodeURIComponent(url) : "ui/logo.svg"; i.onerror = () => { i.onerror = null; i.src = "ui/logo.svg"; }; return i; };
-const titleLink = (kind, h) => { const b = el("button", "open", el("h2", "", el("b", "", h.title))); b.title = t("Open its page on Modrinth"); b.onclick = async () => { const e = await ask("modpage", { kind, slug: h.slug || h.id }); if (e) toast(e); }; return b; };
+const titleLink = (kind, h) => { const b = el("button", "open", el("h2", "", el("b", "", h.title))); b.title = t("What is it"); b.onclick = () => showCard(kind, h); return b; };
+
+/* Окошко с модом: снимки и описание с Modrinth. В браузер - только по кнопке.
+   Описание пишет посторонний человек, поэтому из него берём один текст: без разметки, ссылок и картинок. */
+function inline(text) {
+  return text.split(/(\*\*.+?\*\*|__.+?__|`[^`]+`)/).filter(Boolean).map(x => /^(\*\*|__).+\1$/.test(x) ? el("b", "", x.slice(2, -2)) : /^`.+`$/.test(x) ? el("code", "", x.slice(1, -1)) : x.replace(/(^|[\s(])[*_]([^*_\s][^*_]*)[*_](?=$|[\s).,:;!?])/g, "$1$2").replace(/\\([*_`#\[\]()!~>-])/g, "$1").replace(/~~/g, ""));
+}
+function article(body) {
+  const out = [], code = []; let para = [], list = null;
+  const text = body.replace(/\r\n?/g, "\n").replace(/```[^\n]*\n([\s\S]*?)```/g, (_, c) => `\n\u0001${code.push(c.trimEnd()) - 1}\n`).replace(/<!--[\s\S]*?-->/g, "").replace(/<(style|script|iframe|video|svg)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<h[1-6][^>]*>/gi, "\n\n## ").replace(/<summary[^>]*>/gi, "\n\n## ").replace(/<\/(h[1-6]|summary|p|div|ul|ol|table|center|details)>/gi, "\n\n").replace(/<li[^>]*>/gi, "\n- ").replace(/<\/?(b|strong)>/gi, "**").replace(/<(br|hr|\/tr)[^>]*>/gi, "\n").replace(/<\/t[dh]>/gi, "  ").replace(/<\/?[a-z][^>]*>/gi, "")
+    .replace(/!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])?/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]*)\]\[[^\]]*\]/g, "$1").replace(/^\s*\[[^\]]+\]:.*$/gm, "").replace(/<(https?:[^>]+)>/g, "$1")
+    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/\*\*\s*\*\*/g, "");
+  const end = () => { if (para.length) out.push(el("p", "", ...inline(para.join(" ")))); para = []; list = null; };
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/^\s*(>\s?)+/, "").trim(); let m;
+    if (!line || /^([-*_=]\s*){3,}$/.test(line) || /^\|?[\s:|-]+\|[\s:|-]*$/.test(line)) end();
+    else if (m = line.match(/^\u0001(\d+)$/)) { end(); out.push(el("pre", "", code[m[1]])); }
+    else if (m = line.match(/^#{1,6}\s*(.+?)\s*#*$/)) { end(); out.push(el("h3", "", m[1].replace(/[*_`]{1,3}/g, ""))); }
+    else if (m = line.match(/^(?:[-*+•]|\d+[.)])\s+(.+)$/)) { const keep = list; end(); list = keep; if (!list) out.push(list = el("ul")); list.append(el("li", "", ...inline(m[1]))); }
+    else if (line.startsWith("|")) { end(); out.push(el("p", "", ...inline(line.split("|").map(x => x.trim()).filter(Boolean).join(" · ")))); }
+    else if (list && !para.length && /^\s{2,}/.test(raw)) list.lastChild.append(" ", ...inline(line));
+    else { if (list) end(); para.push(line); }
+  }
+  end(); return out.filter((x, i) => x.tagName !== "H3" || out[i + 1] && out[i + 1].tagName !== "H3"); // заголовок, под которым были одни картинки, не нужен
+}
+let closeCard = null;
+async function showCard(kind, h) {
+  if (closeCard) closeCard();
+  const from = document.activeElement, rest = [...document.body.children].filter(x => x.id !== "toast" && x.id !== "title" && !x.inert);
+  const body = el("div", "cardbody", el("p", "dim", t("Loading…"))), name = h.name ? t(h.name) : h.title, line = el("small", "", h.name && name !== h.title ? t(KINDS[kind], h.title) : "");
+  const shut = button("CLOSE", "", () => closeCard()), head = el("header", "", pic(h.icon), el("div", "grow", el("h2", "", name), line)), box = el("div", "modcard px", head, body, el("footer", "", shut, button("OPEN IN THE BROWSER", "", async () => { const e = await ask("modpage", { kind, slug: h.slug || h.id }); if (e) toast(e); })));
+  const veil = el("div", "veil", box), key = e => { if (e.key === "Escape") { e.stopPropagation(); closeCard(); } };
+  box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", name);
+  veil.onpointerdown = e => { if (e.target === veil) closeCard(); }; addEventListener("keydown", key, true);
+  closeCard = () => { closeCard = null; removeEventListener("keydown", key, true); for (const x of rest) x.inert = false; veil.remove(); if (from && from.isConnected) from.focus({ preventScroll: true }); };
+  for (const x of rest) x.inert = true; document.body.append(veil); shut.focus();
+  let p; try { p = await (await fetch("project?" + new URLSearchParams({ kind, slug: h.slug || h.id }))).json(); } catch { p = { error: t("Something went wrong. Try again.") }; }
+  if (!veil.isConnected) return;
+  if (p.error) { body.replaceChildren(el("div", "err px", p.error)); return; }
+  head.firstChild.replaceWith(pic(p.icon));
+  line.textContent = [h.name && name !== p.title ? t(KINDS[kind], p.title) : "", t("downloads: {0}", many(p.downloads)), p.updated ? t("updated {0}", new Date(p.updated).toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long", year: "numeric" })) : ""].filter(Boolean).join(" · ");
+  const shots = [];
+  if (p.pics.length) {
+    const big = el("img", "big"), note = el("small"), row = el("div", "thumbs"); big.alt = "";
+    const show = (g, b) => { big.onerror = () => { big.onerror = null; big.src = "icon?u=" + encodeURIComponent(g.small); }; big.src = "icon?u=" + encodeURIComponent(g.big); note.textContent = g.title; note.hidden = !g.title; for (const x of row.children) x.setAttribute("aria-pressed", x === b); };
+    row.append(...p.pics.map((g, i) => { const img = pic(g.small), b = el("button", "", img); img.className = ""; b.setAttribute("aria-label", g.title || t("Picture {0}", i + 1)); b.onclick = () => show(g, b); return b; }));
+    show(p.pics[0], row.firstChild); shots.push(big, note, p.pics.length > 1 ? row : "");
+  }
+  const words = article(p.body || "");
+  body.replaceChildren(el("p", "lead", t(h.about || p.about)), ...shots, ...words.length ? [el("div", "cap", t("FROM THE AUTHOR")), el("div", "article", ...words)] : []);
+}
+const KINDS = { mod: "Mod: {0}", shader: "Shader: {0}", plugin: "Plugin: {0}", resourcepack: "Resource pack: {0}" };
 let shelves = {};
 function shelf(key, kind, action) { // action(h) даёт кнопку справа
   if (shelves[key]) { shelves[key].paint(); return shelves[key].root; }
@@ -1463,10 +1526,9 @@ const keepSettings = data => ask("settings", data).then(e => e && toast(e));
 const isMinimap = m => groupIn(m) === "map" && m.slug !== "xaeros-world-map";
 const keepMods = set => { for (const m of mods.mods) if (m.id in set) m.mine = set[m.id]; conf.mods = { ...conf.mods, ...set }; keepSettings({ mods: set }); };
 const modToggle = m => toggle(m.mine, t(m.name || m.title), on => keepMods({ [m.id]: on }));
-const openOnModrinth = async m => { const e = await ask("modpage", { kind: m.kind, slug: m.slug || m.id }); if (e) toast(e); };
 const mustIn = m => spaces.flatMap(s => s.worlds).filter(w => (w.must || []).some(x => x.id === m.id)).map(w => w.name).join(", ");
 function realName(m, full) { // как мод называется на самом деле: понятное имя этого не говорит
-  const b = el("button", "", t("Mod: {0}", m.title)), where = mustIn(m); b.title = t("Open its page on Modrinth"); b.onclick = () => openOnModrinth(m);
+  const b = el("button", "", t(KINDS[m.kind] || KINDS.mod, m.title)), where = mustIn(m); b.title = t("What is it"); b.onclick = () => showCard(m.kind, m);
   return el("small", "real", b, full && m.number ? " · " + m.number : "", where ? el("span", "must", " · " + t("always on in: {0}", where)) : "");
 }
 function modLine(m, full) {
@@ -1474,8 +1536,8 @@ function modLine(m, full) {
   return el("div", "m", el("div", "grow", el("h2", "", t(m.name || m.title)), about(m), realName(m, full)), byShaders ? el("small", "", t("on with shaders")) : modToggle(m));
 }
 const look = (m, on, src, act) => {
-  const b = el("button", "lookcard px"), img = pic(m.pic); img.className = ""; if (src) img.src = src; else if (!m.pic) img.hidden = true;
-  b.append(img, el("span", "", el("b", "", t(m.name || m.title)), about(m), el("small", "", t(m.kind === "shader" ? "Shader: {0}" : "Mod: {0}", m.title)))); b.setAttribute("aria-pressed", on); b.onclick = act; return b;
+  const b = el("button", "face"), img = pic(m.pic); img.className = ""; if (src) img.src = src; else if (!m.pic) img.hidden = true;
+  b.append(img, el("span", "", el("b", "", t(m.name || m.title)), about(m))); b.setAttribute("aria-pressed", on); b.onclick = act; return el("div", "lookcard px" + (on ? " on" : ""), b, realName(m));
 };
 const MAP_PICS = ["xaeros-minimap", "journeymap", "voxelmap-updated"]; // снято в нашей игре, с одного места
 let lastMap = "";
