@@ -41,12 +41,13 @@ type launched struct {
 	Server string    `json:"server"`
 	At     time.Time `json:"at"`
 	Must   bool      `json:"must"` // мир требовал моды, и мы запустили с ними
+	Menu   bool      `json:"menu"` // в игре стояло наше меню
 }
 
 func launchedFile(dir string) string { return filepath.Join(dir, "launched.json") }
 
-func (a *app) noteLaunch(must bool) {
-	if data, err := json.Marshal(launched{a.target.server, time.Now(), must}); err == nil {
+func (a *app) noteLaunch(must, menu bool) {
+	if data, err := json.Marshal(launched{a.target.server, time.Now(), must, menu}); err == nil {
 		_ = os.WriteFile(launchedFile(a.dir), data, 0o644)
 	}
 }
@@ -61,7 +62,7 @@ var (
 func (a *app) trouble() string {
 	var l launched
 	data, err := os.ReadFile(launchedFile(a.dir))
-	if err != nil || json.Unmarshal(data, &l) != nil || !l.Must {
+	if err != nil || json.Unmarshal(data, &l) != nil || !l.Must && !l.Menu {
 		return ""
 	}
 	root := gameRoot(a.kit)
@@ -83,6 +84,9 @@ func (a *app) trouble() string {
 			}
 			joined = joinedRe.Match(text)
 		}
+	}
+	if !l.Must { // без модов мира верим только явной поломке: человек мог просто передумать
+		return ""
 	}
 	if joined || time.Since(l.At) < settle || launcherRunning(a.kit) {
 		return ""

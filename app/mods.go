@@ -302,9 +302,11 @@ func (a *app) applyMods(must map[string]bool, bare bool) error {
 		st.Files = map[string]string{}
 	}
 
+	menu := false // наше меню внутри игры: нужен Fabric, поэтому только вместе с модами под эту версию
 	want, light := map[string]modFile{}, ""                                    // light - файл включённого шейдера
 	if list.Game == gameVersion(a.kit) && versionRe.MatchString(list.Fabric) { // под другую версию игры эти моды не годятся
 		s := loadSettings(a.dir)
+		menu = !bare && !s.PlainMenu && len(menuData()) > 0 && menuFits(list.Game)
 		_, card := videoCard()
 		shader, on := s.shader(list, card)
 		for _, m := range list.Mods {
@@ -405,12 +407,16 @@ func (a *app) applyMods(must map[string]bool, bare bool) error {
 		next.Packs = on
 	}
 
+	if err := putMenu(root, menuData(), menu); err != nil {
+		return err
+	}
+
 	// Fabric нужен, пока есть хоть один мод: наш или тот, что человек положил сам.
 	need := false
 	if jars, _ := filepath.Glob(filepath.Join(root, "mods", "*.jar")); len(jars) > 0 {
 		need = true
 	}
-	if data, err := os.ReadFile(packFile(a.kit)); err == nil && (len(want) > 0 || next.Fabric) {
+	if data, err := os.ReadFile(packFile(a.kit)); err == nil && (len(want) > 0 || menu || next.Fabric) {
 		out, ours, err := setFabric(data, list.Fabric, need, next.Fabric)
 		if err != nil {
 			return err

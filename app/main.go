@@ -134,6 +134,7 @@ func (a *app) launch() error {
 		_, card := videoCard()
 		_ = firstOptions(gameRoot(a.kit), s.Lang, card)
 	}
+	_ = a.tellMenu()
 	exe := launcherPath(a.kit)
 	if exe == "" {
 		return errors.New("The launcher is missing. Open LANCamp and install it again.")

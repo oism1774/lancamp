@@ -96,8 +96,8 @@ jobs:
       - name: Пакет
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq binutils-mingw-w64-x86-64 libarchive-tools rpm >/dev/null
-          app/build.sh 0.0.1
+          sudo apt-get install -y -qq binutils-mingw-w64-x86-64 libarchive-tools rpm openjdk-25-jdk-headless >/dev/null
+          PATH=/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH app/build.sh 0.0.1
       - name: Ставим, открываем и удаляем по-настоящему
         run: docker run --rm --shm-size=1g -v "$PWD:/repo" ${{ matrix.image }} bash /repo/test/linux/install.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -136,8 +136,8 @@ jobs:
         if: steps.version.outputs.fresh == 'yes'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq binutils-mingw-w64-x86-64 libarchive-tools rpm >/dev/null
-          deploy/build "${{ steps.version.outputs.version }}"
+          sudo apt-get install -y -qq binutils-mingw-w64-x86-64 libarchive-tools rpm openjdk-25-jdk-headless >/dev/null
+          PATH=/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH deploy/build "${{ steps.version.outputs.version }}"
       - name: Подпись происхождения
         if: steps.version.outputs.fresh == 'yes' && !github.event.repository.private # в приватных репозиториях её нет
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

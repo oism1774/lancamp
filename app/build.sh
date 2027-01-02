@@ -8,6 +8,7 @@ VERSION=${1:-$(cat ../VERSION)}
 export CGO_ENABLED=0 GOARCH=amd64
 FLAGS="-s -w -X main.built=$(date +%s) -X main.version=$VERSION"
 mkdir -p dist
+python3 client/build.py "$VERSION" # меню внутри игры, нужен JDK 25
 (cd build && sed "s/@VERSION@/$VERSION/g; s/@COMMAS@/$(echo "$VERSION" | tr . ,)/g" app.rc > ready.rc &&
   x86_64-w64-mingw32-windres --preprocessor=cat ready.rc -O coff -o ../rsrc_windows_amd64.syso && rm ready.rc)
 GOOS=windows go build -trimpath -ldflags "-H=windowsgui $FLAGS" -o dist/LANCamp-Setup.exe .

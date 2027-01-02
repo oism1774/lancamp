@@ -13,6 +13,7 @@ type settings struct {
 	Memory      int             `json:"memory"` // МБ для Minecraft, 0 - решает лаунчер
 	Maximized   bool            `json:"maximized"`
 	CloseOnPlay bool            `json:"closeOnPlay"`
+	PlainMenu   bool            `json:"plainMenu"` // обычное меню Minecraft вместо меню лагеря
 	Still       bool            `json:"still"` // без анимации
 	LastWorld   string          `json:"lastWorld"`
 	LastSpace   string          `json:"lastSpace"`

@@ -15,7 +15,7 @@ cd ../link
 go test .       # служба
 ```
 
-Установщик и пакеты собирает `app/build.sh 0.0.1` на Linux, для него нужны `binutils-mingw-w64-x86-64`, `libarchive-tools` и `rpm`. Сайт: `cd site && npm ci && npm run dev`.
+Установщик и пакеты собирает `app/build.sh 0.0.1` на Linux, для него нужны `binutils-mingw-w64-x86-64`, `libarchive-tools`, `rpm` и JDK 25: он собирает меню внутри Minecraft (`app/client`). Сайт: `cd site && npm ci && npm run dev`.
 
 ## Перед пушем
 
@@ -31,6 +31,7 @@ shellcheck deploy/* app/build.sh test/linux/install.sh
 
 ## Правила
 
+- **Вышла новая версия Minecraft** - проверь меню в `app/client`: версии в `client/build.py` и `menuGame` в `app/menu.go`. Пока они старые, игра открывается с обычным меню.
 - **Пуш в `main` с изменениями в `app/`, `link/` или `deploy/` сразу выходит всем.** Большое - сначала в отдельной ветке. Подробности в [docs/release.md](docs/release.md).
 - **Версию в коде не пишем**, её ставит сборка. Крупная версия - файл `VERSION`.
 - **Новая программа должна работать со старой службой** хотя бы несколько минут, и наоборот.

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import lancamp.mixin.DisconnectedScreenAccess;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -51,7 +52,12 @@ public final class Camp {
 		if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) return new PauseMenu();
 		if (server().isEmpty()) return screen; // игру открыли не из LANCamp, возвращаться некуда
 		if (screen instanceof DisconnectedScreen gone) {
-			return new CampScreen(gone.getTitle(), ((DisconnectedScreenAccess) gone).lancamp$details().reason());
+			Component why = ((DisconnectedScreenAccess) gone).lancamp$details().reason();
+			String raw = why.getString().toLowerCase(Locale.ROOT);
+			if (raw.contains("refused") || raw.contains("timed out") || raw.contains("no route")) { // словами, а не кодом ошибки
+				why = say("The world is off or unreachable. Ask the camp's admin to turn it on.", "Мир выключен или недоступен. Попроси хозяина лагеря включить его.");
+			}
+			return new CampScreen(gone.getTitle(), why);
 		}
 		if (screen instanceof TitleScreen || screen instanceof JoinMultiplayerScreen || screen == null && game.level == null) return new CampScreen(null, null);
 		return screen;

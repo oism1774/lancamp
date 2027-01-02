@@ -197,7 +197,7 @@ func (a *app) play(bare bool) error {
 	if err := a.launch(); err != nil {
 		return err
 	}
-	a.noteLaunch(len(must) > 0 && !bare)
+	a.noteLaunch(len(must) > 0 && !bare, menuThere(gameRoot(a.kit)))
 	s := loadSettings(a.dir)
 	leave := a.autoplay || s.CloseOnPlay
 	a.autoplay = false

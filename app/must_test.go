@@ -77,7 +77,7 @@ func TestMust(t *testing.T) {
 	os.MkdirAll(filepath.Dir(logs), 0o755)
 	a.target.server = here
 	start := func(must bool, ago time.Duration) {
-		data, _ := json.Marshal(launched{here, time.Now().Add(-ago), must})
+		data, _ := json.Marshal(launched{here, time.Now().Add(-ago), must, false})
 		os.WriteFile(launchedFile(a.dir), data, 0o644)
 	}
 	state := func(what, want string) {
@@ -87,7 +87,7 @@ func TestMust(t *testing.T) {
 		}
 	}
 	state("never played", "")
-	a.noteLaunch(true)
+	a.noteLaunch(true, false)
 	state("just started", "")
 	start(true, time.Minute)
 	state("closed at once", here)
@@ -102,4 +102,10 @@ func TestMust(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, "crash-reports"), 0o755)
 	os.WriteFile(filepath.Join(root, "crash-reports", "crash-1.txt"), []byte("x"), 0o644)
 	state("crashed inside", here)
+	data, _ := json.Marshal(launched{here, time.Now().Add(-time.Minute), false, true})
+	os.WriteFile(launchedFile(a.dir), data, 0o644)
+	state("our menu crashed", here)
+	os.Remove(filepath.Join(root, "crash-reports", "crash-1.txt"))
+	os.WriteFile(logs, []byte("closed\n"), 0o644)
+	state("just closed", "")
 }

@@ -34,7 +34,6 @@ jobs:
         run: |
           export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 && export PATH=$JAVA_HOME/bin:$PATH
           export OPTIONS=$'lang:ru_ru\nrenderDistance:3\nsimulationDistance:5\nguiScale:3\nsoundCategory_music:0.4\ntutorialStep:none\nskipMultiplayerWarning:true\nonboardAccessibility:false\npauseOnLostFocus:false\n'
-          export QUICK=1
           export SDL_VIDEO_FORCE_EGL=1 LIBGL_ALWAYS_SOFTWARE=1
           xvfb-run -a glxinfo -B | head -20 || true
           xvfb-run -a -s "-screen 0 854x480x24" python3 test/game/play.py /tmp/mods.json /tmp/mc app/client/out/lancamp-client.jar
