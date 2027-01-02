@@ -185,14 +185,56 @@ def map_pictures(command):
     return bad
 
 
+def learn(command):
+    import gzip, zipfile, glob
+    def out(name, data):
+        b = base64.b64encode(gzip.compress(json.dumps(data, ensure_ascii=False).encode())).decode()
+        for i in range(0, len(b), 30000):
+            print("DATA", name, b[i:i + 30000], flush=True)
+    info = {}
+    for m in LIST["mods"]:
+        p = get("https://api.modrinth.com/v2/project/" + m["slug"])
+        info[m["slug"]] = {k: p[k] for k in ("title", "description", "body", "gallery", "icon_url", "client_side", "server_side")}
+    out("info", info)
+    lang = {}
+    def dig(z, n):
+        for f in z.namelist():
+            if f.endswith(("lang/en_us.json", "lang/ru_ru.json")):
+                try:
+                    d = json.loads(z.read(f).decode("utf-8-sig"), strict=False)
+                except Exception:
+                    continue
+                for k, v in d.items():
+                    if isinstance(v, str) and len(v) < 200:
+                        lang.setdefault(k, {})[f[-10:-8]] = v
+            if f.endswith(".jar") and n < 2:
+                import io
+                try:
+                    dig(zipfile.ZipFile(io.BytesIO(z.read(f))), n + 1)
+                except Exception:
+                    pass
+    for j in glob.glob(GAME + "/mods/*.jar"):
+        dig(zipfile.ZipFile(j), 0)
+    maps, keys, bad = only("xaeros-minimap"), {}, {}
+    for i, slug in enumerate(maps):
+        only(slug)
+        if i:
+            os.rename(GAME + "/saves", f"{HOME}/off/saves-{slug}")
+        bad[slug] = play(command, "keys-" + slug, create=True)
+        keys[slug] = [x for x in open(GAME + "/options.txt").read().split("\n") if x.startswith("key_")]
+    names = {x.split(":")[0][4:] for v in keys.values() for x in v}
+    out("keys", {"keys": keys, "lang": {k: v for k, v in lang.items() if k in names or "key" in k.lower()}})
+    return bad
+
+
 if MAPS:
     LIST["mods"] = [m for m in LIST["mods"] if m.get("group") == "map" and m["slug"] != "xaeros-world-map"]
 command = install()
 open(GAME + "/options.txt", "w").write(os.environ.get("OPTIONS", ""))
 shaders = [(m["slug"], f["name"]) for m in LIST["mods"] if m["kind"] == "shader" for f in m["files"] if f["dir"] == "shaderpacks"]
 maps = only("xaeros-minimap")
-bad = map_pictures(command) if MAPS else {"all-mods": play(command, "all-mods", create=True)}
-if not MAPS and not bad["all-mods"]:
+bad = learn(command) if os.environ.get("LEARN") else map_pictures(command) if MAPS else {"all-mods": play(command, "all-mods", create=True)}
+if "all-mods" in bad and not bad["all-mods"]:
     for slug, file in shaders:
         bad[slug] = play(command, slug, shader=file)
     for slug in maps[1:]:
