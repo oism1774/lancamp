@@ -8,12 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 )
 
 // Моды из одобренного списка.
@@ -30,6 +34,10 @@ type mod struct {
 	Group  string    `json:"group"`
 	Number string    `json:"number"`
 	On     bool      `json:"on"`
+	Name   string    `json:"name"`   // понятное имя для простой вкладки
+	Simple bool      `json:"simple"` // показывать в простой вкладке
+	Level  int       `json:"level"`  // сила шейдера 1-3
+	Pic    string    `json:"pic"`
 	Files  []modFile `json:"files"`
 }
 
@@ -51,7 +59,8 @@ type modList struct {
 type modState struct {
 	Files  map[string]string `json:"files"`
 	Fabric bool              `json:"fabric"`
-	Packs  map[string]bool   `json:"packs,omitempty"` // ресурс-паки, которые мы уже включили в настройках игры
+	Packs  map[string]bool   `json:"packs,omitempty"`  // ресурс-паки, которые мы уже включили в настройках игры
+	Shader bool              `json:"shader,omitempty"` // шейдеры в Iris включили мы
 }
 
 const fabricUID = "net.fabricmc.fabric-loader"
@@ -105,6 +114,126 @@ func (s settings) wants(m mod) bool {
 		return on
 	}
 	return m.On
+}
+
+// shader - какой шейдер выбран и включены ли шейдеры. Пока человек не выбрал сам,
+// берём первый шейдер той силы, которую потянет видеокарта.
+func (s settings) shader(list modList, card int) (id string, on bool) {
+	var all []mod
+	for _, m := range list.Mods {
+		if m.Kind == "shader" {
+			all = append(all, m)
+		}
+	}
+	if s.Shaders != nil {
+		on = *s.Shaders
+	} else {
+		for _, m := range all { // до простой вкладки шейдеры включали по одному
+			if s.Mods[m.ID] {
+				return m.ID, true
+			}
+		}
+	}
+	for _, m := range all {
+		if m.ID == s.Shader {
+			return m.ID, on
+		}
+	}
+	level := s.Level
+	if level == 0 {
+		level = card
+	}
+	for _, l := range []int{level, level - 1, level - 2, level + 1, level + 2} {
+		for _, m := range all {
+			if l > 0 && m.Level == l {
+				return m.ID, on
+			}
+		}
+	}
+	return "", false
+}
+
+// cardLevel - шейдеры какой силы потянет видеокарта. mb - её собственная память, 0 - неизвестно.
+func cardLevel(name string, mb int) int {
+	n := strings.ToLower(name)
+	switch {
+	case strings.Contains(n, "intel") && !strings.Contains(n, "arc"):
+		return 1
+	case mb >= 10000:
+		return 3
+	case mb >= 3000 || mb == 0 && (strings.Contains(n, "rtx") || strings.Contains(n, "gtx")):
+		return 2
+	}
+	return 1
+}
+
+// turnShader говорит Iris, какой шейдер показывать: пустое имя - выключить.
+// Остальные строки настроек Iris не трогаем.
+func turnShader(root, name string) error {
+	file := filepath.Join(root, "config", "iris.properties")
+	data, err := os.ReadFile(file)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	set := map[string]string{"enableShaders": strconv.FormatBool(name != "")}
+	if name != "" {
+		var v strings.Builder // формат .properties: всё, кроме латиницы, через \uXXXX
+		for _, c := range utf16.Encode([]rune(name)) {
+			if c < 0x80 {
+				v.WriteByte(byte(c))
+			} else {
+				fmt.Fprintf(&v, `\u%04x`, c)
+			}
+		}
+		set["shaderPack"] = v.String()
+	}
+	var lines []string
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimRight(line, "\r")
+		key, _, _ := strings.Cut(line, "=")
+		if _, ours := set[strings.TrimSpace(key)]; !ours && line != "" {
+			lines = append(lines, line)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(set)) {
+		lines = append(lines, key+"="+set[key])
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(file+".tmp", []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(file+".tmp", file)
+}
+
+// firstOptions кладёт хорошие настройки тому, кто открывает игру впервые. Дальше
+// файл принадлежит игре и человеку: если он уже есть, не трогаем.
+func firstOptions(root, lang string, card int) error {
+	file := filepath.Join(root, "options.txt")
+	if _, err := os.Stat(file); err == nil {
+		return nil
+	}
+	if lang == "en" {
+		lang = "en_us"
+	} else {
+		lang = "ru_ru"
+	}
+	far := map[int]int{1: 8, 2: 12, 3: 16}[card]
+	text := strings.Join([]string{
+		"lang:" + lang,
+		"renderDistance:" + strconv.Itoa(far),
+		"simulationDistance:" + strconv.Itoa(min(far, 10)),
+		"guiScale:3",                  // сам Minecraft на обычном экране берёт 4, это крупно
+		"soundCategory_music:0.4",     // музыка не глушит голоса друзей
+		"tutorialStep:none",           // без подсказок, как ходить
+		"skipMultiplayerWarning:true", // без предупреждения о чужих серверах
+		"onboardAccessibility:false",  // без экрана спецвозможностей при первом запуске
+	}, "\n") + "\n"
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(file, []byte(text), 0o644)
 }
 
 // gameRoot - папка игры. Выбираем её так же, как лаунчер.
@@ -173,11 +302,24 @@ func (a *app) applyMods(must map[string]bool, bare bool) error {
 		st.Files = map[string]string{}
 	}
 
-	want := map[string]modFile{}
+	want, light := map[string]modFile{}, ""                                    // light - файл включённого шейдера
 	if list.Game == gameVersion(a.kit) && versionRe.MatchString(list.Fabric) { // под другую версию игры эти моды не годятся
 		s := loadSettings(a.dir)
+		_, card := videoCard()
+		shader, on := s.shader(list, card)
 		for _, m := range list.Mods {
-			if must[m.ID] && !bare || !must[m.ID] && s.wants(m) {
+			mine := s.wants(m)
+			if m.Kind == "shader" {
+				mine = on && m.ID == shader
+			}
+			if mine && m.Kind == "shader" {
+				for _, f := range m.Files {
+					if f.Dir == "shaderpacks" {
+						light = f.Name
+					}
+				}
+			}
+			if must[m.ID] && !bare || !must[m.ID] && mine {
 				for _, f := range m.Files {
 					want[f.Dir+"/"+f.Name] = f
 				}
@@ -213,7 +355,7 @@ func (a *app) applyMods(must map[string]bool, bare bool) error {
 
 	// Всё скачано. Сначала записываем, за что отвечаем, потом меняем файлы:
 	// если программу закроют посередине, следующий запуск доделает.
-	next := modState{Files: map[string]string{}, Fabric: st.Fabric, Packs: st.Packs}
+	next := modState{Files: map[string]string{}, Fabric: st.Fabric, Packs: st.Packs, Shader: st.Shader}
 	for path, sum := range st.Files {
 		if f, ok := want[path]; !ok || f.SHA512 != sum {
 			next.Files[path] = "" // убрать или заменить
@@ -253,6 +395,12 @@ func (a *app) applyMods(must map[string]bool, bare bool) error {
 		next.Files[path] = f.SHA512
 	}
 
+	if light != "" || next.Shader { // выключаем только то, что включали сами
+		if err := turnShader(root, light); err != nil {
+			return err
+		}
+		next.Shader = light != ""
+	}
 	if on, err := turnPacks(root, want, next.Packs); err == nil {
 		next.Packs = on
 	}
@@ -383,10 +531,17 @@ func (a *app) modsPage() map[string]any {
 		Mine bool `json:"mine"` // включён ли у этого человека
 	}
 	items := []item{}
+	card, level := videoCard()
+	shader, on := s.shader(list, level)
 	for _, m := range list.Mods {
 		m2 := m
 		m2.Files = nil
-		items = append(items, item{m2, s.wants(m)})
+		mine := s.wants(m)
+		if m.Kind == "shader" {
+			mine = on && m.ID == shader
+		}
+		items = append(items, item{m2, mine})
 	}
-	return map[string]any{"ok": ok, "fits": list.Game == gameVersion(a.kit), "mods": items}
+	return map[string]any{"ok": ok, "fits": list.Game == gameVersion(a.kit), "mods": items,
+		"shaders": map[string]any{"on": on, "id": shader, "card": card, "level": level, "auto": s.Shader == "" && s.Level == 0}}
 }

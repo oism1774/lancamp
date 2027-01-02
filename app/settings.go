@@ -16,10 +16,13 @@ type settings struct {
 	Still       bool            `json:"still"` // без анимации
 	LastWorld   string          `json:"lastWorld"`
 	LastSpace   string          `json:"lastSpace"`
-	Mods        map[string]bool `json:"mods"`   // моды, которые человек включил или выключил сам
-	Size        int             `json:"size"`   // размер интерфейса в процентах, 0 - 100
-	Camera      int             `json:"camera"` // лагерь ближе или дальше обычного, в шагах
-	Lang        string          `json:"lang"`   // ru или en, пусто - ru
+	Mods        map[string]bool `json:"mods"`    // моды, которые человек включил или выключил сам
+	Shaders     *bool           `json:"shaders"` // тумблер шейдеров, пусто - ещё не трогали
+	Level       int             `json:"level"`   // сила шейдеров 1-3, 0 - решает LANCamp по видеокарте
+	Shader      string          `json:"shader"`  // шейдер, который человек выбрал сам
+	Size        int             `json:"size"`    // размер интерфейса в процентах, 0 - 100
+	Camera      int             `json:"camera"`  // лагерь ближе или дальше обычного, в шагах
+	Lang        string          `json:"lang"`    // ru или en, пусто - ru
 }
 
 func settingsFile(dir string) string { return filepath.Join(dir, "settings.json") }

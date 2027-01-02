@@ -197,6 +197,14 @@ input:not([type=file]) { height: 46px; padding: 0 12px; margin-bottom: 6px; bord
 select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); background: #120c14; box-shadow: inset 0 0 0 2px #5d4450; cursor: pointer; } .stone select.inp, .stone input.inp, .stone .chips input { background: #0c0d1f; box-shadow: inset 0 0 0 2px #55588c; }
 .m, .card.m { display: flex; flex-direction: row; align-items: center; gap: 16px; } .m > .grow { flex: 1; min-width: 0; } .m h2 { font-size: 17px; } .m p { font-size: 20px; margin-top: 4px; overflow-wrap: anywhere; } .m small { font: 18px/1.2 var(--text); color: var(--dim); }
 .m .pic { width: 56px; height: 56px; flex: none; object-fit: cover; background: #0c0d1f; } .m .btn { flex: none; } .card.tight { padding: 14px 16px; }
+.card.rows { gap: 0; padding: 4px 18px; } .rows .m { padding: 11px 0; } .rows .m + .m { border-top: 2px solid var(--line); } @media (min-width: 1000px) { #modlist .card.rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; } .rows .m:nth-child(2) { border-top: 0; } } .rows .m h2 { font: 22px/1.2 var(--text); } .rows .m p { font-size: 18px; margin-top: 1px; }
+.shade h2 { font-size: 17px; } .shade .pick { width: 100%; } .shade .pick button { min-height: 44px; }
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.lookcard { display: flex; flex-direction: column; padding: 0; border: 0; background: #15162e; color: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 2px #373a66; }
+.lookcard img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0c0d1f; opacity: .7; }
+.lookcard span { padding: 11px 14px 13px; font-size: 19px; line-height: 1.2; color: var(--dim); } .lookcard b { display: block; margin-bottom: 3px; font: 22px/1.2 var(--text); color: var(--paper); }
+.lookcard:hover img, .lookcard[aria-pressed=true] img { opacity: 1; } .lookcard[aria-pressed=true] { background: #2b2450; box-shadow: inset 0 0 0 3px var(--ember); } .lookcard[aria-pressed=true] img { padding: 3px 3px 0; }
+.names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .names label { display: flex; flex-direction: column; gap: 6px; font: 18px/1.2 var(--text); letter-spacing: 0; text-transform: none; color: var(--dim); min-width: 0; } @media (max-width: 760px) { .names { grid-template-columns: 1fr; } }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 6px 0; } .pager .btn { min-height: 40px; }
 
 /* невысокое окно */
@@ -301,7 +309,7 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
 
 <main id="mods" class="page scroll wood" hidden>
   <div class="board px"><div class="in px"><header><div class="cap">MINECRAFT</div><h1>Make it yours</h1></header>
-    <div class="tabs"><div class="pick three px"><button class="px" data-sort="mod">MODS</button><button class="px" data-sort="resourcepack">RESOURCE PACKS</button><button class="px" data-sort="shader">SHADERS</button></div></div>
+    <div class="tabs"><div class="pick three px"><button class="px" data-sort="simple">SIMPLE</button><button class="px" data-sort="resourcepack">RESOURCE PACKS</button><button class="px" data-sort="all">ALL MODS</button></div></div>
     <div class="body" id="modlist"></div></div></div>
 </main>
 
@@ -1420,8 +1428,8 @@ function shelf(key, kind, action) { // action(h) даёт кнопку спра�
 }
 
 /* ---- моды, ресурс-паки, шейдеры ---- */
-const GROUPS = { speed: "Speed", look: "Looks", handy: "Handy things", other: "Other" };
-let group = "", mods = null, packs = [], part = "spaces", side = "shop", sort = "mod"; // group: пусто - все
+const GROUPS = { speed: "Speed", look: "Looks", motion: "Movement", sound: "Sound", map: "Maps", handy: "Handy things", other: "Other" };
+let group = "", mods = null, packs = [], part = "spaces", side = "shop", sort = "simple"; // group: пусто - все
 async function loadMods() {
   if (state.screen !== "ready") return;
   try { [mods, packs] = await Promise.all(["mods", "packs"].map(async u => (await fetch(u)).json())); } catch {}
@@ -1446,15 +1454,60 @@ function groupTabs(list) {
   }));
 }
 const say = (h, p) => el("div", "card px empty", el("h2", "", t(h)), el("p", "dim", t(p)));
-function drawMods() {
-  const everything = mods && mods.mods || [], list = everything.filter(m => m.kind === sort);
+const LEVELS = ["", "WEAK", "MEDIUM", "STRONG"];
+const keepSettings = data => ask("settings", data).then(e => e && toast(e));
+const isMinimap = m => groupIn(m) === "map" && m.slug !== "xaeros-world-map";
+function modToggle(m) {
+  return toggle(m.mine, t(m.name || m.title), on => {
+    const set = { [m.id]: on }; m.mine = on;
+    if (on && isMinimap(m)) for (const o of mods.mods) if (o.id !== m.id && o.mine && isMinimap(o)) { o.mine = false; set[o.id] = false; } // две миникарты роняют игру
+    conf.mods = { ...conf.mods, ...set }; keepSettings({ mods: set }); if (Object.keys(set).length > 1) drawMods();
+  });
+}
+function shaderCard(list) { // один тумблер, сила и вид: остальное LANCamp делает сам
+  const s = mods.shaders, now = list.find(m => m.id === s.id), have = [1, 2, 3].filter(l => list.some(m => m.level === l)), level = now && now.level || 0;
+  const pick = (data, m) => { s.id = m.id; s.auto = false; keepSettings({ shaders: true, ...data }); drawMods(); };
+  const box = el("div", "card px shade", el("div", "m", el("div", "grow", el("h2", "", t("Shaders")), el("p", "dim", t("Beautiful light, water and shadows. They need a good video card."))),
+    toggle(s.on, t("Shaders"), on => { s.on = on; keepSettings({ shaders: on }); drawMods(); })));
+  if (!s.on) return box;
+  if (have.length > 1) {
+    const row = el("div", "pick px " + (have.length > 2 ? "three" : ""));
+    row.style.gridTemplateColumns = `repeat(${have.length}, 1fr)`;
+    row.append(...have.map(l => { const b = el("button", "px", t(LEVELS[l])); b.setAttribute("aria-pressed", l === level); b.onclick = () => pick({ level: l, shader: "" }, list.find(m => m.level === l)); return b; }));
+    box.append(row);
+  }
+  const hint = s.auto ? s.card ? t("LANCamp picked these for your video card: {0}.", s.card) : t("LANCamp picked the lightest ones. Try stronger if your computer is good.") : t("If the game runs slow, take weaker ones.");
+  box.append(el("p", "dim", hint));
+  const looks = level ? list.filter(m => m.level === level) : now ? [now] : [];
+  box.append(el("div", "looks", ...looks.map(m => {
+    const b = el("button", "lookcard px"), img = pic(m.pic); img.className = ""; if (!m.pic) img.hidden = true;
+    b.append(img, el("span", "", el("b", "", t(m.name || m.title)), t(m.about))); b.setAttribute("aria-pressed", m.id === s.id);
+    b.onclick = () => pick({ level: m.level, shader: m.id }, m); return b;
+  })));
+  return box;
+}
+function simplePage(everything) {
+  const shaders = everything.filter(m => m.kind === "shader"), list = everything.filter(m => m.simple && m.kind !== "shader");
+  const row = m => el("div", "m", el("div", "grow", el("h2", "", t(m.name || m.title)), about(m)), modToggle(m));
+  return [el("p", "dim", t("Turn on what you like. LANCamp downloads it when you press Play.")), shaders.some(m => m.level) ? shaderCard(shaders) : "",
+    ...Object.keys(GROUPS).map(g => [g, list.filter(m => groupIn(m) === g)]).filter(([, some]) => some.length).flatMap(([g, some]) => [el("div", "cap", t(GROUPS[g]).toUpperCase()), g === "map" && some.filter(isMinimap).length > 1 ? el("p", "dim", t("One minimap at a time: turn on another one, and this one turns off.")) : "", el("div", "card px rows", ...some.map(row))])];
+}
+function allPage(everything) {
+  const list = everything.filter(m => m.kind !== "shader"), shaders = everything.filter(m => m.kind === "shader"), s = mods.shaders;
   const always = m => spaces.flatMap(s => s.worlds).filter(w => (w.must || []).some(x => x.id === m.id)).map(w => w.name).join(", ");
-  const card = m => el("div", "card px m", modHead(m, el("small", "", m.number), always(m) ? el("small", "must", " · " + t("always on in: {0}", always(m))) : ""), toggle(m.mine, m.title, on => { m.mine = on; conf.mods = { ...conf.mods, [m.id]: on }; ask("settings", { mods: { [m.id]: on } }).then(e => e && toast(e)); }));
+  const card = (m, control) => el("div", "card px m tight", modHead(m, el("small", "", m.number), always(m) ? el("small", "must", " · " + t("always on in: {0}", always(m))) : ""), control);
+  return [groupTabs(list), ...inGroups(list).flatMap(([g, some]) => [el("div", "cap", t(GROUPS[g]).toUpperCase()), ...some.map(m => card(m, modToggle(m)))]),
+    ...shaders.length && !group ? [el("div", "cap", t("SHADERS")), el("p", "dim", t("One at a time: turn on another one, and this one turns off.")), ...shaders.map(m => card(m, toggle(s.on && s.id === m.id, m.title, on => {
+      s.on = on; if (on) { s.id = m.id; s.auto = false; } keepSettings(on ? { shaders: true, shader: m.id, level: m.level || 0 } : { shaders: false }); drawMods();
+    })))] : []];
+}
+function drawMods() {
+  const everything = mods && mods.mods || [];
+  const top = $("modlist").scrollTop, at = document.activeElement && $("modlist").contains(document.activeElement) ? all("#modlist button").indexOf(document.activeElement) : -1;
   $("modlist").replaceChildren(...sort === "resourcepack" ? packPage() : !mods || !mods.ok ? [say("Can't load the mods right now", "Check your internet and open this page again.")] :
     !mods.fits ? [say("The mods are being updated", "The game got a new version. The mods come back when the camp's admin approves new ones.")] :
-    !list.length ? [sort === "mod" ? say("No mods yet", "They show up here when the camp's admin approves some.") : say("No shaders yet", "They show up here when the camp's admin approves some.")] :
-    sort === "shader" ? [el("p", "dim", t("Shaders make light, water and shadows beautiful, but need a good video card. Turn one on, then pick it in the game: Video Settings, Shader Packs.")), ...list.map(card)] :
-    [el("p", "dim", t("Turn on what you like. LANCamp downloads it when you press Play.")), groupTabs(list), ...inGroups(list).flatMap(([g, part]) => [el("div", "cap", t(GROUPS[g]).toUpperCase()), ...part.map(card)])]);
+    !everything.length ? [say("No mods yet", "They show up here when the camp's admin approves some.")] : sort === "simple" && everything.some(m => m.simple || m.level) ? simplePage(everything) : allPage(everything));
+  $("modlist").scrollTop = top; if (at >= 0) all("#modlist button")[at]?.focus({ preventScroll: true });
   for (const b of all("[data-sort]")) b.setAttribute("aria-pressed", b.dataset.sort === sort);
 
   for (const b of all("[data-part]")) b.setAttribute("aria-pressed", b.dataset.part === part);
@@ -1465,12 +1518,20 @@ function drawMods() {
   for (const b of all("[data-shelf]")) { b.setAttribute("aria-pressed", b.dataset.shelf === side); $(b.dataset.shelf).hidden = b.dataset.shelf !== side; }
   $("approved").replaceChildren(...mine.length ? [el("p", "dim", t("Your friends get exactly the version you approved. A newer one comes only when you press Update.")), ...mine.map(m => {
     const up = button("UPDATE", "", () => modOp(up, { op: "approve", id: m.id })), del = button("REMOVE", "bad", () => modOp(del, { op: "remove", id: m.id }));
-    return el("div", "card px tight", el("div", "m", modHead(m, el("small", "", m.number)), up, del),
-      el("div", "m", el("span", "grow", t("On for everyone from the start")), toggle(m.on, t("On for everyone from the start"), on => modOp(null, { op: "set", id: m.id, on }))),
-      part === "shader" ? "" : el("div", "chips", ...Object.keys(GROUPS).map(g => {
-        const b = el("button", "chip px", t(GROUPS[g])); b.setAttribute("aria-pressed", groupIn(m) === g);
-        b.onclick = () => modOp(null, { op: "set", id: m.id, group: g }); return b;
-      })));
+    const set = data => modOp(null, { op: "set", id: m.id, ...data });
+    const chips = (list, on, act) => el("div", "chips", ...list.map(([v, name]) => { const b = el("button", "chip px", t(name)); b.setAttribute("aria-pressed", v === on); b.onclick = () => act(v); return b; }));
+    const write = (key, label, max, hint) => { const i = input(t(m[key] || ""), max, hint || t(label)); i.onchange = () => set({ [key]: i.value }); return el("label", "", t(label), i); };
+    const words = el("div", "names", write("name", "Name for friends", 60, m.title), write("about", "What it does", 200));
+    if (part === "shader") {
+      const first = m.level && mine.find(x => x.level === m.level).id === m.id;
+      return el("div", "card px tight", el("div", "m", modHead(m, el("small", "", m.number)), up, del), words,
+        chips([[1, "Weak"], [2, "Medium"], [3, "Strong"], [0, "Not in the simple tab"]], m.level || 0, v => set({ level: v })),
+        !m.level ? "" : first ? el("p", "dim", t("This one turns on by itself for this strength.")) : button("TURN ON FIRST", "", () => set({ first: true })));
+    }
+    return el("div", "card px tight", el("div", "m", modHead(m, el("small", "", m.number)), up, del), words,
+      el("div", "m", el("span", "grow", t("Show in the simple tab")), toggle(!!m.simple, t("Show in the simple tab"), on => set({ simple: on }))),
+      el("div", "m", el("span", "grow", t("On for everyone from the start")), toggle(m.on, t("On for everyone from the start"), on => set({ on }))),
+      chips(Object.entries(GROUPS), groupIn(m), g => set({ group: g })));
   })] : [el("p", "dim", t("Nothing yet. Find something in the catalog and press Approve."))]);
   $("shop").replaceChildren(shelf("admin " + part, part, h => {
     const have = (mods && mods.mods || []).some(m => m.id === h.id), b = button(have ? "TAKE BACK" : "APPROVE", have ? "bad" : "go", () => modOp(b, { op: have ? "remove" : "approve", id: h.id }, h.title)); return b;

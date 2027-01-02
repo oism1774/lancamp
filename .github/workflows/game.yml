@@ -1,0 +1,37 @@
+name: Моды в игре
+
+# Начальный набор модов и шейдеров в настоящем Minecraft. Моды выбирает тот же код, что и на сервере.
+on:
+  push:
+    branches-ignore: [main]
+    paths: [link/mods.go, test/game/**, .github/workflows/game.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: Моды и шейдеры
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Набор модов с Modrinth
+        working-directory: link
+        run: REAL_MODS=/tmp/mods.json go test -v -run TestRealMods . && jq -r '.mods[] | "\(.slug) \(.number)"' /tmp/mods.json
+      - name: Программы
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb xdotool imagemagick mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libgles2 libgl1 mesa-utils openjdk-25-jre
+      - name: Игра
+        run: |
+          export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 && export PATH=$JAVA_HOME/bin:$PATH
+          export OPTIONS=$'lang:ru_ru\nrenderDistance:3\nsimulationDistance:5\nguiScale:3\nsoundCategory_music:0.4\ntutorialStep:none\nskipMultiplayerWarning:true\nonboardAccessibility:false\npauseOnLostFocus:false\n'
+          export SDL_VIDEO_FORCE_EGL=1 LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a glxinfo -B | head -20 || true
+          xvfb-run -a -s "-screen 0 854x480x24" python3 test/game/play.py /tmp/mods.json /tmp/mc

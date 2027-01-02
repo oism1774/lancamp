@@ -90,7 +90,11 @@ func TestMods(t *testing.T) {
 	list.Mods[0].Files[0] = file("mods", "sodium2.jar")
 	list.Mods = append(list.Mods, mod{ID: "b", Kind: "shader", On: true, Files: []modFile{file("shaderpacks", "bliss.zip")}})
 	list.Fabric = "0.20.0"
+	set(map[string]bool{"b": true}) // шейдер включает только сам человек
 	apply()
+	if got := read(t, filepath.Join(root, "config", "iris.properties")); got != "enableShaders=true\nshaderPack=bliss.zip\n" {
+		t.Error(got)
+	}
 	check("update", "api.jar own.jar sodium2.jar bliss.zip", "0.20.0")
 	down = true
 	if err := apply(); err != nil {
@@ -115,6 +119,9 @@ func TestMods(t *testing.T) {
 	os.Remove(filepath.Join(root, "mods", "own.jar"))
 	apply()
 	check("own fabric stays", "", "0.1.1")
+	if got := read(t, filepath.Join(root, "config", "iris.properties")); !strings.Contains(got, "enableShaders=false") {
+		t.Error(got)
+	}
 
 	for _, bad := range []modFile{{"mods", "../x.jar", modCDN + "x", strings.Repeat("a", 128), 1}, {"config", "x.jar", modCDN + "x", strings.Repeat("a", 128), 1}, {"mods", "x.jar", "https://evil.com/x", strings.Repeat("a", 128), 1}} {
 		data, _ := json.Marshal(modList{Mods: []mod{{Files: []modFile{bad}}}})
