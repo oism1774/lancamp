@@ -27,7 +27,7 @@ jobs:
         working-directory: link
         run: REAL_MODS=/tmp/mods.json go test -v -run TestRealMods . && jq -r '.mods[] | "\(.slug) \(.number)"' /tmp/mods.json
       - name: Программы
-        run: sudo apt-get update -q && sudo apt-get install -yq xvfb xdotool imagemagick mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libgles2 libgl1 mesa-utils openjdk-25-jre
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb xdotool imagemagick mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libgles2 libgl1 mesa-utils openjdk-25-jre openjdk-25-jdk-headless
       - name: Игра
         run: |
           export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 && export PATH=$JAVA_HOME/bin:$PATH

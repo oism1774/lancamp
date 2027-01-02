@@ -187,12 +187,27 @@ def map_pictures(command):
 
 def learn(command):
     command[1:1] = ["-XX:+UseZGC"]
+    import zipfile, re
+    z = zipfile.ZipFile(HOME + "/client.jar")
+    names = [n[:-6] for n in z.namelist() if re.search(r"resources/sounds/(Elytra|Riding|Minecart|Bee|Underwater|Abstract)[A-Za-z]*Sound[A-Za-z]*\\.class$", n)]
+    print("SAID", names)
+    for n in names:
+        if re.search("Elytra|Riding", n):
+            t = subprocess.run(["javap", "-p", "-c", "-cp", HOME + "/client.jar", n.replace("/", ".")], capture_output=True, text=True).stdout
+            for l in t.splitlines()[:75]:
+                print("CODE", l)
     only("journeymap")
+    os.makedirs(GAME + "/config/sound_physics_remastered", exist_ok=True)
+    open(GAME + "/config/sound_physics_remastered/sound_rates.properties", "w").write("minecraft\\:item.elytra.flying=0\nminecraft:entity.minecart.inside=0\n")
+    open(GAME + "/config/sodium-options.json", "w").write('{"notifications":{"has_edited_fullscreen_option":true}}')
     bad = play(command, "zgc", create=True)
     for l in open(HOME + "/zgc.log", errors="replace"):
-        if "CHAT" in l or "arbage" in l or "ZGC" in l:
+        if "ound physics" in l or "sound rate" in l or "odium" in l and ("ERROR" in l or "WARN" in l):
             print("SAID", l.strip()[:300])
-    print("SCREEN", [x for x in open(GAME + "/options.txt").read().split("\n") if "ullscreen:" in x and "key" not in x])
+    for l in open(GAME + "/config/sound_physics_remastered/sound_rates.properties"):
+        if "=0" in l or "= 0" in l or "elytra" in l or "minecart" in l or "riding" in l or l.startswith("#"):
+            print("RATE", l.rstrip())
+    print("SCREEN", [x for x in open(GAME + "/options.txt").read().split("\n") if "ullscreen:" in x and "key" not in x], open(GAME + "/config/sodium-options.json").read().replace("\n", "")[-260:])
     return {"zgc": bad}
 
 
