@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	nativeModule                                       = windows.NewLazySystemDLL("WebView2Loader.dll")
+	nativeModule                                       = windows.NewLazyDLL("WebView2Loader")
 	nativeCreate                                       = nativeModule.NewProc("CreateCoreWebView2EnvironmentWithOptions")
 	nativeCompareBrowserVersions                       = nativeModule.NewProc("CompareBrowserVersions")
 	nativeGetAvailableCoreWebView2BrowserVersionString = nativeModule.NewProc("GetAvailableCoreWebView2BrowserVersionString")
