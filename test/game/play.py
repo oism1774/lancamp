@@ -147,6 +147,10 @@ def play(command, name, shader="", create=False):
             if game.poll() is not None:
                 bad = f"the game closed with code {game.returncode}"
         shot(name)
+        if not bad and not shader:
+            subprocess.run(["xdotool", "key", "e"], check=False)
+            time.sleep(8)
+            shot(name + "-inventory")
         text = open(log, errors="replace").read()
         for line in text.splitlines():
             if any(w in line for w in ("Failed to create shader rendering pipeline", "Disabling shaders", "Failed to load the shaderpack", "Crash report", "ShaderCompileException")):

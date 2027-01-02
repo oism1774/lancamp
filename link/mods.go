@@ -129,7 +129,6 @@ var starter = []approvedMod{
 	{Slug: "sound-physics-remastered", Name: "Echo and muffled walls", About: "Echo in caves, quiet sounds from behind a wall.", Group: "sound", Simple: true},
 	{Slug: "ambientsounds", Name: "Sounds of nature", About: "Birds in the forest, wind in the mountains, crickets at night.", Group: "sound", Simple: true},
 	{Slug: "presence-footsteps", Name: "Different footsteps", About: "Steps sound different on grass, stone and wood.", Group: "sound", Simple: true},
-	{Slug: "sound", Name: "Sounds for everything", About: "Inventory, chat and items get quiet pleasant sounds.", Group: "sound", Simple: true},
 	{Slug: "mouse-tweaks", Name: "Quick mouse in chests", About: "Hold a button and drag to move many things at once.", Group: "handy", On: true, Simple: true},
 	{Slug: "appleskin", Name: "How filling the food is", About: "Shows how much hunger the food takes away.", Group: "handy", On: true, Simple: true},
 	{Slug: "inventory-profiles-next", Name: "Sort chests", About: "One button puts a chest or your inventory in order.", Group: "handy", Simple: true},
