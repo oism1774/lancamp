@@ -43,6 +43,7 @@ jobs:
       - name: Программы
         run: |
           sudo apt-get update -q && sudo apt-get install -yq xvfb xdotool imagemagick x11-xserver-utils mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libgles2 libgl1 >/dev/null
-          v=25; d=/usr/lib/jvm/java-25-openjdk-amd64; [ -n "${JAVA_HOME_25_X64:-}" ] || { sudo apt-get install -yq openjdk-25-jre-headless >/dev/null; echo "JAVA_HOME_${v}_X64=$d" >> "$GITHUB_ENV"; }
+          sudo apt-get install -yq openjdk-8-jre-headless openjdk-25-jre-headless >/dev/null
+          for v in 8 25; do echo "JAVA_HOME_${v}_X64=/usr/lib/jvm/java-$v-openjdk-amd64" >> "$GITHUB_ENV"; done
       - name: Заходим в мир
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 854x480x24" python3 -u test/game/versions.py "${{ matrix.game }}" /tmp/camp

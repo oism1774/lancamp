@@ -103,5 +103,5 @@ if not ok:
     tail(out); tail(HOME + "/launcher.txt"); tail(root + "/logs/latest.log")
     for f in sorted(os.listdir(kit + "/logs")) if os.path.isdir(kit + "/logs") else []:
         tail(f"{kit}/logs/{f}", 60)
-subprocess.run(["pkill", "-f", HOME], check=False)
+subprocess.run(["pkill", "java"], check=False)
 sys.exit(0 if ok and not hits else 1)
