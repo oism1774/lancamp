@@ -130,3 +130,23 @@ func TestMods(t *testing.T) {
 		}
 	}
 }
+
+// Страница отличает миникарту от большой карты по имени на Modrinth: оно должно до неё доходить.
+func TestModsPageNames(t *testing.T) {
+	old := linkURL
+	linkURL = "http://127.0.0.1:1"
+	defer func() { linkURL = old }()
+	a := newApp(t.TempDir())
+	os.WriteFile(modsCache(a.dir), []byte(`{"game":"26.4.1","mods":[{"id":"x","slug":"xaeros-world-map","title":"Xaero's World Map","name":"Big map","group":"map","simple":true,"kind":"mod","files":[]}]}`), 0o644)
+	out, _ := json.Marshal(a.modsPage())
+	for _, want := range []string{`"slug":"xaeros-world-map"`, `"title":"Xaero's World Map"`, `"name":"Big map"`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("no %s in %s", want, out)
+		}
+	}
+	for _, slug := range []string{"xaeros-minimap", "journeymap", "voxelmap-updated"} {
+		if _, err := uiFiles.ReadFile("ui/maps/" + slug + ".jpg"); err != nil {
+			t.Error(err)
+		}
+	}
+}

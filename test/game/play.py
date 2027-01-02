@@ -2,12 +2,14 @@
 """Запускает настоящий Minecraft с модами лагеря: сначала все сразу, потом каждый шейдер.
 
 play.py mods.json папка - mods.json это ответ lancamp-link (/mods).
+MAPS=1 - только снимки миникарт для app/ui/maps: один мир, одно место, экран 1280x720.
 Нужны Java, Xvfb (DISPLAY), xdotool и ImageMagick. В сеть игра не входит: мир одиночный.
 """
-import base64, concurrent.futures as cf, hashlib, json, os, subprocess, sys, time, urllib.parse, urllib.request
+import base64, concurrent.futures as cf, hashlib, json, os, shutil, subprocess, sys, time, urllib.parse, urllib.request
 
 LIST, HOME = json.load(open(sys.argv[1])), os.path.abspath(sys.argv[2])
-GAME, W, H = HOME + "/game", 854, 480
+MAPS = os.environ.get("MAPS")
+GAME, W, H = HOME + "/game", *((1280, 720) if MAPS else (854, 480))
 
 
 def get(url, to=None, sha1=None):
@@ -137,13 +139,13 @@ def play(command, name, shader="", create=False):
             time.sleep(0 if bad else 25)
             shot(name + "-menu")
         if create and not bad:
-            click(W // 2, 236)  # «Одиночная игра»
+            click(W // 2, H * 236 // 480)  # «Одиночная игра»
             time.sleep(6)
             shot(name + "-create")
-            click(W // 2 - 158, H - 34)  # «Создать новый мир»
+            click(W // 2 - H * 158 // 480, H - H * 34 // 480)  # «Создать новый мир»
         bad = bad or wait(["joined the game", "logged in with entity id"], 420)
         if not bad:
-            time.sleep(75 if shader else 45)  # программная отрисовка медленная
+            time.sleep(75 if shader or MAPS else 45)  # программная отрисовка медленная
             if game.poll() is not None:
                 bad = f"the game closed with code {game.returncode}"
         shot(name)
@@ -151,6 +153,12 @@ def play(command, name, shader="", create=False):
             subprocess.run(["xdotool", "key", "e"], check=False)
             time.sleep(8)
             shot(name + "-inventory")
+            if MAPS:
+                subprocess.run(["xdotool", "key", "Escape", "sleep", "3", "key", "m"], check=False)
+                time.sleep(8)
+                subprocess.run(["xdotool", "key", "Escape"], check=False)
+                time.sleep(12)
+                shot(name + "-after")  # подсказка VoxelMap уходит, когда откроешь карту
         text = open(log, errors="replace").read()
         for line in text.splitlines():
             if any(w in line for w in ("Failed to create shader rendering pipeline", "Disabling shaders", "Failed to load the shaderpack", "Crash report", "ShaderCompileException")):
@@ -164,12 +172,27 @@ def play(command, name, shader="", create=False):
             game.kill()
 
 
+def map_pictures(command):
+    """Мир создаём без миникарт, потом открываем его копию с каждой."""
+    maps = only("")
+    bad = {"world": play(command, "world", create=True)}
+    shutil.copytree(GAME + "/saves", HOME + "/saves")
+    for slug in maps if not bad["world"] else []:
+        only(slug)
+        shutil.rmtree(GAME + "/saves")
+        shutil.copytree(HOME + "/saves", GAME + "/saves")
+        bad[slug] = play(command, "map-" + slug)
+    return bad
+
+
+if MAPS:
+    LIST["mods"] = [m for m in LIST["mods"] if m.get("group") == "map" and m["slug"] != "xaeros-world-map"]
 command = install()
 open(GAME + "/options.txt", "w").write(os.environ.get("OPTIONS", ""))
 shaders = [(m["slug"], f["name"]) for m in LIST["mods"] if m["kind"] == "shader" for f in m["files"] if f["dir"] == "shaderpacks"]
 maps = only("xaeros-minimap")
-bad = {"all-mods": play(command, "all-mods", create=True)}
-if not bad["all-mods"]:
+bad = map_pictures(command) if MAPS else {"all-mods": play(command, "all-mods", create=True)}
+if not MAPS and not bad["all-mods"]:
     for slug, file in shaders:
         bad[slug] = play(command, slug, shader=file)
     for slug in maps[1:]:

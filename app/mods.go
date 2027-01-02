@@ -28,6 +28,7 @@ import (
 
 type mod struct {
 	ID     string    `json:"id"`
+	Slug   string    `json:"slug"` // имя в адресе на Modrinth
 	Title  string    `json:"title"`
 	About  string    `json:"about"`
 	Kind   string    `json:"kind"`

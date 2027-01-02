@@ -735,11 +735,15 @@
 "Medium": "Средний",
 "Strong": "Сильный",
 "Shaders": "Шейдеры",
+"Mod: {0}": "Мод: {0}",
+"Shader: {0}": "Шейдер: {0}",
+"on with shaders": "работает вместе с шейдерами",
+"OTHER SHADERS": "ДРУГИЕ ШЕЙДЕРЫ",
+"The same as in Simple, and also the mods that work quietly in the background.": "Всё то же, что в «Просто», и ещё моды, которые работают незаметно. Здесь же видны версии.",
 "Beautiful light, water and shadows. They need a good video card.": "Красивые свет, вода и тени. Нужна хорошая видеокарта.",
 "LANCamp picked these for your video card: {0}.": "LANCamp подобрал их под твою видеокарту: {0}.",
 "LANCamp picked the lightest ones. Try stronger if your computer is good.": "LANCamp выбрал самые лёгкие. Если компьютер хороший, попробуй сильнее.",
 "If the game runs slow, take weaker ones.": "Если игра тормозит, возьми послабее.",
-"One at a time: turn on another one, and this one turns off.": "Работает один шейдер: включишь другой, этот выключится.",
 "Name for friends": "Название для друзей",
 "What it does": "Что он делает",
 "Not in the simple tab": "Не показывать в «Просто»",
@@ -778,7 +782,6 @@
 "Like a fairy tale, with colored light from blocks.": "Как в сказке, с цветным светом от блоков.",
 "Movement": "Движение",
 "Maps": "Карты",
-"One minimap at a time: turn on another one, and this one turns off.": "Миникарта работает одна: включишь другую, эта выключится.",
 "Sparks and splashes": "Искры и брызги",
 "Crystals sparkle, skeletons drop bones, rain makes rings on water.": "Кристаллы искрятся, из скелетов летят косточки, дождь рисует круги на воде.",
 "Potion effects you can tell apart": "Понятные эффекты зелий",
@@ -815,5 +818,5 @@
 "Detailed, with a big map on J.": "Подробная, большая карта на J.",
 "A simple classic one.": "Простая, классическая.",
 "Big map": "Большая карта",
-"Opens the whole explored world on M. Goes well with Xaero.": "На M открывается весь разведанный мир. Дружит с Xaero."
+"Opens the whole explored world on M. Goes well with Xaero.": "На M открывается весь разведанный мир. Можно вместе с миникартой."
 }
