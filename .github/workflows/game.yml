@@ -31,7 +31,7 @@ jobs:
       - name: Игра
         run: |
           export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 && export PATH=$JAVA_HOME/bin:$PATH
-          export OPTIONS=$'lang:ru_ru\nrenderDistance:3\nsimulationDistance:5\nguiScale:3\nsoundCategory_music:0.4\ntutorialStep:none\nskipMultiplayerWarning:true\nonboardAccessibility:false\npauseOnLostFocus:false\n'
+          export OPTIONS=$'lang:ru_ru\nrenderDistance:3\nsimulationDistance:5\nguiScale:3\nsoundCategory_music:0.4\ntutorialStep:none\nskipMultiplayerWarning:true\nonboardAccessibility:false\nexclusiveFullscreen:false\npauseOnLostFocus:false\n'
           export SDL_VIDEO_FORCE_EGL=1 LIBGL_ALWAYS_SOFTWARE=1
           xvfb-run -a glxinfo -B | head -20 || true
           export LEARN=1

@@ -186,6 +186,17 @@ def map_pictures(command):
 
 
 def learn(command):
+    command[1:1] = ["-XX:+UseZGC"]
+    only("journeymap")
+    bad = play(command, "zgc", create=True)
+    for l in open(HOME + "/zgc.log", errors="replace"):
+        if "CHAT" in l or "arbage" in l or "ZGC" in l:
+            print("SAID", l.strip()[:300])
+    print("SCREEN", [x for x in open(GAME + "/options.txt").read().split("\n") if "ullscreen:" in x and "key" not in x])
+    return {"zgc": bad}
+
+
+def learn_old(command):
     import gzip, zipfile, glob
     def out(name, data):
         b = base64.b64encode(gzip.compress(json.dumps(data, ensure_ascii=False).encode())).decode()
