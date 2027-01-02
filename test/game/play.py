@@ -84,6 +84,28 @@ def shot(name):
         pass
 
 
+def only(map_):
+    """Миникарта в игре одна: остальные отодвигаем в соседнюю папку."""
+    maps = {m["slug"]: m["files"] for m in LIST["mods"] if m.get("group") == "map" and m["slug"] != "xaeros-world-map"}
+    keep = {f["name"] for m in LIST["mods"] if m["slug"] not in maps or m["slug"] == map_ for f in m["files"]}
+    os.makedirs(HOME + "/off", exist_ok=True)
+    for f in [f for files in maps.values() for f in files]:
+        on, off = f"{GAME}/{f['dir']}/{f['name']}", f"{HOME}/off/{f['name']}"
+        here, there = (off, on) if f["name"] in keep else (on, off)
+        if os.path.exists(here):
+            os.rename(here, there)
+    return list(maps)
+
+
+def why(log):
+    """Строки, по которым видно виновника: само исключение, причины и имена модов."""
+    lines = open(log, errors="replace").read().splitlines()
+    at = next((i for i, x in enumerate(lines) if "Crash Report ----" in x or "Incompatible mods" in x or "Mixin apply" in x and "failed" in x), None)
+    if at is None:
+        return lines[-60:]
+    return [x for x in lines[max(0, at - 5):at + 140] if x.strip()][:110]
+
+
 def play(command, name, shader="", create=False):
     """Возвращает, что пошло не так. Пустая строка - всё хорошо."""
     os.makedirs(GAME + "/config", exist_ok=True)
@@ -141,14 +163,17 @@ def play(command, name, shader="", create=False):
 command = install()
 open(GAME + "/options.txt", "w").write(os.environ.get("OPTIONS", ""))
 shaders = [(m["slug"], f["name"]) for m in LIST["mods"] if m["kind"] == "shader" for f in m["files"] if f["dir"] == "shaderpacks"]
+maps = only("xaeros-minimap")
 bad = {"all-mods": play(command, "all-mods", create=True)}
 if not bad["all-mods"]:
     for slug, file in shaders:
         bad[slug] = play(command, slug, shader=file)
+    for slug in maps[1:]:
+        only(slug)
+        bad[slug] = play(command, slug)
 print("options after:", [x for x in open(GAME + "/options.txt").read().split("\n") if x.split(":")[0] in ("lang", "renderDistance", "guiScale", "tutorialStep", "soundCategory_music", "onboardAccessibility", "version")])
-for name, why in bad.items():
-    print("  ok: " if not why else "ОШИБКА:", name, why)
-    log = open(f"{HOME}/{name}.log", errors="replace").read().splitlines()
-    for line in (log[-60:] if why else [x for x in log if "ERROR" in x or "Vulkan" in x or "OpenGL" in x or "[Iris" in x or "(Iris" in x][:12]):
+for name, wrong in bad.items():
+    print("  ok: " if not wrong else "ОШИБКА:", name, wrong)
+    for line in why(f"{HOME}/{name}.log") if wrong else []:
         print("     ", line[:260])
 sys.exit(1 if any(bad.values()) else 0)
