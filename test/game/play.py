@@ -174,7 +174,8 @@ if not bad["all-mods"]:
         bad[slug] = play(command, slug, shader=file)
     for slug in maps[1:]:
         only(slug)
-        bad[slug] = play(command, slug)
+        os.rename(GAME + "/saves", f"{HOME}/off/saves-{slug}")  # мир помнит, с какой миникартой создан
+        bad[slug] = play(command, slug, create=True)
 print("options after:", [x for x in open(GAME + "/options.txt").read().split("\n") if x.split(":")[0] in ("lang", "renderDistance", "guiScale", "tutorialStep", "soundCategory_music", "onboardAccessibility", "version")])
 for name, wrong in bad.items():
     print("  ok: " if not wrong else "ОШИБКА:", name, wrong)

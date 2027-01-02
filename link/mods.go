@@ -131,7 +131,7 @@ var starter = []approvedMod{
 	{Slug: "presence-footsteps", Name: "Different footsteps", About: "Steps sound different on grass, stone and wood.", Group: "sound", Simple: true},
 	{Slug: "mouse-tweaks", Name: "Quick mouse in chests", About: "Hold a button and drag to move many things at once.", Group: "handy", On: true, Simple: true},
 	{Slug: "appleskin", Name: "How filling the food is", About: "Shows how much hunger the food takes away.", Group: "handy", On: true, Simple: true},
-	{Slug: "inventory-profiles-next", Name: "Sort chests", About: "One button puts a chest or your inventory in order.", Group: "handy", Simple: true},
+	{Slug: "clientsort", Name: "Sort chests", About: "One button puts a chest or your inventory in order.", Group: "handy", Simple: true},
 	{Slug: "shulkerboxtooltip", Name: "Look inside a shulker box", About: "Point at it and hold Shift to see what is inside.", Group: "handy", Simple: true},
 	{Slug: "jade", Name: "What am I looking at", About: "A hint at the top: what block or creature is in front of you.", Group: "handy", Simple: true},
 	{Slug: "zoomify", Name: "Zoom", About: "Hold C to look far away.", Group: "handy", Simple: true},
