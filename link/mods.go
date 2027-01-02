@@ -116,15 +116,40 @@ var starter = []approvedMod{
 	{Slug: "iris", About: "Shows shaders in the game.", Group: "look"},
 
 	{Slug: "lambdynamiclights", Name: "Light from a torch in your hand", About: "Torches and lava buckets light up everything around you.", Group: "look", On: true, Simple: true},
-	{Slug: "3dskinlayers", Name: "3D skins", About: "Hair, hoods and sleeves of a skin get real volume.", Group: "look", Simple: true},
-	{Slug: "not-enough-animations", Name: "Lively movements", About: "You see how others eat, look at a map or climb a ladder.", Group: "look", Simple: true},
+	{Slug: "visuality", Name: "Sparks and splashes", About: "Crystals sparkle, skeletons drop bones, rain makes rings on water.", Group: "look", Simple: true},
+	{Slug: "particle-effects", Name: "Potion effects you can tell apart", About: "Every effect gets its own little particles.", Group: "look", Simple: true},
+	{Slug: "fallingleaves", Name: "Falling leaves", About: "Leaves slowly fall from every tree.", Group: "look", Simple: true},
+	{Slug: "subtle-effects", Name: "Living details", About: "Fireflies, steam, dust under your feet and much more.", Group: "look", Simple: true},
+	{Slug: "wakes", Name: "Waves behind a boat", About: "Boats and swimmers leave real waves.", Group: "look", Simple: true},
+	{Slug: "cool-rain", Name: "Loud rain and storms", About: "Rain sounds different on glass, metal and leaves.", Group: "sound", Simple: true},
+	{Slug: "continuity", Name: "Seamless glass", About: "Glass blocks join into one big window.", Group: "look", Simple: true},
+	{Slug: "distanthorizons", Name: "See very far", About: "Land you have visited stays visible for hundreds of blocks. Needs a good computer.", Group: "look", Simple: true},
+	{Slug: "3dskinlayers", Name: "3D skins", About: "Hair, hoods and sleeves of a skin get real volume.", Group: "motion", Simple: true},
+	{Slug: "first-person-model", Name: "See your own body", About: "Look down and you see your legs and arms.", Group: "motion", Simple: true},
+	{Slug: "cameraoverhaul", Name: "Lively camera", About: "The camera leans when you run, turn and fly.", Group: "motion", Simple: true},
+	{Slug: "not-enough-animations", Name: "Lively movements", About: "You see how others eat, look at a map or climb a ladder.", Group: "motion", Simple: true},
+	{Slug: "smooth-swapping", Name: "Items glide", About: "Things fly smoothly between slots in the inventory.", Group: "motion", Simple: true},
+	{Slug: "chat-animation", Name: "Smooth chat", About: "New messages slide in softly.", Group: "motion", Simple: true},
 	{Slug: "sound-physics-remastered", Name: "Echo and muffled walls", About: "Echo in caves, quiet sounds from behind a wall.", Group: "sound", Simple: true},
+	{Slug: "ambientsounds", Name: "Sounds of nature", About: "Birds in the forest, wind in the mountains, crickets at night.", Group: "sound", Simple: true},
 	{Slug: "presence-footsteps", Name: "Different footsteps", About: "Steps sound different on grass, stone and wood.", Group: "sound", Simple: true},
+	{Slug: "sound", Name: "Sounds for everything", About: "Inventory, chat and items get quiet pleasant sounds.", Group: "sound", Simple: true},
 	{Slug: "mouse-tweaks", Name: "Quick mouse in chests", About: "Hold a button and drag to move many things at once.", Group: "handy", On: true, Simple: true},
 	{Slug: "appleskin", Name: "How filling the food is", About: "Shows how much hunger the food takes away.", Group: "handy", On: true, Simple: true},
+	{Slug: "inventory-profiles-next", Name: "Sort chests", About: "One button puts a chest or your inventory in order.", Group: "handy", Simple: true},
+	{Slug: "shulkerboxtooltip", Name: "Look inside a shulker box", About: "Point at it and hold Shift to see what is inside.", Group: "handy", Simple: true},
 	{Slug: "jade", Name: "What am I looking at", About: "A hint at the top: what block or creature is in front of you.", Group: "handy", Simple: true},
 	{Slug: "zoomify", Name: "Zoom", About: "Hold C to look far away.", Group: "handy", Simple: true},
-	{Slug: "xaeros-minimap", Name: "Minimap", About: "A small map in the corner of the screen.", Group: "handy", Simple: true},
+	{Slug: "jei", Name: "All recipes", About: "A list of every item and how to craft it.", Group: "handy", Simple: true},
+	{Slug: "chat-heads", Name: "Faces in chat", About: "A friend's face next to each message.", Group: "handy", Simple: true},
+	{Slug: "status-effect-bars", Name: "Time left on potions", About: "A small bar shows when an effect ends.", Group: "handy", Simple: true},
+	{Slug: "betterf3", Name: "Clear F3 screen", About: "The technical screen becomes short and readable.", Group: "handy", Simple: true},
+	{Slug: "litematica", Name: "Building plans", About: "Shows a ghost of a building, so you can copy it block by block.", Group: "handy", Simple: true},
+	{Slug: "flashback", Name: "Record the game", About: "Record a game, then fly around it with a camera and make a video.", Group: "handy", Simple: true},
+	{Slug: "xaeros-minimap", Name: "Xaero", About: "The lightest one, with friends and marks.", Group: "map", Simple: true},
+	{Slug: "journeymap", Name: "JourneyMap", About: "Detailed, with a big map on J.", Group: "map", Simple: true},
+	{Slug: "voxelmap-updated", Name: "VoxelMap", About: "A simple classic one.", Group: "map", Simple: true},
+	{Slug: "xaeros-world-map", Name: "Big map", About: "Opens the whole explored world on M. Goes well with Xaero.", Group: "map", Simple: true},
 
 	{Slug: "mellow", About: "Soft, like a drawing.", Level: 1},
 	{Slug: "makeup-ultra-fast-shaders", About: "Simple and quick.", Level: 1},
@@ -253,7 +278,7 @@ func (p modProject) picture() string {
 	return pic
 }
 
-var groups = []string{"speed", "look", "sound", "handy", "other"}
+var groups = []string{"speed", "look", "motion", "sound", "handy", "map", "other"}
 
 // groupOf угадывает раздел по категориям Modrinth. Хозяин может поменять его сам.
 func groupOf(p modProject) string {
