@@ -27,6 +27,7 @@ type world struct {
 	Server string    `json:"server"`
 	Must   []mustMod `json:"must,omitempty"`
 	Event  *event    `json:"event,omitempty"` // мир сделан под событие
+	Game   string    `json:"game,omitempty"`  // своя версия Minecraft
 }
 
 type event struct {
@@ -101,6 +102,9 @@ func clean(in []space) []space {
 		worlds := []world{}
 		for _, w := range s.Worlds {
 			if w.Name != "" && serverRe.MatchString(w.Server) {
+				if w.Game != "" && !versionRe.MatchString(w.Game) {
+					continue
+				}
 				worlds = append(worlds, w)
 			}
 		}

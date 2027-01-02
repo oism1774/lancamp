@@ -79,18 +79,14 @@ print("log4shell:", "OPEN" if hits else "closed", flush=True)
 # игра
 subprocess.run(f"curl -sSf '{KIT}' | tar xz -C '{HOME}'", shell=True, check=True)
 kit = next(f"{HOME}/{d}" for d in os.listdir(HOME) if os.path.exists(f"{HOME}/{d}/FreesmLauncher"))
-inst = f"{kit}/instances/camp-{GAME}"
-os.makedirs(inst)
-open(inst + "/instance.cfg", "w").write(f"[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=LANCamp {GAME}\niconKey=default\n")
-open(inst + "/mmc-pack.json", "w").write(json.dumps({"formatVersion": 1, "components": [{"uid": "net.minecraft", "version": GAME, "important": True}]}))
+inst = f"{kit}/instances/LANCamp-{GAME.replace('.', '-')}"  # готовит сам LANCamp
+subprocess.run(["go", "test", "-count=1", "-run", "TestRealGame", "."], cwd=os.path.dirname(os.path.abspath(__file__)) + "/../../app", env=dict(os.environ, REAL_KIT=kit, REAL_GAME=GAME), check=True)
 root = inst + "/minecraft"
-os.makedirs(root)
-open(root + "/options.txt", "w").write("renderDistance:4\nskipMultiplayerWarning:true\nonboardAccessibility:false\ntutorialStep:none\npauseOnLostFocus:false\n")
 p = s["selectedProfile"]
 open(kit + "/accounts.json", "w").write(json.dumps({"formatVersion": 3, "accounts": [{"active": True, "type": "Custom", "auth-url": AUTH + "/authlib-injector", "login-url": "/authserver/authenticate", "refresh-url": "/authserver/refresh",
     "custom-client-id": s["clientToken"], "profile": {"id": p["id"], "name": p["name"], "capes": []}, "ygg": {"iat": int(time.time()), "token": s["accessToken"]}}]}))
 print("kit config:", [l for l in open(kit + "/freesmlauncher.cfg").read().splitlines() if "ava" in l] if os.path.exists(kit + "/freesmlauncher.cfg") else os.listdir(kit))
-game = subprocess.Popen([kit + "/FreesmLauncher", "--launch", f"camp-{GAME}", "--server", "127.0.0.1:25565"], cwd=kit, stdout=open(HOME + "/launcher.txt", "w"), stderr=subprocess.STDOUT)
+game = subprocess.Popen([kit + "/FreesmLauncher", "--launch", os.path.basename(inst), "--server", "127.0.0.1:25565"], cwd=kit, stdout=open(HOME + "/launcher.txt", "w"), stderr=subprocess.STDOUT)
 start = time.time()
 ok = wait(lambda: "tester joined the game" in text() or "tester[/127" in text() and "logged in with entity id" in text(), 600)
 time.sleep(12 if ok else 0)

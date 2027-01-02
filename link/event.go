@@ -27,7 +27,8 @@ type event struct {
 	About   string      `json:"about"`
 	Icon    string      `json:"icon,omitempty"`
 	Number  string      `json:"number"`
-	Game    string      `json:"game"` // версия Minecraft, под которую собрано
+	Game    string      `json:"game"`          // версия Minecraft, под которую собрано
+	Own     bool        `json:"own,omitempty"` // своя карта, а не проект с Modrinth
 	Files   []eventFile `json:"files"`
 	Pack    *eventFile  `json:"pack,omitempty"`   // ресурс-пак: игра сама предложит его при входе
 	Born    bool        `json:"born,omitempty"`   // мир уже однажды запустился
@@ -148,6 +149,9 @@ func (m *mods) recipe(id string) (*event, error) {
 }
 
 func (c *camp) createEvent(in campOp) (map[string]any, error) {
+	if in.Text == "" {
+		return c.createOwn(in)
+	}
 	if c.s.mods == nil {
 		return nil, errPath
 	}
@@ -393,8 +397,8 @@ func (c *camp) again(id, stage string) error {
 
 // version - на какой версии игры живёт мир.
 func (w campWorld) version(camp string) string {
-	if w.Event != nil && w.Event.Game != "" {
-		return w.Event.Game
+	if w.Game != "" {
+		return w.Game
 	}
 	return camp
 }

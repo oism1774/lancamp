@@ -32,6 +32,7 @@ type sending struct {
 	Total int64  `json:"total"`
 	Error string `json:"error"`
 	OK    bool   `json:"ok"`
+	Game  string `json:"game,omitempty"` // версия карты, когда делаем под неё событие
 }
 
 func (a *app) sendState() sending {
@@ -347,51 +348,11 @@ func splitMap(file, dir string) ([]string, error) {
 	}
 	defer z.Close()
 
-	clean := func(name string) string {
-		name = strings.ReplaceAll(name, `\`, "/")
-		if path.IsAbs(name) || strings.Contains("/"+name+"/", "/../") {
-			return ""
-		}
-		return strings.TrimPrefix(path.Clean(name), "./")
+	root, err := mapRoot(&z.Reader)
+	if err != nil {
+		return nil, err
 	}
-	// Папки с level.dat, из них самые верхние.
-	found, depth := []string{}, 0
-	for _, f := range z.File {
-		n := clean(f.Name)
-		if path.Base(n) != "level.dat" || strings.HasPrefix(n, "__MACOSX") {
-			continue
-		}
-		d := strings.Count(n, "/")
-		if len(found) > 0 && d > depth {
-			continue
-		}
-		if d < depth || len(found) == 0 {
-			found, depth = nil, d
-		}
-		found = append(found, strings.TrimSuffix(n, "level.dat"))
-	}
-	main := []string{}
-	for _, d := range found {
-		if !strings.HasSuffix(d, "_nether/") && !strings.HasSuffix(d, "_the_end/") {
-			main = append(main, d)
-		}
-	}
-	root := ""
-	switch {
-	case len(main) == 0:
-		return nil, errors.New("There is no Minecraft map in this archive: no level.dat.")
-	case len(main) == 1:
-		root = main[0]
-	default: // архив целого сервера: берём мир с обычным именем
-		for _, d := range main {
-			if path.Base(d) == "world" {
-				root = d
-			}
-		}
-		if root == "" {
-			return nil, errors.New("There are several maps in this archive. Leave only one.")
-		}
-	}
+	clean := cleanName
 	where := map[string]string{root: "world/"}
 	if root != "" {
 		base := strings.TrimSuffix(root, "/")
@@ -489,4 +450,55 @@ func cleanSends(dir string) {
 	for _, d := range old {
 		os.RemoveAll(d)
 	}
+}
+
+func cleanName(name string) string {
+	name = strings.ReplaceAll(name, `\`, "/")
+	if path.IsAbs(name) || strings.Contains("/"+name+"/", "/../") {
+		return ""
+	}
+	return strings.TrimPrefix(path.Clean(name), "./")
+}
+
+// mapRoot находит папку карты в архиве: "" - карта лежит прямо в корне.
+func mapRoot(z *zip.Reader) (string, error) {
+	// Папки с level.dat, из них самые верхние.
+	found, depth := []string{}, 0
+	for _, f := range z.File {
+		n := cleanName(f.Name)
+		if path.Base(n) != "level.dat" || strings.HasPrefix(n, "__MACOSX") {
+			continue
+		}
+		d := strings.Count(n, "/")
+		if len(found) > 0 && d > depth {
+			continue
+		}
+		if d < depth || len(found) == 0 {
+			found, depth = nil, d
+		}
+		found = append(found, strings.TrimSuffix(n, "level.dat"))
+	}
+	main := []string{}
+	for _, d := range found {
+		if !strings.HasSuffix(d, "_nether/") && !strings.HasSuffix(d, "_the_end/") {
+			main = append(main, d)
+		}
+	}
+	root := ""
+	switch {
+	case len(main) == 0:
+		return "", errors.New("There is no Minecraft map in this archive: no level.dat.")
+	case len(main) == 1:
+		root = main[0]
+	default: // архив целого сервера: берём мир с обычным именем
+		for _, d := range main {
+			if path.Base(d) == "world" {
+				root = d
+			}
+		}
+		if root == "" {
+			return "", errors.New("There are several maps in this archive. Leave only one.")
+		}
+	}
+	return root, nil
 }

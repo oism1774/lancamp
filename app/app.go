@@ -74,6 +74,8 @@ type app struct {
 
 	ely     *elyLogin            // вход через Ely.by, который идёт в браузере
 	catalog map[string]time.Time // что лежало в загрузках, когда открыли каталог скинов
+	hadMaps map[string]time.Time // то же для карт с CurseForge
+	found   *foundMap            // карта, из которой собираются делать событие
 	sent    sending              // файл, который сейчас уходит на сервер
 	port    int                  // порт нашей страницы на 127.0.0.1
 
@@ -196,8 +198,17 @@ func (a *app) next() error {
 }
 
 func (a *app) play(bare bool) error {
-	must := a.mustFor(a.target.server)
-	if err := a.applyMods(must, bare); errors.Is(err, errCloseGame) {
+	must := map[string]bool{}
+	if game := a.gameFor(a.target.server); game != "" {
+		a.target.instance = instanceFor(game)
+		if err := a.readyGame(game); errors.Is(err, errNewGame) {
+			a.warn, a.autoplay = err.Error(), false
+			return a.next()
+		} else if err != nil {
+			return err
+		}
+	} else if must = a.mustFor(a.target.server); false {
+	} else if err := a.applyMods(must, bare); errors.Is(err, errCloseGame) {
 		a.warn, a.autoplay = err.Error(), false
 		return a.next()
 	} else if err != nil {
@@ -662,6 +673,30 @@ func (a *app) handler(addr, path string) http.Handler {
 		case "launcher":
 			answer(w, a.openLauncher())
 			return
+		case "findmap": // страница карты или поиск на CurseForge
+			var in struct{ Slug, Text string }
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || len(in.Text) > 200 {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			answer(w, a.openCurse(in.Slug, in.Text))
+			return
+		case "takemap":
+			m, err := a.takeMap(w, r)
+			if err != nil {
+				answer(w, err)
+				return
+			}
+			writeJSON(w, m)
+			return
+		case "ownevent":
+			var in newEvent
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			answer(w, a.startOwn(in))
+			return
 		case "elyskins":
 			seen := pictures(downloadDirs())
 			a.mu.Lock()
@@ -793,6 +828,13 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 			break
 		}
 		writeJSON(w, translated(data))
+	case "newmap": // карта, которую человек только что скачал
+		m, ok := a.freshMap(downloadDirs())
+		if !ok {
+			w.WriteHeader(http.StatusNoContent)
+			break
+		}
+		writeJSON(w, m)
 	case "downloaded": // скин, который человек только что скачал в каталоге
 		a.mu.Lock()
 		seen := a.catalog

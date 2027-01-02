@@ -51,9 +51,17 @@ func main() {
 		a.target, a.autoplay = t, true
 		// Всё готово - запускаем игру сразу, окно не нужно.
 		if a.readyToPlay() {
-			must := a.mustFor(t.server)
-			if err := a.applyMods(must, false); errors.Is(err, errCloseGame) { // другое не вышло - играем с теми, что есть
-				fail(err.Error())
+			must := map[string]bool{}
+			if game := a.gameFor(t.server); game != "" {
+				a.target.instance = instanceFor(game)
+				if err := a.readyGame(game); err != nil {
+					fail(err.Error())
+				}
+			} else {
+				must = a.mustFor(t.server)
+				if err := a.applyMods(must, false); errors.Is(err, errCloseGame) { // другое не вышло - играем с теми, что есть
+					fail(err.Error())
+				}
 			}
 			if err := a.launch(); err != nil {
 				fail(err.Error())
@@ -128,7 +136,7 @@ func parse(raw string) (target, error) {
 }
 
 func (a *app) launch() error {
-	if !launcherRunning(a.kit) { // запущенный лаунчер держит настройки у себя и перезапишет файл
+	if a.target.instance == defaultInstance && !launcherRunning(a.kit) { // запущенный лаунчер держит настройки у себя и перезапишет файл
 		s := loadSettings(a.dir)
 		_ = applySettings(a.kit, s)
 		_, card := videoCard()

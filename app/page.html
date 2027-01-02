@@ -582,7 +582,7 @@ function drawWorlds() {
     const copy = el("button", "btn px", t("COPY"));
     copy.onclick = async () => { try { await navigator.clipboard.writeText(w.server); toast(t("Address copied.")); } catch { toast(w.server); } };
     const ev = w.event, head = el("div", "row", ev ? pic(ev.icon) : "", el("div", "grow", ev ? el("div", "cap", t("EVENT")) : "", el("h2", "", w.name)), st), card = el("article", "card px" + (ev ? " event" : ""), head);
-    if (ev) card.append(el("p", "", ev.about), el("div", "row", button("WHAT IS IT", "", () => showCard("datapack", { ...ev, id: ev.slug }, () => playButton(w)))));
+    if (ev && ev.slug) card.append(el("p", "", ev.about), el("div", "row", button("WHAT IS IT", "", () => showCard("datapack", { ...ev, id: ev.slug }, () => playButton(w)))));
     if (w.online) {
       card.append(el("div", "dim", t("Minecraft {0} · players {1} of {2}", w.version.replace(/^\D+/, "") || w.version, w.players, w.max)));
       if (w.names.length) card.append(el("div", "", t("Now playing: {0}", w.names.join(", "))));
@@ -1145,19 +1145,61 @@ function newPage() {
 }
 /* Событие: мир на вечер из датапака с Modrinth. */
 function eventPage() {
-  return [el("p", "dim", t("Pick what to play. LANCamp makes a separate world for it, your main world stays as it is. Friends install nothing.")),
+  const tabs = choose([["maps", t("MAPS")], ["packs", t("MODES")]], eventTab, v => { eventTab = v; drawCamp(true); });
+  if (eventTab === "maps") return [tabs, ...mapsPage()];
+  return [tabs, el("p", "dim", t("Pick what to play. LANCamp makes a separate world for it, your main world stays as it is. Friends install nothing.")),
     shelf("events", "datapack", h => button("PLAY THIS", "go", () => planEvent(h)))];
 }
-function planEvent(h) {
+/* Карта: LANCamp открывает её страницу на CurseForge и ловит файл в загрузках. */
+let eventTab = "maps", hunt = 0, hunted = "";
+const KNOWN = [["diversity-3", "Diversity 3", "Puzzles, parkour, fights and other trials in one map. Made for 1-3 players."], ["diversity-2", "Diversity 2", "The second part of the series, for 1.8.8."]];
+function mapsPage() {
+  const text = input("", 100, t("Name of a map"), () => {}), form = el("form", "find", text, el("button", "btn go px", t("FIND")));
+  form.onsubmit = e => { e.preventDefault(); if (text.value.trim()) findMap("", text.value.trim()); };
+  const wait = hunted ? el("div", "card px note", el("p", "wait", t("Waiting for the map in your Downloads")), el("p", "dim", t("Press Download on the page of the map. LANCamp picks the file up by itself, you don't need to open it.")), el("div", "row", button("STOP WAITING", "", () => { hunt++; hunted = ""; drawCamp(true); }))) : "";
+  return [el("p", "dim", t("Walkthrough maps, parkour, mini-games. LANCamp sees which Minecraft the map needs and sets it up for everyone by itself.")), wait, form,
+    ...KNOWN.map(([slug, title, about]) => el("div", "card px m tight", pic(""), el("div", "grow", el("h2", "", title), el("p", "dim", t(about)), el("small", "", "CurseForge")), button("PLAY THIS", "go", () => findMap(slug, title)))),
+    el("div", "row", button("I HAVE A .ZIP", "", () => pickFile(".zip", takeMap)))];
+}
+async function findMap(slug, text) {
+  const mine = ++hunt; hunted = text; drawCamp(true);
+  const e = await ask("findmap", { slug, text }); if (e) { toast(e); hunted = ""; return drawCamp(true); }
+  for (let i = 0; i < 900 && mine === hunt; i++) { // полчаса
+    await new Promise(r => setTimeout(r, 2000)); if (mine !== hunt) return;
+    try { const r = await fetch("newmap"); if (r.status === 200 && mine === hunt) { hunted = ""; hunt++; const m = await r.json(); drawCamp(true); return planMap(m, slug ? text : ""); } } catch {}
+  }
+  if (mine === hunt) { hunted = ""; drawCamp(true); }
+}
+async function takeMap(f) {
+  toast(t("Reading the file…")); let m;
+  try { m = await (await fetch("takemap?" + new URLSearchParams({ name: f.name }), { method: "POST", body: f })).json(); }
+  catch { m = { error: t("Something went wrong. Try again.") }; }
+  if (m.error) return toast(m.error); planMap(m, "");
+}
+const GAMES = ["1.8.8", "1.9.4", "1.10.2", "1.11.2", "1.12.2", "1.13.2", "1.14.4", "1.15.2", "1.16.5", "1.17.1", "1.18.2", "1.19.4", "1.20.1", "1.21.1"];
+function planMap(m, title) {
+  const games = GAMES.includes(m.game) ? GAMES : [m.game, ...GAMES], pickGame = el("select", "px inp"); pickGame.append(...games.map(g => { const o = el("option", "", g); o.value = g; return o; })); pickGame.value = m.game; pickGame.setAttribute("aria-label", t("MINECRAFT VERSION"));
+  planEvent({ title: title || m.name, icon: "", about: t("Your own map") }, { game: () => pickGame.value, box: labeled("MINECRAFT VERSION", pickGame, el("p", "dim", t(m.old ? "The map doesn't say its version: it's from before 1.9. If its page names another one, pick it here." : "LANCamp read it from the map. Change it only if the author asks for another one."))) });
+}
+async function startMap(space, name, memory, game) {
+  const r = await ask("ownevent", { space, name, memory, game }); if (r) return { error: r };
+  for (let i = 0; i < 120; i++) {
+    let s; try { s = await (await fetch("sending")).json(); } catch { s = {}; }
+    if (s.error) return { error: s.error }; if (s.world) { follow(s.world, "map"); return { id: s.world }; }
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return { error: t("Something went wrong. Try again.") };
+}
+function planEvent(h, own) {
   const space = spot.space, d = { memory: 3072 }, name = input(h.title.slice(0, 40), 40, t("Name")), size = el("div", "");
   const draw = () => size.replaceChildren(labeled("SIZE", sizePick(d.memory, v => { d.memory = v; draw(); }), el("p", "dim", t(SIZES.find(x => x[0] === d.memory)[1]) + "."))); draw();
   const go = button("START THE EVENT", "go", async b => {
-    b.disabled = true; b.textContent = t("WAIT…"); let r; try { r = await post("camp", { op: "event.create", space, text: h.id, name: name.value, memory: d.memory }); } catch { r = { error: t("Something went wrong. Try again.") }; }
+    b.disabled = true; b.textContent = t("WAIT…"); let r; try { r = own ? await startMap(space, name.value.trim() || h.title, d.memory, own.game()) : await post("camp", { op: "event.create", space, text: h.id, name: name.value, memory: d.memory }); } catch { r = { error: t("Something went wrong. Try again.") }; }
     b.disabled = false; b.textContent = t("START THE EVENT"); if (r.error) { oops.hidden = false; oops.textContent = r.error; return; }
     if (closeCard) closeCard(); await loadAdmin(true); walk({ page: "world", space, id: r.id });
   }), oops = el("div", "err px"); oops.hidden = true;
   openCard(t("New event"), el("div", "modcard fit px", el("header", "", pic(h.icon), el("div", "grow", el("h2", "", h.title), el("small", "", h.about))),
-    el("div", "cardbody", oops, labeled("NAME", name), size, el("p", "dim", t("If the machine runs short of memory, LANCamp turns other worlds off: first the empty ones, and players get a warning 20 seconds before. They come back when you turn the event off."))),
+    el("div", "cardbody", oops, labeled("NAME", name), own ? own.box : "", size, el("p", "dim", t("If the machine runs short of memory, LANCamp turns other worlds off: first the empty ones, and players get a warning 20 seconds before. They come back when you turn the event off."))),
     el("footer", "", button("CANCEL", "", () => closeCard()), go)), () => go);
 }
 const freshEvent = w => button("START OVER", "bad", () => {
@@ -1178,11 +1220,15 @@ const when = at => new Date(at).toLocaleString(lang === "ru" ? "ru-RU" : "en-GB"
 const MB = n => t("{0} MB", n < 1e7 ? Math.round(n / 104857.6) / 10 : Math.round(n / 1048576));
 function worldPage(s, w) {
   if (w.stage) {
-    const steps = !w.event ? STEPS : EVENT_STEPS.filter(([k]) => w.event.born ? !["port", "install", "settings"].includes(k) && (k !== "fresh" || w.stage === k) : k !== "fresh"), at = steps.findIndex(x => x[0] === w.stage);
+    const steps = !w.event ? STEPS : EVENT_STEPS.filter(([k]) => w.event.born ? !["port", "install", "settings"].includes(k) && (k !== "fresh" || w.stage === k) : k !== "fresh" && (k !== "event" || !w.event.own)), at = steps.findIndex(x => x[0] === w.stage);
     const card = el("div", "card px", el("h2", "", t(w.error ? "It stopped halfway" : "The world is being built")), el("ol", "todo", ...steps.map(([, text], i) => el("li", i < at ? "did" : i > at ? "" : w.error ? "bad" : "now", t(text)))),
-      w.error ? el("div", "err px", t(w.error)) : el("p", "dim", t("It takes a few minutes. You can close LANCamp, the camp finishes without you.")),
+      w.error ? el("div", "err px", t(w.error)) : el("p", "dim", t(w.event && w.event.own && !w.event.born && file && file.stage ? "It takes a few minutes. Don't close LANCamp: after this it sends the map." : "It takes a few minutes. You can close LANCamp, the camp finishes without you.")),
       w.error ? el("div", "row", button("GO ON", "go", b => op(b, { op: "world.retry", id: w.id }))) : "");
     return w.error ? [card, logCard(w), removeCard(s, w)] : [card];
+  }
+  if (w.event && w.event.own && !w.event.born) { // сервер готов, карта ещё едет
+    const f = mineFile(w, "map");
+    return [el("div", "card px", el("h2", "", t(f && f.stage ? "The map is on its way" : "The map isn't here yet")), f && f.stage ? going() : f && f.error ? el("div", "err px", f.error) : el("p", "dim", t("The server is ready and waits for the map.")), f && f.stage ? "" : el("div", "row", button("CHOOSE A .ZIP", "go", () => pickFile(".zip", x => sendFile(w, "map", x))))), removeCard(s, w)];
   }
   if (!w.linked) return [el("div", "card px", el("p", "dim", t(w.panel && w.state !== "gone" ? "Can't see this server in Pelican right now." : w.state === "gone" ? "Somebody deleted this server in Pelican." : "This server isn't in your Pelican, so here you can only show it to friends.")), el("div", "addr px", w.server)), removeCard(s, w)];
   const d = detail && detail.id === w.id && (detail.tab || "") === (spot.tab || "") && detail.at === placeOf(spot) ? detail : null;
@@ -1192,7 +1238,7 @@ function overPage(s, w, d) {
   const last = d && d.backups.find(b => b.ready), tile = (cap, big, small) => el("div", "tile px", el("div", "cap", t(cap)), el("b", "", big), el("p", "", small)), on = w.state === "running";
   return [el("div", "tiles", tile("STATE", stateOf(w)[1], on && w.uptime ? t("for {0}", ago(w.uptime)) : ""), tile("PLAYERS", w.online ? t("{0} of {1}", w.players, w.max) : "-", w.names.join(", ")),
     tile("MEMORY", w.limit ? GB(w.limit) : t("No limit"), on && w.used ? t("in use {0} · CPU {1}%", GB(w.used / 1048576), Math.round(w.cpu)) : ""), tile("BACKUP", !d ? "…" : last ? when(last.at) : t("None yet"), d && d.backups.some(b => !b.ready) ? t("one is being made") : "")),
-    w.event ? el("div", "card px m tight", pic(w.event.icon), el("div", "grow", el("div", "cap", t("EVENT")), titleLink("datapack", { ...w.event, id: w.event.project }, () => []), el("small", "", [w.event.number, `Minecraft ${w.event.game}`].filter(Boolean).join(" · "))), freshEvent(w)) : "",
+    w.event ? el("div", "card px m tight", pic(w.event.icon), el("div", "grow", el("div", "cap", t("EVENT")), w.event.own ? el("h2", "", w.event.title) : titleLink("datapack", { ...w.event, id: w.event.project }, () => []), el("small", "", [w.event.number, `Minecraft ${w.event.game}`].filter(Boolean).join(" · "))), freshEvent(w)) : "",
     el("div", "row", on ? restart(w) : "", button("BACK UP NOW", "", b => op(b, { op: "world.backup", id: w.id }, () => { toast(t("The backup is on its way. The camp also makes one every night.")); setTimeout(loadDetail, 1500); })),
       camp.url ? button("OPEN IN PELICAN", "", async () => { const e = await ask("panel", { url: camp.url + "/server/" + w.panel.slice(0, 8) }); if (e) toast(e); }) : ""), logCard(w)];
 }
@@ -1295,7 +1341,7 @@ async function follow(id, kind) {
   }
 }
 function going() {
-  const f = file, bar = el("div", ""), text = { read: "Reading the file…", pack: "Getting the map ready…", send: "On its way to the server: {0} of {1}", apply: "Putting the map in place. The world is off for about a minute…" }[f.stage] || "Working…";
+  const f = file, bar = el("div", ""), text = { build: "The camp is setting up the server…", read: "Reading the file…", pack: "Getting the map ready…", send: "On its way to the server: {0} of {1}", apply: "Putting the map in place. The world is off for about a minute…" }[f.stage] || "Working…";
   bar.style.width = (f.stage === "apply" ? 100 : f.total ? f.done / f.total * 100 : 3) + "%";
   return el("div", "going", el("p", "", t(text, MB(f.done || 0), MB(f.total || 0))), el("div", "mem px", bar), el("p", "dim", t("Don't close LANCamp until it's done.")));
 }

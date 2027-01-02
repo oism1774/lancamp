@@ -84,6 +84,25 @@ func newPanelFake(t *testing.T) *panelFake {
 					}
 				}
 			}
+		case p[5] == "rename":
+			var in struct{ Files []struct{ From, To string } }
+			json.Unmarshal(body, &in)
+			for _, m := range in.Files {
+				for k, v := range f.files {
+					if k == "/"+m.From || strings.HasPrefix(k, "/"+m.From+"/") {
+						delete(f.files, k)
+						f.files["/"+m.To+strings.TrimPrefix(k, "/"+m.From)] = v
+					}
+				}
+			}
+		case p[5] == "decompress": // «архив» в тесте - это просто путь=содержимое
+			var in struct{ Root, File string }
+			json.Unmarshal(body, &in)
+			name, text, ok := strings.Cut(f.files[in.Root+"/"+in.File], "=")
+			if !ok {
+				t.Error("nothing to unpack", in)
+			}
+			f.files[in.Root+"/"+name] = text
 		case p[5] == "list":
 			dir, seen, out := strings.TrimSuffix(r.URL.Query().Get("directory"), "/")+"/", map[string]bool{}, []any{}
 			for k := range f.files {
@@ -272,5 +291,75 @@ func TestRealEvents(t *testing.T) {
 	data, _ := json.MarshalIndent(list, "", " ")
 	if err := os.WriteFile(out, data, 0o644); err != nil || len(list) == 0 {
 		t.Fatal(err, len(list))
+	}
+}
+
+// Своя карта на старой версии: сервер, вход, карта и «начать заново».
+func TestOwnMap(t *testing.T) {
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"versions":{"26.4":["26.4.1","26.4"],"1.14":["1.14.4","1.14.3-rc1","1.14.2"],"1.12":["1.12.2"],"1.8":["1.8.8"]}}`)
+	}))
+	defer web.Close()
+	was := paperURL
+	paperURL = web.URL
+	defer func() { paperURL = was }()
+	m := &mods{game: "26.4.1"}
+	for in, want := range map[string]string{"1.14.4": "1.14.4", "1.14.3": "1.14.4", "1.14": "1.14.2", "1.7.10": "1.8.8", "1.13": "1.14.2", "26.4.1": "26.4.1", "27.1": "", "20w14a": "", "": ""} {
+		if got, err := m.paperGame(in); got != want || (err != nil) != (want == "") {
+			t.Error(in, got, err)
+		}
+	}
+	for game, want := range map[string]int{"1.8.8": 8, "1.16.5": 8, "1.17.1": 17, "1.20.4": 17, "1.20.6": 21, "1.21.1": 21, "26.1.2": 25} {
+		if javaFor(game) != want {
+			t.Error(game, javaFor(game))
+		}
+	}
+	egg := pEgg{Startup: "java -Xms128M -XX:MaxRAMPercentage=95.0 -jar {{SERVER_JARFILE}}", Images: map[string]string{"a": "ghcr.io/x/yolks:java_21", "b": "ghcr.io/x/yolks:java_25", "c": "ghcr.io/x/yolks:java_17"}}
+	if egg.image("") != "ghcr.io/x/yolks:java_25" || egg.image("1.18.2") != "ghcr.io/x/yolks:java_17" || egg.image("1.14.4") != "ghcr.io/x/yolks:java_8" {
+		t.Error(egg.image(""), egg.image("1.18.2"), egg.image("1.14.4"))
+	}
+	if line, err := egg.startup("https://in", "1.14.4"); err != nil || !strings.Contains(line, "-javaagent:authlib-injector.jar=https://in/authlib-injector -jar {{") || strings.Contains(line, "minecraft.api") {
+		t.Error(line, err)
+	}
+
+	f := newPanelFake(t)
+	defer f.srv.Close()
+	pause := panelMemory
+	panelMemory = 0
+	defer func() { panelMemory = pause }()
+	dir := t.TempDir()
+	s := &server{savedWorlds: savedWorldsPath(dir), mods: m}
+	c := newCamp(s, dir)
+	s.camp, c.p, c.step = c, &pelican{url: f.srv.URL, key: "k"}, time.Millisecond
+	f.mem, f.state = map[string]int{"own": 3072}, map[string]string{"own": "offline"}
+	w := campWorld{ID: "e", Name: "Diversity", Panel: "own", Server: "127.0.0.1:1", Game: "1.14.4", Event: &event{Title: "Diversity", Own: true, Game: "1.14.4"}}
+	c.change(func(l *[]space) error {
+		*l = []space{{ID: "s", Name: "S", All: true, Worlds: []campWorld{w}}}
+		return nil
+	})
+	if len(c.visible("x", "")[0].Worlds) != 0 {
+		t.Error("friends see a world without its map")
+	}
+	if err := c.prepareMap(w); err != nil {
+		t.Fatal(err)
+	}
+	f.files["/lancamp-map/part-1.zip"], f.files["/lancamp-map/part-2.zip"] = "world/level.dat=MAP", "world/DIM-1/r.mca=NETHER"
+	for _, p := range []string{"part-1.zip", "part-2.zip"} {
+		if err := c.unpackMap(w, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := c.placeMap(w); err != nil || f.files["/world/level.dat"] != "MAP" || f.files["/lancamp-keep/part-2.zip"] == "" || f.files["/lancamp-map/part-1.zip"] != "" {
+		t.Fatal(err, f.files)
+	}
+	f.files["/world/level.dat"], f.files["/world/built"] = "PLAYED", "house"
+	w.Stage = "fresh"
+	for w.Stage != "start" {
+		if err := c.stage(&w); err != nil {
+			t.Fatal(w.Stage, err)
+		}
+	}
+	if f.files["/world/level.dat"] != "MAP" || f.files["/world/built"] != "" || f.files["/world/DIM-1/r.mca"] != "NETHER" || f.files["/lancamp-keep/part-1.zip"] == "" {
+		t.Error("not like new", f.files)
 	}
 }

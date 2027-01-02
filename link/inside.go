@@ -394,7 +394,7 @@ func newestGame(v modVersion) string {
 // pluginFile находит сборку плагина: ту, что выбрали, или лучшую. Лучшая - под нашу
 // игру, а если такой нет - под самую близкую к ней: плагины часто работают и на
 // версиях новее заявленных, решать хозяину.
-func (c *camp) pluginFile(id, version string) (modProject, modVersion, modFile, error) {
+func (c *camp) pluginFile(id, version, game string) (modProject, modVersion, modFile, error) {
 	m := c.s.mods
 	var p modProject
 	var v modVersion
@@ -411,7 +411,7 @@ func (c *camp) pluginFile(id, version string) (modProject, modVersion, modFile, 
 		return p, v, f, err
 	}
 	sort.SliceStable(all, func(i, j int) bool {
-		if a, b := has(all[i].GameVersions, c.game), has(all[j].GameVersions, c.game); a != b {
+		if a, b := has(all[i].GameVersions, game), has(all[j].GameVersions, game); a != b {
 			return a
 		} else if !a {
 			if n := gameCmp(newestGame(all[i]), newestGame(all[j])); n != 0 {
@@ -465,7 +465,7 @@ func (c *camp) addPlugin(w campWorld, id, version string) (map[string]any, error
 		if need {
 			pick = ""
 		}
-		p, v, f, err := c.pluginFile(id, pick)
+		p, v, f, err := c.pluginFile(id, pick, w.version(c.game))
 		if err != nil || seen[p.ID] {
 			return err
 		}
@@ -476,7 +476,7 @@ func (c *camp) addPlugin(w campWorld, id, version string) (map[string]any, error
 		}
 		if !need {
 			said["number"] = v.VersionNumber
-			if !has(v.GameVersions, c.game) {
+			if !has(v.GameVersions, w.version(c.game)) {
 				said["upto"] = newestGame(v)
 			}
 		}
@@ -594,7 +594,15 @@ func (c *camp) prepareMap(w campWorld) error {
 	if err := c.p.rm(w.Panel, "/", mapDir); err != nil {
 		return err
 	}
-	return c.p.do("POST", c.p.client(w.Panel)+"/files/create-folder", map[string]any{"root": "/", "name": mapDir}, nil)
+	if own(w) {
+		if err := c.p.rm(w.Panel, "/", keepDir); err != nil {
+			return err
+		}
+		if err := c.p.mkdir(w.Panel, keepDir); err != nil {
+			return err
+		}
+	}
+	return c.p.mkdir(w.Panel, mapDir)
 }
 
 func (c *camp) unpackMap(w campWorld, file string) error {
@@ -603,6 +611,9 @@ func (c *camp) unpackMap(w campWorld, file string) error {
 	}
 	if err := c.p.do("POST", c.p.client(w.Panel)+"/files/decompress", map[string]any{"root": "/" + mapDir, "file": file}, nil); err != nil {
 		return err
+	}
+	if own(w) { // пригодится, чтобы начать событие заново
+		return c.p.mv(w.Panel, [2]string{mapDir + "/" + file, keepDir + "/" + file})
 	}
 	return c.p.rm(w.Panel, "/"+mapDir, file)
 }
@@ -665,11 +676,22 @@ func (c *camp) applyMap(w campWorld) error {
 	if !names(files)["level.dat"] {
 		return userError{text: "The map didn't arrive in one piece. Upload it again."}
 	}
-	level, err := c.level(w.Panel)
-	if err != nil {
+	if err := c.halt(w.Panel); err != nil {
 		return err
 	}
-	if err := c.halt(w.Panel); err != nil {
+	if err := c.placeMap(w); err != nil {
+		return err
+	}
+	if own(w) {
+		return c.again(w.ID, "start")
+	}
+	return c.wake(w)
+}
+
+// placeMap ставит привезённую карту вместо нынешней, а нынешнюю оставляет рядом.
+func (c *camp) placeMap(w campWorld) error {
+	level, err := c.level(w.Panel)
+	if err != nil {
 		return err
 	}
 	list, err := c.p.ls(w.Panel, "/")
@@ -703,7 +725,7 @@ func (c *camp) applyMap(w campWorld) error {
 		return err
 	}
 	_ = logPanel("map folder", c.p.rm(w.Panel, "/", mapDir))
-	return c.wake(w)
+	return nil
 }
 
 // backMap меняет местами нынешнюю карту и прежнюю.

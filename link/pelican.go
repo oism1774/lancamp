@@ -389,8 +389,9 @@ func (p *pelican) paperEgg() (pEgg, error) {
 	return pEgg{}, userError{text: "Pelican has no Paper egg. Import it once: Admin, Eggs, Import."}
 }
 
-// image - образ с самой новой Java: её требует новый Minecraft.
-func (e pEgg) image() string {
+// image - образ с самой новой Java: её требует новый Minecraft. Старой версии игры
+// нужна своя, новая её не запустит.
+func (e pEgg) image(game string) string {
 	num := regexp.MustCompile(`[0-9]+$`)
 	names := []string{}
 	for _, v := range e.Images {
@@ -398,14 +399,27 @@ func (e pEgg) image() string {
 	}
 	java := func(s string) int { n, _ := strconv.Atoi(num.FindString(s)); return n }
 	sort.Slice(names, func(i, j int) bool { return java(names[i]) > java(names[j]) })
+	best := e.Image
 	if len(names) > 0 {
-		return names[0]
+		best = names[0]
 	}
-	return e.Image
+	if game == "" {
+		return best
+	}
+	need := javaFor(game)
+	for _, n := range names {
+		if java(n) == need {
+			return n
+		}
+	}
+	return num.ReplaceAllString(best, strconv.Itoa(need)) // образы называются одинаково: java_8, java_17
 }
 
 // startup - команда из egg плюс адрес нашего сервера входа вместо Mojang.
-func (e pEgg) startup(auth string) (string, error) {
+//
+// У другой версии игры этих настроек может не быть, поэтому там адрес подставляет
+// authlib-injector. Второй ключ закрывает Log4Shell в серверах до 1.18.
+func (e pEgg) startup(auth, game string) (string, error) {
 	line := e.Startups["Default"]
 	if line == "" {
 		line = e.Startup
@@ -413,6 +427,9 @@ func (e pEgg) startup(auth string) (string, error) {
 	at := strings.Index(line, "-jar ")
 	if !strings.HasPrefix(line, "java ") || at < 0 {
 		return "", userError{text: "LANCamp doesn't understand the startup command of the Paper egg."}
+	}
+	if game != "" {
+		return line[:at] + "-Dlog4j2.formatMsgNoLookups=true -javaagent:" + injectorJar + "=" + auth + "/authlib-injector " + line[at:], nil
 	}
 	return line[:at] + "-Dminecraft.api.session.host=" + auth + "/session -Dminecraft.api.services.host=" + auth +
 		"/services -Dminecraft.api.discovery.host=" + auth + "/discovery/minecraft/client " + line[at:], nil

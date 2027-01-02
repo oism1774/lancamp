@@ -58,6 +58,7 @@ type campWorld struct {
 	Difficulty string `json:"difficulty,omitempty"`
 	Alloc      int    `json:"alloc,omitempty"`
 	Event      *event `json:"event,omitempty"` // мир сделан под событие
+	Game       string `json:"game,omitempty"`  // своя версия Minecraft, пусто - как во всём лагере
 
 	Plugins []plugin          `json:"plugins,omitempty"` // что поставили из каталога
 	Must    []string          `json:"must,omitempty"`    // моды, которые программа ставит всем в этом мире
@@ -370,7 +371,7 @@ func (c *camp) visible(player, uuid string) []space {
 		}
 		ready := []campWorld{}
 		for _, w := range sp.Worlds {
-			if w.Stage == "" || w.Event != nil && w.Event.Born {
+			if w.Event != nil && w.Event.Born || w.Stage == "" && (w.Event == nil || !w.Event.Own) { // карту события ещё везут - рано
 				ready = append(ready, w)
 			}
 		}
@@ -396,6 +397,7 @@ func (s *server) getSpaces(w http.ResponseWriter, r *http.Request) {
 		world
 		Must  []mustOut `json:"must"`
 		Event *eventOut `json:"event,omitempty"`
+		Game  string    `json:"game,omitempty"`
 	}
 	type out struct {
 		ID      string       `json:"id"`
@@ -412,7 +414,7 @@ func (s *server) getSpaces(w http.ResponseWriter, r *http.Request) {
 			o.Members = []string{}
 		}
 		for _, w := range sp.Worlds {
-			o.Worlds = append(o.Worlds, spaceWorld{world{w.Name, w.Server}, s.mustOf(w), w.Event.shown()})
+			o.Worlds = append(o.Worlds, spaceWorld{world{w.Name, w.Server}, s.mustOf(w), w.Event.shown(), w.Game})
 		}
 		list = append(list, o)
 	}
@@ -727,6 +729,7 @@ type campOp struct {
 	Text       string            `json:"text"`
 	Player     string            `json:"player"`
 	Act        string            `json:"act"`
+	Game       string            `json:"game"` // версия Minecraft для своей карты
 	Path       string            `json:"path"` // файл или папка на сервере
 	Rules      map[string]string `json:"rules"`
 

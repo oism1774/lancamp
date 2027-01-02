@@ -36,6 +36,9 @@ func (c *camp) create(in campOp, e *event) (map[string]any, error) {
 	if !sizes[in.Memory] || !modes[in.Mode] || !difficulties[in.Difficulty] {
 		return nil, userError{text: "Pick a size from the list."}
 	}
+	if e == nil || !e.Own {
+		in.Game = ""
+	}
 	id := randomHex(4)
 	err = c.change(func(l *[]space) error {
 		sp := findSpace(*l, in.Space)
@@ -45,7 +48,7 @@ func (c *camp) create(in campOp, e *event) (map[string]any, error) {
 		if countWorlds(*l) >= maxWorlds {
 			return userError{text: "Too many worlds."}
 		}
-		sp.Worlds = append(sp.Worlds, campWorld{ID: id, Name: name, Guard: true, Stage: "port", Memory: in.Memory, Mode: in.Mode, Difficulty: in.Difficulty, Event: e})
+		sp.Worlds = append(sp.Worlds, campWorld{ID: id, Name: name, Guard: true, Stage: "port", Memory: in.Memory, Mode: in.Mode, Difficulty: in.Difficulty, Event: e, Game: in.Game})
 		return nil
 	})
 	if err != nil {
@@ -114,7 +117,9 @@ func (c *camp) stage(w *campWorld) error {
 			return err
 		}
 		w.Stage = "start"
-		if w.Event != nil {
+		if w.Event != nil && w.Event.Own {
+			w.Stage = "" // дальше программа привезёт карту
+		} else if w.Event != nil {
 			w.Stage = "event"
 		}
 	case "fresh": // начать событие заново
@@ -123,7 +128,11 @@ func (c *camp) stage(w *campWorld) error {
 		}
 		w.Stage = "event"
 	case "event":
-		if err := c.putPacks(w); err != nil {
+		put := c.putPacks
+		if w.Event.Own {
+			put = c.putOwn
+		}
+		if err := put(w); err != nil {
 			return err
 		}
 		w.Stage = "start"
@@ -312,13 +321,13 @@ func (c *camp) install(w *campWorld) error {
 		if err != nil {
 			return err
 		}
-		line, err := egg.startup(c.s.drasl)
+		line, err := egg.startup(c.s.drasl, w.Game)
 		if err != nil {
 			return err
 		}
 		err = c.p.do("POST", "/api/application/servers", map[string]any{
 			"external_id": mark, "name": w.Name, "description": "Made by LANCamp", "user": owner, "egg": egg.ID,
-			"docker_image": egg.image(), "startup": line, "environment": egg.environment(w.version(c.game)),
+			"docker_image": egg.image(w.Game), "startup": line, "environment": egg.environment(w.version(c.game)),
 			"limits":              map[string]any{"memory": w.Memory, "swap": 0, "disk": 0, "io": 500, "cpu": 0},
 			"feature_limits":      map[string]any{"databases": 0, "allocations": 0, "backups": keepBackups},
 			"allocation":          map[string]any{"default": w.Alloc},
@@ -377,8 +386,14 @@ func (c *camp) prepare(w *campWorld) error {
 	if w.Event != nil && w.Event.Pack != nil {
 		set["resource-pack"], set["resource-pack-sha1"], set["require-resource-pack"] = w.Event.Pack.URL, w.Event.Pack.SHA1, "true"
 	}
+	if w.Event != nil && w.Event.Own { // карты на прохождение держатся на командных блоках
+		set["enable-command-block"], set["allow-flight"], set["allow-nether"] = "true", "true", "true"
+	}
 	text = setProps(text, set)
 	if err := c.p.write(w.Panel, "/server.properties", text); err != nil {
+		return err
+	}
+	if err := c.putInjector(w); err != nil {
 		return err
 	}
 	if err := c.whitelist(w, false); err != nil {

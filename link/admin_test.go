@@ -672,7 +672,7 @@ func TestPluginBuilds(t *testing.T) {
 	}
 	want := func(pick, id, upto string) {
 		t.Helper()
-		_, v, _, err := c.pluginFile("AAAAAAAA", pick)
+		_, v, _, err := c.pluginFile("AAAAAAAA", pick, c.game)
 		if err != nil || v.ID != id || newestGame(v) != upto {
 			t.Error(pick, v.ID, newestGame(v), err)
 		}
@@ -683,11 +683,11 @@ func TestPluginBuilds(t *testing.T) {
 	want("backport", "backport", "1.21.11")
 	builds = past + "," + b("ours", "beta", "2026-01-01", `"26.4.1"`)
 	want("", "ours", "26.4.1")
-	if _, _, _, err := c.pluginFile("AAAAAAAA", "nope"); err == nil {
+	if _, _, _, err := c.pluginFile("AAAAAAAA", "nope", c.game); err == nil {
 		t.Error("a build of someone else")
 	}
 	builds = ""
-	if _, _, _, err := c.pluginFile("AAAAAAAA", ""); err == nil {
+	if _, _, _, err := c.pluginFile("AAAAAAAA", "", c.game); err == nil {
 		t.Error("no builds")
 	}
 	if gameCmp("26.10", "26.9") <= 0 || gameCmp("26.4", "26.4.0") != 0 {

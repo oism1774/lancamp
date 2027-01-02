@@ -3,19 +3,21 @@
   "v": "2.13.5",
   "date": "2027-01-02",
   "ru": {
-   "title": "События в лагере",
+   "title": "События: карты и режимы на один вечер",
    "new": [
-    "Появились события: мир на вечер, например один блок, охота на игрока или бинго",
-    "Событие видно у костра и первым в «Мирах», друзьям ставить ничего не надо",
-    "В админке - «Новое событие»: выбираешь датапак с Modrinth, LANCamp сам делает под него мир"
+    "Карты на прохождение, например Diversity 3: LANCamp открывает страницу карты, сам забирает скачанный файл и ставит всё остальное",
+    "Карты на старых версиях Minecraft, от 1.8.8: нужная версия ставится сама, основная игра и моды не меняются",
+    "Режимы с Modrinth: один блок, охота на игрока, бинго и другие",
+    "Событие видно у костра и первым в «Мирах»: друзья просто жмут «Играть»"
    ]
   },
   "en": {
-   "title": "Events in the camp",
+   "title": "Events: maps and modes for one evening",
    "new": [
-    "Events are here: a world for one evening, like one block, manhunt or bingo",
-    "You see the event by the campfire and first in Worlds, friends install nothing",
-    "The admin has New event: pick a data pack from Modrinth and LANCamp makes a world for it"
+    "Walkthrough maps like Diversity 3: LANCamp opens the page of the map, picks up the downloaded file and sets up the rest",
+    "Maps for older Minecraft, from 1.8.8: the right version installs by itself, your main game and mods stay as they are",
+    "Modes from Modrinth: one block, manhunt, bingo and more",
+    "You see the event by the campfire and first in Worlds: friends just press Play"
    ]
   }
  },

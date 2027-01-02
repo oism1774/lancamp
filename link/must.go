@@ -21,7 +21,7 @@ type mustOut struct {
 // mustOf - что программа должна поставить для мира.
 func (s *server) mustOf(w campWorld) []mustOut {
 	out := []mustOut{}
-	if s.mods == nil || w.MustOff {
+	if s.mods == nil || w.MustOff || w.Game != "" { // моды лагеря собраны под его версию
 		return out
 	}
 	for _, a := range s.mods.get().Mods {
