@@ -19,7 +19,7 @@ import (
 // Создание мира. Каждый шаг записан, поэтому после перезапуска сервиса или
 // ошибки работа продолжается с того же места, а не начинается заново.
 
-func (c *camp) create(in campOp) (map[string]any, error) {
+func (c *camp) create(in campOp, e *event) (map[string]any, error) {
 	if c.p == nil {
 		return nil, userError{text: "LANCamp has no key to Pelican yet, so it can't create or switch worlds."}
 	}
@@ -45,7 +45,7 @@ func (c *camp) create(in campOp) (map[string]any, error) {
 		if countWorlds(*l) >= maxWorlds {
 			return userError{text: "Too many worlds."}
 		}
-		sp.Worlds = append(sp.Worlds, campWorld{ID: id, Name: name, Guard: true, Stage: "port", Memory: in.Memory, Mode: in.Mode, Difficulty: in.Difficulty})
+		sp.Worlds = append(sp.Worlds, campWorld{ID: id, Name: name, Guard: true, Stage: "port", Memory: in.Memory, Mode: in.Mode, Difficulty: in.Difficulty, Event: e})
 		return nil
 	})
 	if err != nil {
@@ -85,7 +85,7 @@ func (c *camp) build(id string) {
 				if now == nil {
 					return errNoWorld
 				}
-				now.Stage, now.Error, now.Panel, now.Server, now.Alloc, now.Listed = w.Stage, w.Error, w.Panel, w.Server, w.Alloc, w.Listed
+				now.Stage, now.Error, now.Panel, now.Server, now.Alloc, now.Listed, now.Event = w.Stage, w.Error, w.Panel, w.Server, w.Alloc, w.Listed, w.Event
 				return nil
 			}); err != nil {
 				log.Println("camp:", err)
@@ -113,8 +113,25 @@ func (c *camp) stage(w *campWorld) error {
 			return err
 		}
 		w.Stage = "start"
+		if w.Event != nil {
+			w.Stage = "event"
+		}
+	case "fresh": // начать событие заново
+		if err := c.wipe(w); err != nil {
+			return err
+		}
+		w.Stage = "event"
+	case "event":
+		if err := c.putPacks(w); err != nil {
+			return err
+		}
+		w.Stage = "start"
 	case "start":
-		if err := c.room(w.Panel); err != nil {
+		if w.Event != nil {
+			if err := c.makeRoom(w); err != nil {
+				return err
+			}
+		} else if err := c.room(w.Panel); err != nil {
 			return err
 		}
 		if err := c.p.power(w.Panel, "start"); err != nil {
@@ -128,6 +145,9 @@ func (c *camp) stage(w *campWorld) error {
 		}
 		log.Printf("world %s is ready: %s", w.Name, w.Server)
 		w.Stage = ""
+		if w.Event != nil {
+			w.Event.Born = true
+		}
 	default:
 		return userError{text: "Something went wrong. Try again."}
 	}
@@ -297,7 +317,7 @@ func (c *camp) install(w *campWorld) error {
 		}
 		err = c.p.do("POST", "/api/application/servers", map[string]any{
 			"external_id": mark, "name": w.Name, "description": "Made by LANCamp", "user": owner, "egg": egg.ID,
-			"docker_image": egg.image(), "startup": line, "environment": egg.environment(c.game),
+			"docker_image": egg.image(), "startup": line, "environment": egg.environment(w.version(c.game)),
 			"limits":              map[string]any{"memory": w.Memory, "swap": 0, "disk": 0, "io": 500, "cpu": 0},
 			"feature_limits":      map[string]any{"databases": 0, "allocations": 0, "backups": keepBackups},
 			"allocation":          map[string]any{"default": w.Alloc},
@@ -349,10 +369,14 @@ func (c *camp) prepare(w *campWorld) error {
 		mode, hardcore = "survival", "true"
 	}
 	_, port, _ := strings.Cut(w.Server, ":")
-	text = setProps(text, map[string]string{
+	set := map[string]string{
 		"online-mode": "true", "enforce-secure-profile": "false", "white-list": "true", "enforce-whitelist": "true",
 		"motd": w.Name, "gamemode": mode, "hardcore": hardcore, "difficulty": w.Difficulty, "spawn-protection": "0", "server-port": port,
-	})
+	}
+	if w.Event != nil && w.Event.Pack != nil {
+		set["resource-pack"], set["resource-pack-sha1"], set["require-resource-pack"] = w.Event.Pack.URL, w.Event.Pack.SHA1, "true"
+	}
+	text = setProps(text, set)
 	if err := c.p.write(w.Panel, "/server.properties", text); err != nil {
 		return err
 	}

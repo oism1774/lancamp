@@ -236,11 +236,12 @@ type modVersion struct {
 		Type      string `json:"dependency_type"`
 	} `json:"dependencies"`
 	Files []struct {
-		Hashes   struct{ SHA512 string } `json:"hashes"`
-		URL      string                  `json:"url"`
-		Filename string                  `json:"filename"`
-		Primary  bool                    `json:"primary"`
-		Size     int64                   `json:"size"`
+		Hashes   struct{ SHA512, SHA1 string } `json:"hashes"`
+		URL      string                        `json:"url"`
+		Filename string                        `json:"filename"`
+		Primary  bool                          `json:"primary"`
+		Size     int64                         `json:"size"`
+		Type     string                        `json:"file_type"` // ресурс-пак рядом с датапаком
 	} `json:"files"`
 }
 
@@ -252,6 +253,7 @@ type modProject struct {
 	Type        string   `json:"project_type"`
 	Categories  []string `json:"categories"`
 	Loaders     []string `json:"loaders"`
+	Icon        string   `json:"icon_url"`
 	Gallery     []struct {
 		URL      string `json:"url"`
 		Featured bool   `json:"featured"`

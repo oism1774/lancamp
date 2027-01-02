@@ -57,6 +57,7 @@ type campWorld struct {
 	Mode       string `json:"mode,omitempty"`
 	Difficulty string `json:"difficulty,omitempty"`
 	Alloc      int    `json:"alloc,omitempty"`
+	Event      *event `json:"event,omitempty"` // мир сделан под событие
 
 	Plugins []plugin          `json:"plugins,omitempty"` // что поставили из каталога
 	Must    []string          `json:"must,omitempty"`    // моды, которые программа ставит всем в этом мире
@@ -369,7 +370,7 @@ func (c *camp) visible(player, uuid string) []space {
 		}
 		ready := []campWorld{}
 		for _, w := range sp.Worlds {
-			if w.Stage == "" {
+			if w.Stage == "" || w.Event != nil && w.Event.Born {
 				ready = append(ready, w)
 			}
 		}
@@ -393,7 +394,8 @@ func (s *server) getSpaces(w http.ResponseWriter, r *http.Request) {
 	}
 	type spaceWorld struct {
 		world
-		Must []mustOut `json:"must"`
+		Must  []mustOut `json:"must"`
+		Event *eventOut `json:"event,omitempty"`
 	}
 	type out struct {
 		ID      string       `json:"id"`
@@ -410,7 +412,7 @@ func (s *server) getSpaces(w http.ResponseWriter, r *http.Request) {
 			o.Members = []string{}
 		}
 		for _, w := range sp.Worlds {
-			o.Worlds = append(o.Worlds, spaceWorld{world{w.Name, w.Server}, s.mustOf(w)})
+			o.Worlds = append(o.Worlds, spaceWorld{world{w.Name, w.Server}, s.mustOf(w), w.Event.shown()})
 		}
 		list = append(list, o)
 	}
@@ -847,7 +849,9 @@ func (c *camp) apply(in campOp) (map[string]any, error) {
 			return errNoSpace
 		})
 	case "world.create":
-		return c.create(in)
+		return c.create(in, nil)
+	case "event.create":
+		return c.createEvent(in)
 	case "world.add": // мир, который уже где-то работает
 		return c.add(in)
 	case "world.set":
@@ -927,6 +931,9 @@ func (c *camp) apply(in campOp) (map[string]any, error) {
 	switch in.Op {
 	case "world.start", "world.restart":
 		if err := c.room(w.Panel); err != nil {
+			if _, full := err.(userError); full && w.Event != nil {
+				return ok, c.again(w.ID, "start") // место освободим сами
+			}
 			return nil, err
 		}
 		if err := c.p.power(w.Panel, strings.TrimPrefix(in.Op, "world.")); err != nil {
@@ -939,7 +946,10 @@ func (c *camp) apply(in campOp) (map[string]any, error) {
 			return nil, err
 		}
 		c.expect(w.Panel, "stopping")
+		c.eventOver(*w)
 		return ok, nil
+	case "event.fresh":
+		return ok, c.again(w.ID, "fresh")
 	case "world.command":
 		line := strings.TrimPrefix(strings.TrimSpace(in.Text), "/")
 		if line == "" || len(line) > 500 || strings.ContainsAny(line, "\r\n") {
@@ -1139,12 +1149,16 @@ func (c *camp) remove(w campWorld, typed string) error {
 	} else if w.Panel != "" {
 		return errNoPanel
 	}
-	return c.change(func(l *[]space) error {
+	err := c.change(func(l *[]space) error {
 		if sp, _ := findWorld(*l, w.ID); sp != nil {
 			drop(sp, w.ID)
 		}
 		return nil
 	})
+	if err == nil && c.p != nil && w.Event != nil {
+		go c.giveBack(w.Event.Paused)
+	}
+	return err
 }
 
 // getWorld - одна страница мира: консоль и бэкапы.

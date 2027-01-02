@@ -1,0 +1,32 @@
+name: События в игре
+
+# Датапаки с Modrinth на настоящем сервере Paper. Выбирает их тот же код, что и в лагере.
+on:
+  push:
+    branches-ignore: [main]
+    paths: [link/event.go, link/event_test.go, test/game/event.py, .github/workflows/event.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  event:
+    name: Датапаки на сервере
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Что есть на Modrinth
+        working-directory: link
+        run: REAL_EVENTS=/tmp/events.json go test -v -run TestRealEvents .
+      - name: Java
+        run: sudo apt-get update -q && sudo apt-get install -yq openjdk-25-jre-headless
+      - name: Сервер
+        run: PATH=/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH python3 -u test/game/event.py /tmp/events.json /tmp/paper
