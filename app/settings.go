@@ -14,7 +14,7 @@ type settings struct {
 	Maximized   bool            `json:"maximized"`
 	CloseOnPlay bool            `json:"closeOnPlay"`
 	PlainMenu   bool            `json:"plainMenu"` // обычное меню Minecraft вместо меню лагеря
-	Still       bool            `json:"still"` // без анимации
+	Still       bool            `json:"still"`     // без анимации
 	LastWorld   string          `json:"lastWorld"`
 	LastSpace   string          `json:"lastSpace"`
 	Mods        map[string]bool `json:"mods"`    // моды, которые человек включил или выключил сам

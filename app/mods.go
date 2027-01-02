@@ -302,7 +302,7 @@ func (a *app) applyMods(must map[string]bool, bare bool) error {
 		st.Files = map[string]string{}
 	}
 
-	menu := false // наше меню внутри игры: нужен Fabric, поэтому только вместе с модами под эту версию
+	menu := false                                                              // наше меню внутри игры: нужен Fabric, поэтому только вместе с модами под эту версию
 	want, light := map[string]modFile{}, ""                                    // light - файл включённого шейдера
 	if list.Game == gameVersion(a.kit) && versionRe.MatchString(list.Fabric) { // под другую версию игры эти моды не годятся
 		s := loadSettings(a.dir)

@@ -58,7 +58,7 @@ func main() {
 			if err := a.launch(); err != nil {
 				fail(err.Error())
 			}
-			a.noteLaunch(len(must) > 0)
+			a.noteLaunch(len(must) > 0, menuThere(gameRoot(a.kit)))
 			return
 		}
 	default:
