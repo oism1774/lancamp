@@ -81,3 +81,40 @@ func TestShaderFiles(t *testing.T) {
 		t.Error("the person's own settings are gone")
 	}
 }
+
+func TestShareScreen(t *testing.T) {
+	dir, root := t.TempDir(), t.TempDir()
+	file := filepath.Join(root, "options.txt")
+	old := "fullscreen:true\nexclusiveFullscreen:true\nfov:0.5\n"
+	os.WriteFile(file, []byte("exclusiveFullscreen:false\n"), 0o644)
+	shareScreen(dir, root) // первый запуск: Sodium ещё поменяет по-своему
+	os.MkdirAll(filepath.Join(root, "config"), 0o755)
+	os.WriteFile(filepath.Join(root, "config", "sodium-fingerprint.json"), nil, 0o644)
+	os.WriteFile(file, []byte(old), 0o644)
+	if err := shareScreen(dir, root); err != nil || read(t, file) != "fullscreen:true\nexclusiveFullscreen:false\nfov:0.5\n" {
+		t.Error(err, read(t, file))
+	}
+	os.WriteFile(file, []byte(old), 0o644) // человек вернул сам
+	if shareScreen(dir, root); read(t, file) != old {
+		t.Error("changed it again")
+	}
+}
+
+func TestFreeSounds(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "config", "sound_physics_remastered", "sound_rates.properties")
+	freeSounds(root)
+	if _, err := os.Stat(file); err == nil {
+		t.Error("no such mod, but the file is there")
+	}
+	os.MkdirAll(filepath.Join(root, "mods"), 0o755)
+	os.WriteFile(filepath.Join(root, "mods", "sound-physics-remastered-fabric-26.4.1-1.5.1.jar"), nil, 0o644)
+	if err := freeSounds(root); err != nil || !strings.Contains(read(t, file), `minecraft\:item.elytra.flying=0`+"\n") {
+		t.Error(err)
+	}
+	os.WriteFile(file, []byte(`minecraft\:item.elytra.flying=-1`+"\r\n"+`minecraft\:entity.minecart.inside=5`+"\n"+`minecraft\:item.axe.strip=-1`+"\n"), 0o644)
+	freeSounds(root)
+	if got := read(t, file); !strings.Contains(got, "flying=0\r\n") || !strings.Contains(got, "inside=5\n") || !strings.Contains(got, "strip=-1\n") {
+		t.Error(got)
+	}
+}

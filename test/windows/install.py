@@ -193,7 +193,16 @@ def main(p):
     print("5. Программа обновляет себя сама", flush=True)
     (C / "LANCamp.exe").write_bytes(a); st = json.loads((C / "state.json").read_text()); st["appETag"] = ""; (C / "state.json").write_text(json.dumps(st))
     start(C / "LANCamp.exe"); wait("обновилась", lambda: md5((C / "LANCamp.exe").read_bytes()) == md5(b)); wait("и снова открылась", lambda: running() == [exe(C)])
-    g = Page(p, "#gate section[data-screen=signin]:not([hidden])"); g.shot("7-updated"); g.close(); closed()
+    g = Page(p, "#gate section[data-screen=signin]:not([hidden])"); g.shot("7-updated")
+
+    print("   прячется к часам и возвращается", flush=True)
+    main_, tray = user32.FindWindowW(None, "LANCamp"), user32.FindWindowW("LANCampTray", None)
+    ok(tray and user32.IsWindowVisible(main_), "окно на экране")
+    hide = lambda: user32.SendMessageW(wintypes.HWND(tray), 0x8003, 0, 0)
+    ok(hide() == 1 and not user32.IsWindowVisible(main_), "спряталось, значок есть"); g.shot("9-tray")
+    user32.PostMessageW(wintypes.HWND(tray), 0x8001, 1, wintypes.LPARAM(0x202)); wait("щелчок по значку вернул окно", lambda: user32.IsWindowVisible(main_), 10)
+    hide(); start(C / "LANCamp.exe"); wait("второй запуск вернул то же окно", lambda: user32.IsWindowVisible(main_), 20); time.sleep(2)
+    ok(running() == [exe(C)], "LANCamp по-прежнему один"); g.shot("9-back"); g.close(); closed()
 
     print("6. Удаление", flush=True)
     start(C / "LANCamp.exe", "--uninstall")

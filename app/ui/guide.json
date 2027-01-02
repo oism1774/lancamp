@@ -1,0 +1,1234 @@
+{
+ "sodium": {
+  "ru": {
+   "what": "Переписывает то, как игра рисует мир. Даёт больше всего кадров из всех модов, поэтому включён у всех с самого начала.",
+   "does": [
+    "Больше кадров в секунду",
+    "Меньше коротких подвисаний",
+    "Вид игры не меняется"
+   ],
+   "note": "Настройки графики в игре станут выглядеть иначе, так и должно быть."
+  },
+  "en": {
+   "what": "The main speed mod: it draws the world in a different way, and the game runs much smoother.",
+   "does": [
+    "More frames per second",
+    "Fewer short freezes",
+    "The game looks the same"
+   ],
+   "note": "The video settings in the game look different with it. That is normal."
+  }
+ },
+ "ferrite-core": {
+  "ru": {
+   "what": "Убирает из памяти лишние копии одних и тех же данных. Игра занимает меньше места, и на компьютере с 8 ГБ это заметно.",
+   "does": [
+    "Легче компьютерам, где памяти мало",
+    "Работает сам, настраивать нечего"
+   ]
+  },
+  "en": {
+   "what": "The game takes less memory.",
+   "does": [
+    "Helps computers with little memory",
+    "Works by itself, nothing to set up"
+   ]
+  }
+ },
+ "immediatelyfast": {
+  "ru": {
+   "what": "Sodium ускоряет сам мир, а этот мод - всё остальное: мобов, частицы, таблички, карты в руках, интерфейс. Вместе они работают лучше, чем порознь.",
+   "does": [
+    "Больше кадров там, где много мобов и табличек",
+    "Работает сам, настраивать нечего"
+   ]
+  },
+  "en": {
+   "what": "Speeds up the small things: creatures, particles, text, maps in hands and the interface.",
+   "does": [
+    "More frames where there are many creatures and signs",
+    "Works by itself, nothing to set up"
+   ]
+  }
+ },
+ "entityculling": {
+  "ru": {
+   "what": "Обычно игра рисует мобов и сундуки, даже если они за стеной. Этот мод проверяет, что ты правда видишь, и остальное пропускает.",
+   "does": [
+    "Больше кадров на фермах и больших базах",
+    "На самих мобов и фермы не влияет"
+   ]
+  },
+  "en": {
+   "what": "Doesn't draw creatures and chests that are hidden behind a wall.",
+   "does": [
+    "More frames near farms and big bases",
+    "Doesn't change creatures or farms"
+   ]
+  }
+ },
+ "dynamic-fps": {
+  "ru": {
+   "what": "Пока игра свёрнута или ты смотришь в другое окно, она почти не нагружает компьютер. Полезно на ноутбуке: меньше шумит и дольше живёт батарея.",
+   "does": [
+    "Меньше шума и нагрева, пока игра свёрнута",
+    "Вернулся в окно - игра сразу идёт как обычно"
+   ]
+  },
+  "en": {
+   "what": "When you minimize the game or step away, it stops loading the computer.",
+   "does": [
+    "Less noise and heat while the game is minimized",
+    "Come back to the window and it runs as usual"
+   ]
+  }
+ },
+ "iris": {
+  "ru": {
+   "what": "Без него шейдеры в игре не запустятся. Сам по себе ничего не меняет, поэтому отдельного переключателя нет: включил шейдер - включился и он.",
+   "does": [
+    "Включается вместе с любым шейдером",
+    "Отдельно включать не нужно"
+   ],
+   "keys": [
+    [
+     "K",
+     "включить и выключить шейдеры"
+    ],
+    [
+     "I",
+     "список шейдеров и их настройки"
+    ]
+   ]
+  },
+  "en": {
+   "what": "Shows shaders. Changes nothing by itself.",
+   "does": [
+    "Turns on together with any shader",
+    "No need to turn it on separately"
+   ],
+   "keys": [
+    [
+     "K",
+     "turn shaders on and off"
+    ],
+    [
+     "I",
+     "list of shaders and their settings"
+    ]
+   ]
+  }
+ },
+ "lambdynamiclights": {
+  "ru": {
+   "what": "Держишь факел, фонарь или ведро лавы - вокруг становится светло. Удобно в пещерах и ночью: видно, куда идёшь, и факелы тратятся реже.",
+   "does": [
+    "В пещере видно дорогу, пока держишь факел или фонарь",
+    "Светятся и брошенные предметы, и горящие мобы",
+    "Свет видно и от факелов друзей"
+   ],
+   "note": "Это только картинка: мобы в таком свете всё равно появляются. Обычный факел под водой не светит."
+  },
+  "en": {
+   "what": "A torch gives light right in your hand, no need to place it.",
+   "does": [
+    "You see the way in a cave while you hold a torch or a lantern",
+    "Dropped items and burning creatures glow too",
+    "You see the light of your friends' torches"
+   ],
+   "note": "It is only a picture: creatures still spawn in this light. An ordinary torch doesn't glow under water."
+  }
+ },
+ "visuality": {
+  "ru": {
+   "what": "Добавляет частицы там, где в обычной игре пусто. Мир не меняется, просто выглядит живее: вода брызгает, слизни капают, удары видно.",
+   "does": [
+    "Аметист поблёскивает",
+    "От ударов по мобам летят кусочки, за слизнями - капли слизи",
+    "Дождь разбивается на брызги"
+   ]
+  },
+  "en": {
+   "what": "Adds many little particles, so the world looks more alive.",
+   "does": [
+    "Amethyst sparkles",
+    "Bits fly off creatures when you hit them, slimes drip slime",
+    "Rain breaks into drops"
+   ]
+  }
+ },
+ "particle-effects": {
+  "ru": {
+   "what": "В обычной игре все зелья дают одинаковые пузырьки разного цвета. Здесь у каждого свой рисунок, и в бою сразу понятно, что на ком действует.",
+   "does": [
+    "По частицам видно, какой эффект на тебе или на враге"
+   ]
+  },
+  "en": {
+   "what": "Every potion has its own particles instead of the same coloured bubbles.",
+   "does": [
+    "You can tell which effect is on you or on an enemy"
+   ]
+  }
+ },
+ "fallingleaves": {
+  "ru": {
+   "what": "Под деревьями кружатся и падают листья, в цвет самой кроны. Особенно красиво в вишнёвой роще и осеннем лесу.",
+   "does": [
+    "В лесу становится уютнее",
+    "Ничего не засоряет: листья исчезают сами"
+   ],
+   "note": "С елей и деревьев джунглей листья почти не падают, так задумано."
+  },
+  "en": {
+   "what": "Leaves slowly fall from trees, in the colour of the tree.",
+   "does": [
+    "Forests feel cosier",
+    "No mess: the leaves disappear by themselves"
+   ],
+   "note": "Spruce and jungle trees drop almost no leaves. It is made that way."
+  }
+ },
+ "subtle-effects": {
+  "ru": {
+   "what": "Много мелочей, которые замечаешь не сразу: искры, пыль, пар, храп, стук сердца. Если выбирать один мод для атмосферы, то этот.",
+   "does": [
+    "От костров и факелов летят искры",
+    "При беге поднимается пыль",
+    "Спящие игроки и жители храпят",
+    "Когда мало здоровья, слышно сердце, а когда голоден, урчит живот"
+   ]
+  },
+  "en": {
+   "what": "Hundreds of little details: sparks, dust, steam and sounds.",
+   "does": [
+    "Sparks fly from campfires and torches",
+    "Running raises dust",
+    "Sleeping players and villagers snore",
+    "You hear your heart when health is low and your stomach when you are hungry"
+   ]
+  }
+ },
+ "continuity": {
+  "ru": {
+   "what": "В обычной игре у каждого блока стекла видна рамка, и окно похоже на решётку. Здесь рамка остаётся только по краю всего окна.",
+   "does": [
+    "Окна и аквариумы без полосок",
+    "Книжные полки и песчаник тоже соединяются"
+   ],
+   "note": "Полоски остались? В игре: Настройки → Наборы ресурсов → включи Default Connected Textures."
+  },
+  "en": {
+   "what": "Glass blocks next to each other become one big window without frames.",
+   "does": [
+    "Windows and aquariums without lines",
+    "Bookshelves and sandstone connect too"
+   ],
+   "note": "Still see the lines? In the game: Options → Resource Packs → turn on Default Connected Textures."
+  }
+ },
+ "distanthorizons": {
+  "ru": {
+   "what": "Обычно мир обрывается туманом через 10-15 чанков. С этим модом видно горы, побережье и базу друзей на горизонте. Дальние места рисуются упрощённо, поэтому это возможно без суперкомпьютера.",
+   "does": [
+    "Вдали мир рисуется проще, поэтому игра не захлёбывается",
+    "Постройки друзей тоже видно издалека"
+   ],
+   "note": "Нужен сильный компьютер и место на диске. На сервере далёкие места появляются, когда ты там уже побывал. Не со всеми шейдерами дружит, из наших поддержку обещает Mellow."
+  },
+  "en": {
+   "what": "You see mountains and buildings hundreds of blocks away, not only what is near.",
+   "does": [
+    "Far land is drawn in a simpler way, so the game copes",
+    "Your friends' buildings are seen from afar too"
+   ],
+   "note": "Needs a strong computer and disk space. On a server, far places appear once you have been there. Doesn't work with every shader; of ours, Mellow promises support."
+  }
+ },
+ "3dskinlayers": {
+  "ru": {
+   "what": "У скина есть второй слой: волосы, капюшон, куртка, очки. В обычной игре он плоский, как наклейка, а тут выступает по-настоящему.",
+   "does": [
+    "Видно у всех игроков рядом с тобой",
+    "Работает и на головах игроков, поставленных как блок"
+   ],
+   "note": "Дальше 12 блоков скины снова плоские, чтобы игра не тормозила."
+  },
+  "en": {
+   "what": "Hair, hoods, jackets and glasses on a skin become 3D.",
+   "does": [
+    "You see it on every player near you",
+    "Works on player heads too"
+   ],
+   "note": "Skins are flat again beyond 12 blocks to keep the game fast."
+  }
+ },
+ "first-person-model": {
+  "ru": {
+   "what": "В обычной игре от первого лица видно только руку. Здесь - всё тело: смотришь вниз и видишь ноги, броню и то, как двигаешься.",
+   "does": [
+    "Вид от первого лица выглядит естественнее",
+    "Видно свои движения: бег, лестницу, лодку"
+   ],
+   "keys": [
+    [
+     "F6",
+     "включить и выключить прямо в игре"
+    ]
+   ]
+  },
+  "en": {
+   "what": "Look down and you see your body, legs and armour.",
+   "does": [
+    "First person looks more natural",
+    "You see your own movements: running, climbing, rowing"
+   ],
+   "keys": [
+    [
+     "F6",
+     "turn on and off right in the game"
+    ]
+   ]
+  }
+ },
+ "not-enough-animations": {
+  "ru": {
+   "what": "В обычной игре другие игроки едят, гребут и смотрят карту, почти не шевелясь. Мод добавляет им нормальные движения, и понятно, кто чем занят.",
+   "does": [
+    "Друг с картой в руках правда держит карту",
+    "Еда, питьё, лодка и щит показаны как надо"
+   ],
+   "note": "Себя так увидишь в виде со стороны, клавиша F5."
+  },
+  "en": {
+   "what": "You see what other players do: eat, row, read a map.",
+   "does": [
+    "A friend with a map really holds it",
+    "Eating, drinking, boats and shields look right"
+   ],
+   "note": "To see yourself this way, press F5."
+  }
+ },
+ "smooth-swapping": {
+  "ru": {
+   "what": "Перекладываешь вещь - она летит в новую ячейку, а не исчезает и появляется. Проще уследить, что куда делось, особенно при сортировке.",
+   "does": [
+    "Сразу видно, куда ушла вещь",
+    "Особенно красиво вместе с порядком в сундуках"
+   ]
+  },
+  "en": {
+   "what": "In your inventory and chests, items glide instead of jumping.",
+   "does": [
+    "You see where an item went",
+    "Looks best together with chest sorting"
+   ]
+  }
+ },
+ "sound-physics-remastered": {
+  "ru": {
+   "what": "Считает, как звук отражается от стен и проходит сквозь них. В пещере слышно эхо, а зомби за стеной звучит глухо, и по слуху понятно, далеко ли он.",
+   "does": [
+    "В пещере и большом зале есть эхо",
+    "Моба за стеной слышно тише и глуше",
+    "Проще понять, откуда звук"
+   ],
+   "note": "В наушниках разница сильнее всего."
+  },
+  "en": {
+   "what": "Sound behaves like in real life: echo in a cave, muffled behind a wall.",
+   "does": [
+    "Caves and big halls have echo",
+    "A creature behind a wall sounds quieter and duller",
+    "Easier to tell where a sound comes from"
+   ],
+   "note": "The difference is strongest in headphones."
+  }
+ },
+ "ambientsounds": {
+  "ru": {
+   "what": "Добавляет фон, которого в игре нет: птицы днём, сверчки ночью, ветер в горах, прибой у моря. Звуки зависят от места и времени суток.",
+   "does": [
+    "Лес, горы, море и пещеры звучат по-разному",
+    "Днём и ночью тоже"
+   ],
+   "note": "Громковато? В игре набери в чат /cmdclientconfig, там настройки мода."
+  },
+  "en": {
+   "what": "Every place has its own sounds of nature.",
+   "does": [
+    "Forests, mountains, sea and caves sound different",
+    "So do day and night"
+   ],
+   "note": "Too loud? Type /cmdclientconfig in the game chat to open the settings."
+  }
+ },
+ "presence-footsteps": {
+  "ru": {
+   "what": "В обычной игре звуков шагов всего несколько. Здесь свой звук почти у каждого материала, а бег и ходьба отличаются.",
+   "does": [
+    "Дерево скрипит, камень глухой, трава шуршит",
+    "Слышно и шаги других игроков"
+   ]
+  },
+  "en": {
+   "what": "Steps sound like what you walk on.",
+   "does": [
+    "Wood creaks, stone is dull, grass rustles",
+    "You hear other players' steps too"
+   ]
+  }
+ },
+ "mouse-tweaks": {
+  "ru": {
+   "what": "Избавляет от сотни щелчков при разборе сундуков: зажал кнопку, провёл по вещам, и они переложились. К этому быстро привыкаешь.",
+   "does": [
+    "Работает в инвентаре, сундуках и на верстаке"
+   ],
+   "keys": [
+    [
+     "Shift + левая кнопка и вести",
+     "перекинуть всё, по чему провёл"
+    ],
+    [
+     "Правая кнопка и вести",
+     "разложить по одной штуке"
+    ],
+    [
+     "Колёсико на вещи",
+     "переложить по одной в сундук или обратно"
+    ]
+   ]
+  },
+  "en": {
+   "what": "Move items by dragging the mouse instead of clicking a hundred times.",
+   "does": [
+    "Works in the inventory, chests and the crafting table"
+   ],
+   "keys": [
+    [
+     "Shift + left button and drag",
+     "move everything you pass over"
+    ],
+    [
+     "Right button and drag",
+     "place one at a time"
+    ],
+    [
+     "Wheel over an item",
+     "move one at a time to the chest or back"
+    ]
+   ]
+  }
+ },
+ "appleskin": {
+  "ru": {
+   "what": "В игре у еды есть сытость, которую она скрывает. Мод показывает её до того, как ты съел, так что стейк не пропадёт зря.",
+   "does": [
+    "Наведи мышку на еду - видно её сытость",
+    "Держишь еду - полоска голода показывает, сколько прибавится"
+   ]
+  },
+  "en": {
+   "what": "Shows how much hunger a food takes away before you eat it.",
+   "does": [
+    "Point at food to see how filling it is",
+    "Hold food and the hunger bar shows what you will get"
+   ]
+  }
+ },
+ "clientsort": {
+  "ru": {
+   "what": "Одна кнопка собирает одинаковые вещи вместе и раскладывает всё по порядку. Работает в инвентаре, сундуках, бочках и шалкерах.",
+   "does": [
+    "Кнопка сортировки есть прямо в окне сундука",
+    "Порядок можно выбрать: по количеству или по алфавиту"
+   ],
+   "keys": [
+    [
+     "Средняя кнопка мыши",
+     "разложить то, на что наведена мышка"
+    ],
+    [
+     "Shift + средняя кнопка",
+     "сначала то, чего больше"
+    ],
+    [
+     "Ctrl + средняя кнопка",
+     "по алфавиту"
+    ]
+   ]
+  },
+  "en": {
+   "what": "Puts a chest or your inventory in order.",
+   "does": [
+    "There is a sort button right in the chest window",
+    "Same items are put together"
+   ],
+   "keys": [
+    [
+     "Middle mouse button",
+     "sort what the mouse points at"
+    ],
+    [
+     "Shift + middle button",
+     "the largest amounts first"
+    ],
+    [
+     "Ctrl + middle button",
+     "by alphabet"
+    ]
+   ]
+  }
+ },
+ "shulkerboxtooltip": {
+  "ru": {
+   "what": "Наводишь мышку на шалкер и видишь, что внутри, не ставя его на землю. Спасает, когда их десять и все одного цвета.",
+   "does": [
+    "Окошко с содержимым - того же цвета, что и шалкер"
+   ],
+   "keys": [
+    [
+     "Shift, мышка на шалкере",
+     "что внутри, коротко"
+    ],
+    [
+     "Alt + Shift",
+     "всё содержимое по ячейкам"
+    ]
+   ]
+  },
+  "en": {
+   "what": "See what is in a shulker box without placing it.",
+   "does": [
+    "The preview has the colour of the box"
+   ],
+   "keys": [
+    [
+     "Shift, mouse on the box",
+     "what is inside, in short"
+    ],
+    [
+     "Alt + Shift",
+     "everything, slot by slot"
+    ]
+   ]
+  }
+ },
+ "jade": {
+  "ru": {
+   "what": "Сверху экрана подписано, на что ты смотришь. Помогает новичкам узнавать блоки, а остальным - видеть здоровье моба и какой инструмент нужен.",
+   "does": [
+    "Название блока или моба",
+    "Видно, например, здоровье моба и выросла ли грядка"
+   ],
+   "keys": [
+    [
+     "Цифра 1 справа на клавиатуре",
+     "спрятать и вернуть подсказку"
+    ],
+    [
+     "Цифра 0 справа на клавиатуре",
+     "настройки"
+    ],
+    [
+     "Shift",
+     "подробнее"
+    ]
+   ]
+  },
+  "en": {
+   "what": "A hint at the top of the screen tells which block or creature you look at.",
+   "does": [
+    "The name of the block or creature",
+    "For example, a creature's health and whether a crop has grown"
+   ],
+   "keys": [
+    [
+     "Numpad 1",
+     "hide the hint or bring it back"
+    ],
+    [
+     "Numpad 0",
+     "settings"
+    ],
+    [
+     "Shift",
+     "more details"
+    ]
+   ]
+  }
+ },
+ "zoomify": {
+  "ru": {
+   "what": "Зажимаешь клавишу, и картинка приближается, как в подзорной трубе, только сама труба не нужна. Колёсиком можно приблизить ещё сильнее.",
+   "does": [
+    "Удобно искать деревни и смотреть вдаль"
+   ],
+   "keys": [
+    [
+     "Держать C",
+     "приблизить"
+    ],
+    [
+     "Колёсико, пока держишь C",
+     "ближе или дальше"
+    ]
+   ],
+   "note": "F6 тоже приближает. Если включено «Видно своё тело», эта клавиша у них общая."
+  },
+  "en": {
+   "what": "Brings what you look at closer, like binoculars.",
+   "does": [
+    "Good for finding villages and looking far"
+   ],
+   "keys": [
+    [
+     "Hold C",
+     "zoom in"
+    ],
+    [
+     "Wheel while holding C",
+     "closer or farther"
+    ]
+   ],
+   "note": "F6 zooms too. It is shared with “See your own body” if that one is on."
+  }
+ },
+ "jei": {
+  "ru": {
+   "what": "Рядом с инвентарём появляется список всех вещей игры. Нажал на вещь и видишь рецепт, а на верстаке он раскладывается одной кнопкой.",
+   "does": [
+    "Не нужно искать рецепты в интернете",
+    "Есть поиск по названию"
+   ],
+   "keys": [
+    [
+     "R, мышка на вещи",
+     "как сделать"
+    ],
+    [
+     "U, мышка на вещи",
+     "для чего нужна"
+    ],
+    [
+     "Ctrl + F",
+     "поиск"
+    ],
+    [
+     "Ctrl + O",
+     "спрятать и вернуть список"
+    ]
+   ],
+   "note": "Клавиши работают при открытом инвентаре."
+  },
+  "en": {
+   "what": "A list of all items next to your inventory: how to make them and what they are for.",
+   "does": [
+    "No need to look up recipes on the internet",
+    "Search by name"
+   ],
+   "keys": [
+    [
+     "R, mouse on an item",
+     "how to make it"
+    ],
+    [
+     "U, mouse on an item",
+     "what it is used for"
+    ],
+    [
+     "Ctrl + F",
+     "search"
+    ],
+    [
+     "Ctrl + O",
+     "hide the list or bring it back"
+    ]
+   ],
+   "note": "The keys work while the inventory is open."
+  }
+ },
+ "chat-heads": {
+  "ru": {
+   "what": "В чате рядом с ником видно лицо со скина. Когда пишут сразу несколько человек, не путаешься, кто что сказал.",
+   "does": [
+    "Сразу понятно, кто говорит",
+    "Лицо берётся со скина"
+   ]
+  },
+  "en": {
+   "what": "The face of the author is next to every chat message.",
+   "does": [
+    "You see at once who is talking",
+    "The face comes from the skin"
+   ]
+  }
+ },
+ "status-effect-bars": {
+  "ru": {
+   "what": "Под значком зелья бежит полоска времени. Видно, когда кончится огнестойкость, и не нужно лезть в инвентарь посреди лавы.",
+   "does": [
+    "Не нужно открывать инвентарь посреди боя"
+   ]
+  },
+  "en": {
+   "what": "A bar at the effect's icon shows how much time is left.",
+   "does": [
+    "No need to open the inventory in a fight"
+   ]
+  }
+ },
+ "litematica": {
+  "ru": {
+   "what": "Берёшь чертёж постройки, ставишь его в мир, и он стоит прозрачным. Остаётся положить блоки на свои места, а ошибки мод подсветит.",
+   "does": [
+    "Можно сохранить свою постройку и повторить в другом месте",
+    "Можно взять чужой чертёж из интернета",
+    "Сам ничего не строит: блоки ставишь ты"
+   ],
+   "keys": [
+    [
+     "M",
+     "главное меню мода"
+    ],
+    [
+     "M + G",
+     "спрятать и вернуть чертёж"
+    ],
+    [
+     "M + C",
+     "настройки"
+    ]
+   ],
+   "note": "Вместе с шейдерами чертёж рисуется неправильно, на время стройки выключи их. M открывает и большую карту: если мешает, смени клавишу карты в настройках управления."
+  },
+  "en": {
+   "what": "Shows a ghost of a building right in the world, and you build over it.",
+   "does": [
+    "Save your own building and repeat it elsewhere",
+    "Take someone's plan from the internet",
+    "It doesn't build for you: you place the blocks"
+   ],
+   "keys": [
+    [
+     "M",
+     "the mod's main menu"
+    ],
+    [
+     "M + G",
+     "hide the plan or bring it back"
+    ],
+    [
+     "M + C",
+     "settings"
+    ]
+   ],
+   "note": "The plan is drawn wrong with shaders, so turn them off while you build. M opens the big map too: if that gets in the way, change the map's key in the controls."
+  }
+ },
+ "flashback": {
+  "ru": {
+   "what": "Записывает не видео, а саму игру. Потом по этой записи летаешь камерой где угодно и снимаешь красивый ролик, даже если во время игры об этом не думал.",
+   "does": [
+    "Снимай со стороны, с воздуха, глазами другого игрока",
+    "Из записи получается видео"
+   ],
+   "keys": [
+    [
+     "Esc",
+     "в меню игры есть кнопки записи"
+    ]
+   ],
+   "note": "Длинные записи занимают много места на диске."
+  },
+  "en": {
+   "what": "Records the whole game, and then you fly through the recording with a camera.",
+   "does": [
+    "Film from the side, from above, through another player's eyes",
+    "Turn the recording into a video"
+   ],
+   "keys": [
+    [
+     "Esc",
+     "the recording buttons are in the game menu"
+    ]
+   ],
+   "note": "Long recordings take a lot of disk space."
+  }
+ },
+ "xaeros-minimap": {
+  "ru": {
+   "what": "Карта в углу экрана в стиле самого Minecraft. Нагружает меньше других, умеет метки и показывает, кто рядом. Если не знаешь, какую взять, бери эту.",
+   "does": [
+    "Видно игроков и мобов рядом",
+    "Можно ставить метки: дом, шахта, деревня",
+    "Бывает круглой и квадратной"
+   ],
+   "keys": [
+    [
+     "B",
+     "поставить метку"
+    ],
+    [
+     "U",
+     "все метки"
+    ],
+    [
+     "Z",
+     "увеличить на время"
+    ],
+    [
+     "Y",
+     "настройки"
+    ]
+   ],
+   "note": "Большая карта на весь экран - это отдельный мод, он ниже в списке."
+  },
+  "en": {
+   "what": "A small map in the corner, in the style of Minecraft. The lightest of the three.",
+   "does": [
+    "Shows players and creatures nearby",
+    "Put marks: home, mine, village",
+    "Can be round or square"
+   ],
+   "keys": [
+    [
+     "B",
+     "add a mark"
+    ],
+    [
+     "U",
+     "all marks"
+    ],
+    [
+     "Z",
+     "make it bigger for a moment"
+    ],
+    [
+     "Y",
+     "settings"
+    ]
+   ],
+   "note": "The full-screen map is a separate mod, lower in the list."
+  }
+ },
+ "journeymap": {
+  "ru": {
+   "what": "Самая подробная из трёх: видно рельеф, лес и воду почти как со спутника. Большая карта на весь экран уже внутри, отдельный мод для неё не нужен.",
+   "does": [
+    "На большой карте видно всё, где ты был",
+    "Можно ставить метки: дом, шахта, деревня",
+    "Мобы и игроки показаны значками"
+   ],
+   "keys": [
+    [
+     "J",
+     "большая карта"
+    ],
+    [
+     "B",
+     "поставить метку"
+    ],
+    [
+     "M",
+     "спрятать и вернуть миникарту"
+    ],
+    [
+     "= и -",
+     "ближе и дальше"
+    ]
+   ],
+   "note": "Своя большая карта уже есть, так что «Большую карту» Xaero можно не включать: у них общая клавиша M."
+  },
+  "en": {
+   "what": "A detailed map: a small one in the corner and a big one on the full screen.",
+   "does": [
+    "The big map shows everywhere you have been",
+    "Put marks: home, mine, village",
+    "Creatures and players are shown as icons"
+   ],
+   "keys": [
+    [
+     "J",
+     "big map"
+    ],
+    [
+     "B",
+     "add a mark"
+    ],
+    [
+     "M",
+     "hide the minimap or bring it back"
+    ],
+    [
+     "= and -",
+     "closer and farther"
+    ]
+   ],
+   "note": "It already has a big map, so you don't need Xaero's “Big map”: they share the key M."
+  }
+ },
+ "voxelmap-updated": {
+  "ru": {
+   "what": "Круглая карта с компасом по краю, в духе старых карт для Minecraft. Большая карта уже внутри, а место твоей смерти отмечается само, чтобы ты нашёл вещи.",
+   "does": [
+    "Есть и большая карта на весь экран",
+    "Можно ставить метки: дом, шахта, деревня",
+    "Место, где ты погиб, отмечается само"
+   ],
+   "keys": [
+    [
+     "M",
+     "большая карта"
+    ],
+    [
+     "N",
+     "поставить метку"
+    ],
+    [
+     "U",
+     "все метки"
+    ],
+    [
+     "Z",
+     "ближе и дальше"
+    ],
+    [
+     "H",
+     "спрятать и вернуть миникарту"
+    ]
+   ],
+   "note": "Своя большая карта уже есть, так что «Большую карту» Xaero можно не включать: у них общая клавиша M."
+  },
+  "en": {
+   "what": "A simple round map with nothing extra.",
+   "does": [
+    "Has a big full-screen map too",
+    "Put marks: home, mine, village",
+    "The place where you died is marked by itself"
+   ],
+   "keys": [
+    [
+     "M",
+     "big map"
+    ],
+    [
+     "N",
+     "add a mark"
+    ],
+    [
+     "U",
+     "all marks"
+    ],
+    [
+     "Z",
+     "closer and farther"
+    ],
+    [
+     "H",
+     "hide the minimap or bring it back"
+    ]
+   ],
+   "note": "It already has a big map, so you don't need Xaero's “Big map”: they share the key M."
+  }
+ },
+ "xaeros-world-map": {
+  "ru": {
+   "what": "Карта на весь экран, которая сама зарисовывает всё, где ты был. Легко найти дорогу домой или место, куда ещё никто не ходил.",
+   "does": [
+    "Рисуется сама, пока ты ходишь",
+    "Можно двигать и приближать",
+    "Метки с миникарты Xaero видно и тут"
+   ],
+   "keys": [
+    [
+     "M",
+     "открыть и закрыть"
+    ],
+    [
+     "Колёсико",
+     "ближе и дальше"
+    ]
+   ],
+   "note": "Лучше всего с миникартой Xaero. У JourneyMap и VoxelMap есть свои большие карты."
+  },
+  "en": {
+   "what": "A full-screen map of everywhere you have been.",
+   "does": [
+    "Draws itself while you walk",
+    "Move it and zoom in",
+    "Marks from Xaero's minimap are here too"
+   ],
+   "keys": [
+    [
+     "M",
+     "open and close"
+    ],
+    [
+     "Wheel",
+     "closer and farther"
+    ]
+   ],
+   "note": "Best with Xaero's minimap. JourneyMap and VoxelMap have big maps of their own."
+  }
+ },
+ "mellow": {
+  "ru": {
+   "what": "Мягкая картинка, будто нарисованная красками: спокойные цвета, лёгкий туман, ничего не слепит. Сделан так, чтобы шёл и на обычном ноутбуке.",
+   "does": [
+    "Спокойные цвета и туман",
+    "Облака на выбор",
+    "Хорошо подходит, чтобы играть часами"
+   ],
+   "keys": [
+    [
+     "K",
+     "включить и выключить шейдеры"
+    ],
+    [
+     "I",
+     "список шейдеров и их настройки"
+    ]
+   ]
+  },
+  "en": {
+   "what": "A soft picture, as if painted. Easy on the eyes and on the computer.",
+   "does": [
+    "Calm colours and fog",
+    "Several kinds of clouds",
+    "Good for playing for hours"
+   ],
+   "keys": [
+    [
+     "K",
+     "turn shaders on and off"
+    ],
+    [
+     "I",
+     "list of shaders and their settings"
+    ]
+   ]
+  }
+ },
+ "makeup-ultra-fast-shaders": {
+  "ru": {
+   "what": "Сделан ради скорости: тени, отражения и мягкий свет почти не съедают кадры. Хорош, если хочется красоты, а видеокарта слабая.",
+   "does": [
+    "Тени, отражения в воде, мягкий свет",
+    "Любой эффект можно выключить, если тормозит"
+   ],
+   "keys": [
+    [
+     "K",
+     "включить и выключить шейдеры"
+    ],
+    [
+     "I",
+     "список шейдеров и их настройки"
+    ]
+   ]
+  },
+  "en": {
+   "what": "Made to be beautiful and still fast.",
+   "does": [
+    "Shadows, reflections in water, soft light",
+    "Turn off any effect if the game is slow"
+   ],
+   "keys": [
+    [
+     "K",
+     "turn shaders on and off"
+    ],
+    [
+     "I",
+     "list of shaders and their settings"
+    ]
+   ]
+  }
+ },
+ "bsl-shaders": {
+  "ru": {
+   "what": "Тёплый свет, лучи солнца сквозь листву и живая вода. Один из самых известных шейдеров: картинка яркая, но глаза не устают.",
+   "does": [
+    "Лучи солнца, живые тени, красивая вода",
+    "Насыщенные закаты"
+   ],
+   "keys": [
+    [
+     "K",
+     "включить и выключить шейдеры"
+    ],
+    [
+     "I",
+     "список шейдеров и их настройки"
+    ]
+   ],
+   "note": "Нужна обычная игровая видеокарта."
+  },
+  "en": {
+   "what": "Bright and warm, one of the best-known shaders.",
+   "does": [
+    "Sun rays, live shadows, beautiful water",
+    "Rich sunsets"
+   ],
+   "keys": [
+    [
+     "K",
+     "turn shaders on and off"
+    ],
+    [
+     "I",
+     "list of shaders and their settings"
+    ]
+   ],
+   "note": "Needs an ordinary gaming video card."
+  }
+ },
+ "sildurs-vibrant-shaders": {
+  "ru": {
+   "what": "Сочные цвета, яркое солнце и заметные лучи света. Картинка праздничнее, чем у BSL.",
+   "does": [
+    "Лучи света и отражения",
+    "Мир выглядит праздничнее"
+   ],
+   "keys": [
+    [
+     "K",
+     "включить и выключить шейдеры"
+    ],
+    [
+     "I",
+     "список шейдеров и их настройки"
+    ]
+   ],
+   "note": "Нужна обычная игровая видеокарта."
+  },
+  "en": {
+   "what": "Rich colours and bright sun.",
+   "does": [
+    "Light rays and reflections",
+    "The world looks more festive"
+   ],
+   "keys": [
+    [
+     "K",
+     "turn shaders on and off"
+    ],
+    [
+     "I",
+     "list of shaders and their settings"
+    ]
+   ],
+   "note": "Needs an ordinary gaming video card."
+  }
+ },
+ "complementary-unbound": {
+  "ru": {
+   "what": "Самая проработанная картинка: у руды, лавы, снега и воды свои эффекты. Ближе к реальности, но всё ещё узнаётся Minecraft.",
+   "does": [
+    "Свои эффекты почти у каждого блока",
+    "Красивые вода, небо и облака",
+    "Внутри есть режимы от слабого до самого сильного"
+   ],
+   "keys": [
+    [
+     "K",
+     "включить и выключить шейдеры"
+    ],
+    [
+     "I",
+     "список шейдеров и их настройки"
+    ]
+   ],
+   "note": "Нужна сильная видеокарта. Тормозит - в настройках шейдера выбери профиль пониже."
+  },
+  "en": {
+   "what": "The most detailed one: closer to real life, but still Minecraft.",
+   "does": [
+    "Almost every block has its own effects",
+    "Beautiful water, sky and clouds",
+    "Has profiles from weak to the strongest"
+   ],
+   "keys": [
+    [
+     "K",
+     "turn shaders on and off"
+    ],
+    [
+     "I",
+     "list of shaders and their settings"
+    ]
+   ],
+   "note": "Needs a strong video card. If it is slow, choose a lower profile in the shader's settings."
+  }
+ },
+ "solas-shader": {
+  "ru": {
+   "what": "Сказочный шейдер: факел светит тёплым, душа-факел - синим, ночью видно сияние и Млечный Путь. Лучший выбор, если хочется необычного.",
+   "does": [
+    "Каждый источник света светит своим цветом",
+    "Полярное сияние, Млечный Путь, радуга",
+    "В Краю на небе чёрная дыра"
+   ],
+   "keys": [
+    [
+     "K",
+     "включить и выключить шейдеры"
+    ],
+    [
+     "I",
+     "список шейдеров и их настройки"
+    ]
+   ],
+   "note": "Нужна сильная видеокарта."
+  },
+  "en": {
+   "what": "Like a fairy tale: coloured light and an unusual sky.",
+   "does": [
+    "Every light source glows in its own colour",
+    "Aurora, Milky Way, rainbows",
+    "A black hole in the sky of the End"
+   ],
+   "keys": [
+    [
+     "K",
+     "turn shaders on and off"
+    ],
+    [
+     "I",
+     "list of shaders and their settings"
+    ]
+   ],
+   "note": "Needs a strong video card."
+  }
+ },
+ "patpat": {
+  "ru": {
+   "what": "Позволяет гладить игроков и мобов: появляется рука, и тот, кого гладишь, приминается. Пользы ноль, но оторваться трудно.",
+   "does": [
+    "Гладить можно и друзей, и животных",
+    "Друзья видят это, если мод есть и у них"
+   ],
+   "keys": [
+    [
+     "Shift + правая кнопка",
+     "погладить, рука должна быть пустой"
+    ]
+   ]
+  },
+  "en": {
+   "what": "Pet your friends and animals.",
+   "does": [
+    "Works on players and creatures",
+    "Your friends see it if they have the mod too"
+   ],
+   "keys": [
+    [
+     "Shift + right button",
+     "pet, with an empty hand"
+    ]
+   ]
+  }
+ }
+}

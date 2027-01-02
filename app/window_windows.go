@@ -50,6 +50,10 @@ func openWindow(link, dir, title string, quit <-chan struct{}) bool {
 	h := uintptr(w.Window())
 	mainWindow = h
 	paintFrame(h)
+	if title == appTitle {
+		trayReady()
+		defer trayGone()
+	}
 	// Страница зовёт lcWindow("frame"), когда загрузилась и готова рисовать заголовок.
 	w.Bind("lcWindow", func(action string) bool {
 		if action == "frame" {

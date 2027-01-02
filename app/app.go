@@ -206,15 +206,38 @@ func (a *app) play(bare bool) error {
 	a.show(view{Screen: "playing"})
 	time.AfterFunc(afterPlay, func() {
 		if leave {
-			a.close()
-		} else {
-			a.run(a.next)
+			if !tuck() {
+				a.close()
+				return
+			}
+			go a.comeBack()
 		}
+		a.run(a.next)
 	})
 	return nil
 }
 
 var afterPlay = 8 * time.Second
+
+// comeBack ждёт, пока игра закроется, и возвращает спрятанное окно.
+func (a *app) comeBack() {
+	started, quiet := time.Now(), 0
+	for quiet < 2 { // между лаунчером и игрой бывает пауза
+		select {
+		case <-a.quit:
+			return
+		case <-time.After(lookEvery):
+		}
+		if launcherRunning(a.kit) || time.Since(started) < settle {
+			quiet = 0
+		} else {
+			quiet++
+		}
+	}
+	untuck()
+}
+
+var lookEvery = 3 * time.Second
 
 // update - кнопка в настройках: проверить программу и набор, repair - скачать набор заново.
 func (a *app) update(repair bool) error {
@@ -753,7 +776,7 @@ func (a *app) get(w http.ResponseWriter, r *http.Request, action string) bool {
 		if err != nil {
 			return false
 		}
-		w.Header().Set("Content-Type", map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}[filepath.Ext(name)])
+		w.Header().Set("Content-Type", map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}[filepath.Ext(name)])
 		w.Header().Set("Cache-Control", "private, max-age=86400")
 		w.Write(data)
 	}

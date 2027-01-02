@@ -229,12 +229,84 @@ func firstOptions(root, lang string, card int) error {
 		"soundCategory_music:0.4",     // музыка не глушит голоса друзей
 		"tutorialStep:none",           // без подсказок, как ходить
 		"skipMultiplayerWarning:true", // без предупреждения о чужих серверах
+		sharedScreen,                  // полный экран без моргания
 		"onboardAccessibility:false",  // без экрана спецвозможностей при первом запуске
 	}, "\n") + "\n"
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return err
 	}
 	return os.WriteFile(file, []byte(text), 0o644)
+}
+
+// sharedScreen: по умолчанию игра на полном экране забирает монитор себе, и он гаснет
+// на секунду от каждого Alt+Tab, снимка экрана или ползунка яркости.
+const sharedScreen = "exclusiveFullscreen:false"
+
+// shareScreen один раз выключает это тем, у кого настройки уже были. Включит человек
+// обратно в игре - больше не трогаем.
+func shareScreen(dir, root string) error {
+	// Sodium при первом запуске на компьютере сам включает такой экран, поэтому ждём, пока он отработает.
+	if _, err := os.Stat(filepath.Join(root, "config", "sodium-fingerprint.json")); err != nil {
+		return nil
+	}
+	mark := filepath.Join(dir, "screen-shared")
+	if _, err := os.Stat(mark); err == nil {
+		return nil
+	}
+	file := filepath.Join(root, "options.txt")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	if strings.Contains(string(data), sharedScreen) {
+		return os.WriteFile(mark, nil, 0o644)
+	}
+	out := strings.Replace(string(data), "exclusiveFullscreen:true", sharedScreen, 1)
+	if out == string(data) {
+		return nil // игра ещё не записала эту строку, вернёмся к ней в следующий раз
+	}
+	if err := os.WriteFile(file+".tmp", []byte(out), 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(file+".tmp", file); err != nil {
+		return err
+	}
+	return os.WriteFile(mark, nil, 0o644)
+}
+
+// ownSounds - звуки, которые играют на самом игроке. Игра создаёт их без места, в начале
+// координат, и Sound Physics один раз считает, как глухо они слышны оттуда. Ветер за
+// элитрами так и остаётся неслышным весь полёт, поэтому эти звуки он не трогает.
+var ownSounds = []string{"item.elytra.flying", "entity.minecart.inside", "entity.minecart.inside.underwater", "entity.happy_ghast.riding", "entity.nautilus.riding", "entity.zombie_nautilus.riding"}
+
+func freeSounds(root string) error {
+	if jars, _ := filepath.Glob(filepath.Join(root, "mods", "sound-physics-remastered*.jar")); len(jars) == 0 {
+		return nil
+	}
+	file := filepath.Join(root, "config", "sound_physics_remastered", "sound_rates.properties")
+	data, err := os.ReadFile(file)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	out := string(data)
+	for _, s := range ownSounds {
+		key := `minecraft\:` + s + "="
+		if !strings.Contains(out, key) {
+			out += key + "0\n" // остальные мод допишет сам
+			continue
+		}
+		out = strings.ReplaceAll(strings.ReplaceAll(out, key+"-1\r\n", key+"0\r\n"), key+"-1\n", key+"0\n")
+	}
+	if out == string(data) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(file+".tmp", []byte(out), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(file+".tmp", file)
 }
 
 // gameRoot - папка игры. Выбираем её так же, как лаунчер.

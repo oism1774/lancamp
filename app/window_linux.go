@@ -9,6 +9,11 @@ import (
 	"github.com/ebitengine/purego"
 )
 
+// Значки у часов на Linux есть не везде, поэтому окно сворачиваем, а не прячем.
+var tuck, untuck = func() bool { return false }, func() {}
+
+func callBack() bool { return false }
+
 func init() { runtime.LockOSThread() } // GTK работает только в главном потоке
 
 // openWindow показывает страницу в окне GTK с движком WebKit. Библиотеки
@@ -47,6 +52,8 @@ func openWindow(link, _, _ string, quit <-chan struct{}) bool {
 		idleAdd     func(uintptr, uintptr) uint32
 		webViewNew  func() uintptr
 		loadURI     func(uintptr, string)
+		iconify     func(uintptr)
+		present     func(uintptr)
 	)
 	for name, f := range map[string]any{
 		"g_set_prgname": &setPrgname, "gtk_init_check": &initCheck, "gtk_window_new": &windowNew,
@@ -55,7 +62,7 @@ func openWindow(link, _, _ string, quit <-chan struct{}) bool {
 		"gtk_window_set_position":     &setPosition, "gtk_window_set_icon_name": &setIcon,
 		"gtk_container_add": &add, "gtk_widget_show_all": &showAll, "gtk_main": &mainLoop,
 		"gtk_main_quit": &mainQuit, "g_signal_connect_data": &connect, "g_idle_add": &idleAdd,
-		"webkit_web_view_new": &webViewNew, "webkit_web_view_load_uri": &loadURI,
+		"gtk_window_iconify": &iconify, "gtk_window_present": &present, "webkit_web_view_new": &webViewNew, "webkit_web_view_load_uri": &loadURI,
 	} {
 		purego.RegisterLibFunc(f, lib, name)
 	}
@@ -75,6 +82,11 @@ func openWindow(link, _, _ string, quit <-chan struct{}) bool {
 	connect(w, "destroy", purego.NewCallback(func(uintptr, uintptr) uintptr { mainQuit(); return 0 }), 0, 0, 0)
 	loadURI(view, link)
 	showAll(w)
+
+	fold := purego.NewCallback(func(uintptr) uintptr { iconify(w); return 0 })
+	back := purego.NewCallback(func(uintptr) uintptr { present(w); return 0 })
+	tuck = func() bool { idleAdd(fold, 0); return true }
+	untuck = func() { idleAdd(back, 0) }
 
 	stop := purego.NewCallback(func(uintptr) uintptr { mainQuit(); return 0 })
 	go func() {

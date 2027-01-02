@@ -68,6 +68,15 @@ func applySettings(kit string, s settings) error {
 	if s.Memory > 0 {
 		set["MaxMemAlloc"] = strconv.Itoa(s.Memory)
 	}
+	far := farWorld(gameRoot(kit))
+	if s.Memory == 0 && far && maxMemory() >= 9216 { // дальнему миру четырёх гигабайт мало
+		set["OverrideMemory"], set["MaxMemAlloc"] = "true", "6144"
+	}
+	old := map[string]string{"OverrideJavaArgs": "", "JvmArgs": ""}
+	readKeys(string(data), old)
+	if args, on := javaArgs(old["JvmArgs"], old["OverrideJavaArgs"] == "true", far); args != old["JvmArgs"] || on != (old["OverrideJavaArgs"] == "true") {
+		set["OverrideJavaArgs"], set["JvmArgs"] = strconv.FormatBool(on), args
+	}
 	text := setKeys(string(data), set)
 	if text == string(data) {
 		return nil
@@ -76,6 +85,61 @@ func applySettings(kit string, s settings) error {
 		return err
 	}
 	return os.Rename(file+".tmp", file)
+}
+
+// farWorld - стоит ли Distant Horizons. Ему мало памяти по умолчанию, а обычная сборка
+// мусора Java (G1) останавливает с ним игру на доли секунды.
+func farWorld(root string) bool {
+	jars, _ := filepath.Glob(filepath.Join(root, "mods", "*.jar"))
+	for _, j := range jars {
+		if strings.Contains(strings.ToLower(strings.NewReplacer("-", "", "_", "", " ", "").Replace(filepath.Base(j))), "distanthorizons") {
+			return true
+		}
+	}
+	return false
+}
+
+const calmGC = "-XX:+UseZGC" // чистит память, не останавливая игру
+
+// javaArgs добавляет или убирает calmGC. Остальное, что человек вписал сам, не трогаем,
+// а если он сам выбрал сборщик, оставляем его.
+func javaArgs(args string, on, far bool) (string, bool) {
+	var own []string
+	had := false
+	for _, a := range strings.Fields(strings.Trim(args, `"`)) {
+		if a == calmGC {
+			had = true
+			continue
+		}
+		own = append(own, a)
+	}
+	if !on {
+		own = nil // записано, но выключено
+	}
+	rest := strings.Join(own, " ")
+	switch {
+	case far && strings.Contains(rest, "GC"), !far && !had:
+		return args, on
+	case far:
+		return strings.Join(append(own, calmGC), " "), true
+	}
+	return rest, rest != ""
+}
+
+// readKeys достаёт значения из секции [General].
+func readKeys(text string, out map[string]string) {
+	section := ""
+	for _, line := range strings.Split(text, "\n") {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "[") {
+			section = t
+		}
+		if key, v, ok := strings.Cut(t, "="); ok && section == "[General]" {
+			if _, want := out[key]; want {
+				out[key] = v
+			}
+		}
+	}
 }
 
 // setKeys меняет ключи в секции [General] и не трогает остальные строки.
@@ -109,7 +173,7 @@ func setKeys(text string, set map[string]string) string {
 		return text
 	}
 	var add []string
-	for _, k := range []string{"LaunchMaximized", "MaxMemAlloc", "OverrideMemory", "OverrideWindow"} {
+	for _, k := range []string{"JvmArgs", "LaunchMaximized", "MaxMemAlloc", "OverrideJavaArgs", "OverrideMemory", "OverrideWindow"} {
 		if v, ok := left[k]; ok {
 			add = append(add, k+"="+v)
 		}

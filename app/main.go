@@ -70,7 +70,7 @@ func main() {
 	}
 	unlock, err := lockFile(filepath.Join(a.dir, "lock"))
 	if err != nil {
-		if arg == "" && focusWindow(appTitle) {
+		if arg == "" && (callBack() || focusWindow(appTitle)) {
 			return // окно уже открыто - показали его
 		}
 		fail("LANCamp is already open. Finish in that window first.")
@@ -133,6 +133,8 @@ func (a *app) launch() error {
 		_ = applySettings(a.kit, s)
 		_, card := videoCard()
 		_ = firstOptions(gameRoot(a.kit), s.Lang, card)
+		_ = shareScreen(a.dir, gameRoot(a.kit))
+		_ = freeSounds(gameRoot(a.kit))
 	}
 	exe := launcherPath(a.kit)
 	if exe == "" {

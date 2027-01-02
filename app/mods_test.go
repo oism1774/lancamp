@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -144,9 +145,39 @@ func TestModsPageNames(t *testing.T) {
 			t.Errorf("no %s in %s", want, out)
 		}
 	}
-	for _, slug := range []string{"xaeros-minimap", "journeymap", "voxelmap-updated"} {
+	for _, slug := range []string{"xaeros-minimap", "journeymap", "voxelmap-updated", "xaeros-world-map"} {
 		if _, err := uiFiles.ReadFile("ui/maps/" + slug + ".jpg"); err != nil {
 			t.Error(err)
+		}
+	}
+}
+
+// У каждого мода из начального набора есть своё описание на обоих языках.
+func TestGuide(t *testing.T) {
+	data, err := uiFiles.ReadFile("ui/guide.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var guide map[string]map[string]struct {
+		What, Note string
+		Does       []string
+		Keys       [][2]string
+	}
+	if err := json.Unmarshal(data, &guide); err != nil {
+		t.Fatal(err)
+	}
+	list, err := os.ReadFile("../link/mods.go")
+	if err != nil {
+		t.Skip("no service sources here")
+	}
+	slugs := regexp.MustCompile(`(?m)^\t\{Slug: "([^"]+)"`).FindAllStringSubmatch(string(list), -1)
+	if len(slugs) < 30 {
+		t.Fatal("the starter list moved", len(slugs))
+	}
+	for _, s := range slugs {
+		ru, en := guide[s[1]]["ru"], guide[s[1]]["en"]
+		if ru.What == "" || en.What == "" || len(ru.Does) == 0 || len(ru.Does) != len(en.Does) || len(ru.Keys) != len(en.Keys) || (ru.Note == "") != (en.Note == "") {
+			t.Error("no description:", s[1])
 		}
 	}
 }

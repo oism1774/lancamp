@@ -419,6 +419,29 @@ func TestSettings(t *testing.T) {
 	if got := read(t, file); !strings.Contains(got, "OverrideMemory=false") || strings.Contains(got, "MaxMemAlloc=4096") {
 		t.Errorf("%q", got)
 	}
+	jar := filepath.Join(gameRoot(kit), "mods", "DistantHorizons-3.1-fabric.jar")
+	os.MkdirAll(filepath.Dir(jar), 0o755)
+	os.WriteFile(jar, nil, 0o644)
+	applySettings(kit, settings{})
+	applySettings(kit, settings{}) // второй раз ничего не добавляет
+	if got := read(t, file); strings.Count(got, "JvmArgs=-XX:+UseZGC") != 1 || !strings.Contains(got, "OverrideJavaArgs=true") {
+		t.Errorf("%q", got)
+	}
+	os.Remove(jar)
+	applySettings(kit, settings{})
+	if got := read(t, file); strings.Contains(got, "ZGC") || !strings.Contains(got, "OverrideJavaArgs=false") {
+		t.Errorf("%q", got)
+	}
+	for _, c := range []struct {
+		args    string
+		on, far bool
+		want    string
+		wantOn  bool
+	}{{"-Da=1", true, true, "-Da=1 " + calmGC, true}, {"-Da=1 " + calmGC, true, false, "-Da=1", true}, {"-XX:+UseSerialGC", true, true, "-XX:+UseSerialGC", true}, {"-Da=1", false, true, calmGC, true}, {"-Da=1", false, false, "-Da=1", false}} {
+		if got, on := javaArgs(c.args, c.on, c.far); got != c.want || on != c.wantOn {
+			t.Errorf("%+v: %q %v", c, got, on)
+		}
+	}
 	if m := maxMemory(); m < 2048 || m > 16384 || m%1024 != 0 {
 		t.Error("max memory", m)
 	}
