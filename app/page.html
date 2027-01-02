@@ -239,6 +239,7 @@ select.inp { padding: 0 10px; border: 0; border-radius: 0; color: var(--paper); 
 .low .board { padding: 10px; }
 .low .in > header { padding: 12px 22px; }
 .low .body { padding: 16px 20px; gap: 12px; }
+.card.event { box-shadow: inset 0 0 0 2px var(--ember); } .card.event .pic { width: 56px; height: 56px; flex: none; object-fit: cover; image-rendering: auto; }
 .low .card { padding: 15px 18px; gap: 10px; }
 .low .stand { height: 250px; padding: 12px 0; }
 .low .stand canvas { height: 220px; }
@@ -573,14 +574,15 @@ const mustNames = w => (w.must || []).map(m => m.title).join(", ");
 const bareButton = (w, cls) => { const b = el("button", cls, t("ENTER WITHOUT THEM ONCE")); b.onclick = () => { for (const x of all(".go")) x.disabled = true; b.disabled = true; $("pworld").textContent = w.name; ask("play", { server: w.server, bare: true }); }; return b; };
 const inside = w => !w.checked ? t("Checking…") : !w.online ? t("Not answering right now") : w.players ? t("Players inside: {0}", w.players) : t("Nobody inside yet");
 function drawWorlds() {
-  const at = here(), worlds = at ? at.worlds : [];
+  const at = here(), worlds = at ? [...at.worlds].sort((a, b) => !!b.event - !!a.event) : [];
   $("spacelist").hidden = spaces.length < 2; $("spacelist").replaceChildren(...spaces.map(spaceButton));
   $("spacetop").hidden = spaces.length < 2; $("spacetop").replaceChildren(...(spaces.length > 4 ? [at] : spaces).filter(Boolean).map(s => { const b = spaceButton(s); if (spaces.length > 4) b.onclick = () => go("worlds"); return b; }));
   $("list").replaceChildren(at ? paint(el("div", "camp", tent(), el("div", "grow", el("h2", "", at.name), el("div", "people", at.all ? t("Open to the whole camp") : at.members.length ? t("Here: {0}", at.members.join(", ")) : ""))), at.color) : "", ...worlds.map(w => {
     const st = el("div", "state" + (w.checked ? w.online ? " on" : " off" : ""), t(w.checked ? w.online ? "Online" : "Offline" : "Checking…"));
     const copy = el("button", "btn px", t("COPY"));
     copy.onclick = async () => { try { await navigator.clipboard.writeText(w.server); toast(t("Address copied.")); } catch { toast(w.server); } };
-    const head = el("div", "row", el("h2", "grow", w.name), st), card = el("article", "card px", head);
+    const ev = w.event, head = el("div", "row", ev ? pic(ev.icon) : "", el("div", "grow", ev ? el("div", "cap", t("EVENT")) : "", el("h2", "", w.name)), st), card = el("article", "card px" + (ev ? " event" : ""), head);
+    if (ev) card.append(el("p", "", ev.about), el("div", "row", button("WHAT IS IT", "", () => showCard("datapack", { ...ev, id: ev.slug }, () => playButton(w)))));
     if (w.online) {
       card.append(el("div", "dim", t("Minecraft {0} · players {1} of {2}", w.version.replace(/^\D+/, "") || w.version, w.players, w.max)));
       if (w.names.length) card.append(el("div", "", t("Now playing: {0}", w.names.join(", "))));
@@ -597,8 +599,8 @@ function drawWorlds() {
   const up = worlds.filter(w => w.online), people = up.reduce((n, w) => n + w.players, 0);
   const pins = [soon("hall", "TOWN HALL"), soon("cinema", "CINEMA"), soon("chat", "CHAT"), soon("voice", "VOICE")];
   if (up.length) pins.push(pin("fire", el("div", "tag fire px", el("b", "", t("THE FIRE IS WARM")), people ? t("{0} in the game", people) : t("worlds are ready"))));
-  const w = worlds.find(w => w.server === conf.lastWorld) || worlds[0];
-  const box = el("div", "bubble px", el("div", "cap", at && spaces.length > 1 ? at.name : t("THE GAME LODGE · MINECRAFT")), el("h2", "", w ? w.name : t("No worlds yet")));
+  const w = worlds.find(w => w.event && w.online) || worlds.find(w => w.server === conf.lastWorld) || worlds.find(w => !w.event) || worlds[0];
+  const box = el("div", "bubble px", el("div", "cap", w && w.event ? t("EVENT") : at && spaces.length > 1 ? at.name : t("THE GAME LODGE · MINECRAFT")), el("h2", "", w ? w.name : t("No worlds yet")));
   if (w) box.append(el("p", "", inside(w)), playButton(w)); else box.append(el("p", "", t("Ask the camp's owner to add you.")));
   if (w && w.trouble) { const b = bareButton(w, "link"); b.textContent = t("The game crashed? Enter without this world's mods"); b.style.color = "#7c2f2a"; box.append(b); }
   if (worlds.length > 1) { const m = el("button", "link", t("All worlds ({0})", worlds.length)); m.style.color = "#7c2f2a"; m.onclick = () => go("worlds"); box.append(m); }
@@ -947,7 +949,7 @@ function walk(to, sure) {
   if (dirty() && !sure) { waiting = to; return drawSave(); }
   dirt = {}; waiting = null; asking = ""; editor = filer = null; spot = to; campError = ""; detail = null; drawCamp(true); $("edit").scrollTop = 0; if (to.page === "world") loadDetail();
 }
-const homeOf = { space: () => ({ page: "list" }), new: () => ({ page: "space", space: spot.space }), add: () => ({ page: "space", space: spot.space }), world: () => spot.file ? { ...spot, file: "" } : spot.dir && spot.dir !== "/" ? { ...spot, dir: upOf(spot.dir) } : { page: "space", space: spot.space } };
+const homeOf = { space: () => ({ page: "list" }), new: () => ({ page: "space", space: spot.space }), event: () => ({ page: "space", space: spot.space }), add: () => ({ page: "space", space: spot.space }), world: () => spot.file ? { ...spot, file: "" } : spot.dir && spot.dir !== "/" ? { ...spot, dir: upOf(spot.dir) } : { page: "space", space: spot.space } };
 const upOf = p => p.replace(/\/[^/]*$/, "") || "/", inDir = (dir, name) => (dir === "/" ? "" : dir) + "/" + name;
 const goBack = () => walk(homeOf[spot.page]());
 async function save(b) {
@@ -1004,6 +1006,7 @@ function settle() { // сверяем то, что показываем, с те
     const w = camp && camp.spaces.flatMap(s => s.worlds).find(w => w.id === id), s = (Date.now() - m.at) / 1000;
     if (!w) { delete moving[id]; continue; }
     if (m.done) continue;
+    if (w.stage) { if (w.error) delete moving[id]; continue; } // событие освобождает память, это дольше обычного
     if (!w.online) m.gone = true;
     const ok = m.how === "on" ? w.online : m.how === "off" ? !w.online && w.state !== "running" : w.online && m.gone;
     if (ok && s > 1.5) {
@@ -1038,7 +1041,7 @@ function power(w) {
 const SUBS = [["", "Overview"], ["players", "Players"], ["plugins", "Plugins"], ["mods", "Mods"], ["map", "Map"], ["files", "Files"], ["settings", "Settings"]];
 function drawHead(sp, w) {
   const inside = part === "spaces" && camp && spot.page !== "list" && sp, head = $("ahead"), b = button("BACK", "back", goBack); b.prepend(icon("back"));
-  const cap = w || spot.page === "new" || spot.page === "add" ? sp && sp.name : t("SPACE"), title = w ? w.name : spot.page === "new" ? t("New world") : spot.page === "add" ? t("A server that already runs") : sp && sp.name;
+  const cap = w || ["new", "add", "event"].includes(spot.page) ? sp && sp.name : t("SPACE"), title = w ? w.name : spot.page === "new" ? t("New world") : spot.page === "event" ? t("New event") : spot.page === "add" ? t("A server that already runs") : sp && sp.name;
   $("strip").replaceChildren(w ? moveStrip(w) : "");
   $("parts").hidden = !!inside; $("subs").hidden = !w || !!w.stage || !w.linked;
   head.replaceChildren(...inside ? [b, el("div", "grow", el("div", "cap", cap), el("h1", "", title)), ...w ? [stateTag(w), power(w)] : []] : [el("div", "", el("div", "cap", t("FOR THE CAMP'S ADMIN")), el("h1", "", t("Manage the camp")))]);
@@ -1057,7 +1060,7 @@ function drawCamp(force) {
   const w = spot.page === "world" && worldNow(), sp = camp && camp.spaces.find(s => w ? s.worlds.includes(w) : s.id === spot.space);
   if (w) spot.space = sp.id;
   const known = sp && (spot.page !== "world" || w), page = known ? spot.page : "list";
-  kids.push(...!camp ? [] : page === "world" ? worldPage(sp, w) : page === "new" ? newPage() : page === "add" ? addPage() : page === "space" ? spacePage(sp) : listPage());
+  kids.push(...!camp ? [] : page === "world" ? worldPage(sp, w) : page === "new" ? newPage() : page === "event" ? eventPage() : page === "add" ? addPage() : page === "space" ? spacePage(sp) : listPage());
   drawHead(known && sp, known && w); $("edit").replaceChildren(...kids); $("edit").scrollTop = top; drawSave();
   drawLog(); const now = $("edit").querySelector(".log"); if (now) now.scrollTop = low ? now.scrollHeight : was;
   if (ed && ed.isConnected) ed.scrollTop = edTop;
@@ -1067,7 +1070,7 @@ function listPage() {
   const rows = camp.spaces.map(s => {
     const open = el("button", "open grow", el("h2", "", s.name), el("div", "people", s.all ? t("Open to the whole camp") : s.members.length ? s.members.join(", ") : t("Nobody is here yet"))); open.onclick = () => walk({ page: "space", space: s.id });
     const card = paint(el("div", "card px", el("div", "camp", tent(), open, button("OPEN", "", () => walk({ page: "space", space: s.id })))), s.color);
-    card.append(...s.worlds.map(w => worldRow(s, w)), el("div", "row", button("NEW WORLD", s.worlds.length ? "" : "go", () => { draft = {}; walk({ page: "new", space: s.id }); })));
+    card.append(...s.worlds.map(w => worldRow(s, w)), el("div", "row", button("NEW WORLD", s.worlds.length ? "" : "go", () => { draft = {}; walk({ page: "new", space: s.id }); }), button("NEW EVENT", "", () => walk({ page: "event", space: s.id }))));
     return card;
   });
   const name = input("", 40, t("Name of the new space"));
@@ -1118,7 +1121,7 @@ function spacePage(s) {
     if (news.length) who.append(el("p", "dim", t("Haven't signed in to LANCamp yet: {0}. The worlds will let them in as soon as they do.", news.join(", "))));
   }
   const out = [el("div", "fields", labeled("NAME", name), labeled("COLOR", dots)), who,
-    el("div", "card px", el("div", "cap", t("WORLDS")), ...s.worlds.map(w => worldRow(s, w)), el("div", "row", button("NEW WORLD", s.worlds.length ? "" : "go", () => { draft = {}; walk({ page: "new", space: s.id }); }), linkButton("Add a server that already runs", () => { draft = {}; walk({ page: "add", space: s.id }); })))];
+    el("div", "card px", el("div", "cap", t("WORLDS")), ...s.worlds.map(w => worldRow(s, w)), el("div", "row", button("NEW WORLD", s.worlds.length ? "" : "go", () => { draft = {}; walk({ page: "new", space: s.id }); }), button("NEW EVENT", "", () => walk({ page: "event", space: s.id })), linkButton("Add a server that already runs", () => { draft = {}; walk({ page: "add", space: s.id }); })))];
   if (!s.worlds.length) out.push(el("div", "row", button("REMOVE THE SPACE", "bad", b => op(b, { op: "space.remove", space: s.id }, () => walk({ page: "list" }, true)))));
   return out;
 }
@@ -1140,6 +1143,28 @@ function newPage() {
     el("p", "dim", t("LANCamp does the rest: a port, the server, sign-in with camp accounts, a whitelist from this space and a backup every night.")),
     el("p", "dim", t("Have a map of your own? Create the world first, then open its Map tab."))];
 }
+/* Событие: мир на вечер из датапака с Modrinth. */
+function eventPage() {
+  return [el("p", "dim", t("Pick what to play. LANCamp makes a separate world for it, your main world stays as it is. Friends install nothing.")),
+    shelf("events", "datapack", h => button("PLAY THIS", "go", () => planEvent(h)))];
+}
+function planEvent(h) {
+  const space = spot.space, d = { memory: 3072 }, name = input(h.title.slice(0, 40), 40, t("Name")), size = el("div", "");
+  const draw = () => size.replaceChildren(labeled("SIZE", sizePick(d.memory, v => { d.memory = v; draw(); }), el("p", "dim", t(SIZES.find(x => x[0] === d.memory)[1]) + "."))); draw();
+  const go = button("START THE EVENT", "go", async b => {
+    b.disabled = true; b.textContent = t("WAIT…"); let r; try { r = await post("camp", { op: "event.create", space, text: h.id, name: name.value, memory: d.memory }); } catch { r = { error: t("Something went wrong. Try again.") }; }
+    b.disabled = false; b.textContent = t("START THE EVENT"); if (r.error) { oops.hidden = false; oops.textContent = r.error; return; }
+    if (closeCard) closeCard(); await loadAdmin(true); walk({ page: "world", space, id: r.id });
+  }), oops = el("div", "err px"); oops.hidden = true;
+  openCard(t("New event"), el("div", "modcard fit px", el("header", "", pic(h.icon), el("div", "grow", el("h2", "", h.title), el("small", "", h.about))),
+    el("div", "cardbody", oops, labeled("NAME", name), size, el("p", "dim", t("If the machine runs short of memory, LANCamp turns other worlds off: first the empty ones, and players get a warning 20 seconds before. They come back when you turn the event off."))),
+    el("footer", "", button("CANCEL", "", () => closeCard()), go)), () => go);
+}
+const freshEvent = w => button("START OVER", "bad", () => {
+  const go = button("START OVER", "bad", b => { closeCard(); op(b, { op: "event.fresh", id: w.id }); });
+  openCard(t("Start the event over?"), el("div", "modcard fit px", el("header", "", pic(w.event.icon), el("div", "grow", el("h2", "", t("Start the event over?")))),
+    el("div", "cardbody", el("p", "lead", t("Everything built and earned in {0} is erased, and the map is made anew.", w.name))), el("footer", "", button("CANCEL", "", () => closeCard()), go)), () => go);
+});
 const addWorld = b => { const space = spot.space; op(b, { op: "world.add", space, name: draft.name || "", server: draft.server || "" }, () => { draft = {}; walk({ page: "space", space }); }); };
 function addPage() {
   const d = draft, name = input(d.name || "", 40, t("New world"), v => d.name = v), addr = input(d.server || "", 80, "node1.dev.khandev.xyz:25566", v => d.server = v);
@@ -1147,13 +1172,14 @@ function addPage() {
 }
 
 const STEPS = [["port", "A free port"], ["install", "Installing the Minecraft server"], ["settings", "Settings, whitelist and backups"], ["start", "Turning it on"], ["wait", "Making the world"]];
+const EVENT_STEPS = [["port", "A free port"], ["install", "Installing the Minecraft server"], ["settings", "Settings, whitelist and backups"], ["fresh", "Clearing the old map"], ["event", "Putting the event in"], ["start", "Making room and turning it on"], ["wait", "Making the world"]];
 const ago = ms => { const m = Math.floor(ms / 60000), h = Math.floor(m / 60); return h >= 48 ? t("{0} d {1} h", Math.floor(h / 24), h % 24) : h ? t("{0} h {1} min", h, m % 60) : t("{0} min", m); };
 const when = at => new Date(at).toLocaleString(lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const MB = n => t("{0} MB", n < 1e7 ? Math.round(n / 104857.6) / 10 : Math.round(n / 1048576));
 function worldPage(s, w) {
   if (w.stage) {
-    const at = STEPS.findIndex(x => x[0] === w.stage);
-    const card = el("div", "card px", el("h2", "", t(w.error ? "It stopped halfway" : "The world is being built")), el("ol", "todo", ...STEPS.map(([, text], i) => el("li", i < at ? "did" : i > at ? "" : w.error ? "bad" : "now", t(text)))),
+    const steps = !w.event ? STEPS : EVENT_STEPS.filter(([k]) => w.event.born ? !["port", "install", "settings"].includes(k) && (k !== "fresh" || w.stage === k) : k !== "fresh"), at = steps.findIndex(x => x[0] === w.stage);
+    const card = el("div", "card px", el("h2", "", t(w.error ? "It stopped halfway" : "The world is being built")), el("ol", "todo", ...steps.map(([, text], i) => el("li", i < at ? "did" : i > at ? "" : w.error ? "bad" : "now", t(text)))),
       w.error ? el("div", "err px", t(w.error)) : el("p", "dim", t("It takes a few minutes. You can close LANCamp, the camp finishes without you.")),
       w.error ? el("div", "row", button("GO ON", "go", b => op(b, { op: "world.retry", id: w.id }))) : "");
     return w.error ? [card, logCard(w), removeCard(s, w)] : [card];
@@ -1166,6 +1192,7 @@ function overPage(s, w, d) {
   const last = d && d.backups.find(b => b.ready), tile = (cap, big, small) => el("div", "tile px", el("div", "cap", t(cap)), el("b", "", big), el("p", "", small)), on = w.state === "running";
   return [el("div", "tiles", tile("STATE", stateOf(w)[1], on && w.uptime ? t("for {0}", ago(w.uptime)) : ""), tile("PLAYERS", w.online ? t("{0} of {1}", w.players, w.max) : "-", w.names.join(", ")),
     tile("MEMORY", w.limit ? GB(w.limit) : t("No limit"), on && w.used ? t("in use {0} · CPU {1}%", GB(w.used / 1048576), Math.round(w.cpu)) : ""), tile("BACKUP", !d ? "…" : last ? when(last.at) : t("None yet"), d && d.backups.some(b => !b.ready) ? t("one is being made") : "")),
+    w.event ? el("div", "card px m tight", pic(w.event.icon), el("div", "grow", el("div", "cap", t("EVENT")), titleLink("datapack", { ...w.event, id: w.event.project }, () => []), el("small", "", [w.event.number, `Minecraft ${w.event.game}`].filter(Boolean).join(" · "))), freshEvent(w)) : "",
     el("div", "row", on ? restart(w) : "", button("BACK UP NOW", "", b => op(b, { op: "world.backup", id: w.id }, () => { toast(t("The backup is on its way. The camp also makes one every night.")); setTimeout(loadDetail, 1500); })),
       camp.url ? button("OPEN IN PELICAN", "", async () => { const e = await ask("panel", { url: camp.url + "/server/" + w.panel.slice(0, 8) }); if (e) toast(e); }) : ""), logCard(w)];
 }
@@ -1422,11 +1449,12 @@ async function saveFile(b) {
 }
 
 /* ---- каталог Modrinth: поиск, разделы, страницы ---- */
-const TAGS = { economy: "Economy", minigame: "Mini-games", optimization: "Speed", utility: "Handy", decoration: "Decoration", "game-mechanics": "Mechanics", equipment: "Gear", food: "Food", mobs: "Mobs", magic: "Magic", technology: "Tech", adventure: "Adventure", worldgen: "World", storage: "Storage", social: "Social", transportation: "Travel", management: "Management", library: "Libraries",
+const TAGS = { economy: "Economy", minigame: "Mini-games", optimization: "Speed", utility: "Handy", decoration: "Decoration", "game-mechanics": "Mechanics", equipment: "Gear", food: "Food", mobs: "Mobs", magic: "Magic", technology: "Tech", adventure: "Adventure", worldgen: "World", storage: "Storage", social: "Social", transportation: "Travel", management: "Management", library: "Libraries", cursed: "Crazy",
   "vanilla-like": "Like vanilla", realistic: "Realistic", "semi-realistic": "Half realistic", simplistic: "Simple", themed: "Themed", tweaks: "Small changes", combat: "PvP", modded: "For mods", audio: "Sounds", fonts: "Fonts", gui: "Interface", blocks: "Blocks", items: "Items", "16x": "16x", "32x": "32x", "64x": "64x", "128x": "128x",
   fantasy: "Fantasy", cartoon: "Cartoon", potato: "Weakest PC", low: "Weak PC", medium: "Average PC", high: "Strong PC" };
 const SHELF = { mod: ["optimization", "utility", "decoration", "game-mechanics", "equipment", "food", "mobs", "magic", "technology", "adventure", "worldgen", "storage", "social", "transportation", "management", "library"],
   plugin: ["utility", "management", "game-mechanics", "economy", "social", "minigame", "optimization", "worldgen", "adventure", "equipment", "transportation", "technology"],
+  datapack: ["minigame", "adventure", "worldgen", "game-mechanics", "mobs", "equipment", "magic", "cursed", "technology"],
   resourcepack: ["vanilla-like", "realistic", "simplistic", "themed", "tweaks", "combat", "audio", "gui", "fonts", "blocks", "items", "16x", "32x", "64x", "128x"], shader: ["vanilla-like", "realistic", "semi-realistic", "fantasy", "cartoon", "potato", "low", "medium", "high"] };
 const ORDER = [["relevance", "Best match"], ["downloads", "Most downloaded"], ["follows", "Most loved"], ["updated", "Just updated"], ["newest", "Newest"]];
 const many = n => n >= 1e6 ? t("{0}M", (n / 1e6).toFixed(1).replace(".", lang === "ru" ? "," : ".")) : n >= 1e3 ? t("{0}K", Math.round(n / 1e3)) : String(n);
@@ -1555,12 +1583,12 @@ async function showCard(kind, h, act) {
   }
   paint(p);
 }
-const KINDS = { mod: "Mod: {0}", shader: "Shader: {0}", plugin: "Plugin: {0}", resourcepack: "Resource pack: {0}" };
+const KINDS = { mod: "Mod: {0}", shader: "Shader: {0}", plugin: "Plugin: {0}", resourcepack: "Resource pack: {0}", datapack: "Data pack: {0}" };
 let shelves = {};
 function shelf(key, kind, action) { // action(h) даёт кнопку справа
   if (shelves[key]) { shelves[key].paint(); return shelves[key].root; }
   const q = { q: "", cat: "", sort: "downloads", page: 0, all: kind === "plugin" ? 1 : 0 }; let data = null, error = "", turn = 0;
-  const text = input("", 100, t("Search on Modrinth")), order = el("select", "px inp"), form = el("form", "find", text, order, el("button", "btn go px", t("FIND"))), cats = el("div", "chips"), body = el("div", "shelf"), fit = el("div", "chips"), root = el("div", "shelf", form, kind === "plugin" ? fit : "", cats, body);
+  const text = input("", 100, t("Search on Modrinth")), order = el("select", "px inp"), form = el("form", "find", text, order, el("button", "btn go px", t("FIND"))), cats = el("div", "chips"), body = el("div", "shelf"), fit = el("div", "chips"), root = el("div", "shelf", form, kind === "plugin" || kind === "datapack" ? fit : "", cats, body);
   order.setAttribute("aria-label", t("Order")); order.append(...ORDER.map(([v, n]) => { const o = el("option", "", t(n)); o.value = v; return o; })); order.value = q.sort;
   const load = async () => {
     const mine = ++turn; error = ""; body.style.opacity = .5;
@@ -1573,6 +1601,7 @@ function shelf(key, kind, action) { // action(h) даёт кнопку спра�
   const draw = () => {
     cats.replaceChildren(...["", ...SHELF[kind]].map(c => { const b = el("button", "chip px", t(c ? TAGS[c] : "All")); b.setAttribute("aria-pressed", c === q.cat); b.onclick = () => { q.cat = c; q.page = 0; load(); draw(); }; return b; }));
     if (kind === "plugin") fit.replaceChildren(...[[1, "All Minecraft versions"], [0, "Only for our version"]].map(([v, n]) => { const b = el("button", "chip px", t(n)); b.setAttribute("aria-pressed", q.all === v); b.onclick = () => { q.all = v; q.page = 0; load(); draw(); }; return b; }));
+    if (kind === "datapack") fit.replaceChildren(...[["oneblock", "One block"], ["manhunt", "Manhunt"], ["death swap", "Death swap"], ["bingo", "Bingo"], ["randomizer", "Randomizer"]].map(([v, n]) => { const b = el("button", "chip px", t(n)), on = q.q === v; b.setAttribute("aria-pressed", on); b.onclick = () => { text.value = on ? "" : v; q.cat = ""; form.requestSubmit(); draw(); }; return b; }));
     body.replaceChildren(...error ? [el("div", "err px", error)] : !data ? [el("p", "dim", t("Loading…"))] : !data.hits.length ? [el("p", "dim", t(q.all ? "Nothing found." : "Nothing found for our Minecraft version."))] : [
       ...data.hits.map(h => el("div", "card px m tight", pic(h.icon), el("div", "grow", titleLink(kind, h, () => action(h)), el("p", "dim", h.about), el("small", "", [h.author, t("downloads: {0}", many(h.downloads)), ...h.tags.filter(x => TAGS[x]).slice(0, 3).map(x => t(TAGS[x]))].join(" · ")), h.client === "required" ? el("small", "must", " · " + t("needs a mod in the game")) : ""), ...[action(h)].flat())),
       data.pages > 1 ? el("div", "pager", ...[["BACK", -1], ["NEXT", 1]].map(([n, by]) => { const b = button(n, "", () => jump(q.page + by)); b.disabled = q.page + by < 0 || q.page + by >= data.pages; return b; }).toSpliced(1, 0, el("span", "", t("Page {0} of {1}", q.page + 1, data.pages)))) : ""]);

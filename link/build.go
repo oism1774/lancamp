@@ -73,6 +73,7 @@ func (c *camp) build(id string) {
 			err := c.stage(w)
 			if err != nil {
 				log.Printf("world %s, step %s: %v", w.Name, w.Stage, err)
+				c.failed(w)
 				var ue userError
 				if errors.As(err, &ue) {
 					w.Error = ue.text
@@ -404,6 +405,9 @@ func (c *camp) waitUp(w *campWorld) error {
 			}
 		case "offline":
 			if time.Since(begin) > 45*time.Second {
+				if w.Event != nil && !w.Event.Born {
+					return userError{text: "This event doesn't start on our server. Delete it and pick another one. The console shows why."}
+				}
 				return userError{text: "The world stopped by itself. The console shows why."}
 			}
 		}

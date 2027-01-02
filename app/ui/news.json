@@ -1,5 +1,25 @@
 [
  {
+  "v": "2.13.5",
+  "date": "2027-01-02",
+  "ru": {
+   "title": "События в лагере",
+   "new": [
+    "Появились события: мир на вечер, например один блок, охота на игрока или бинго",
+    "Событие видно у костра и первым в «Мирах», друзьям ставить ничего не надо",
+    "В админке - «Новое событие»: выбираешь датапак с Modrinth, LANCamp сам делает под него мир"
+   ]
+  },
+  "en": {
+   "title": "Events in the camp",
+   "new": [
+    "Events are here: a world for one evening, like one block, manhunt or bingo",
+    "You see the event by the campfire and first in Worlds, friends install nothing",
+    "The admin has New event: pick a data pack from Modrinth and LANCamp makes a world for it"
+   ]
+  }
+ },
+ {
   "v": "2.13.4",
   "date": "2027-01-02",
   "ru": {

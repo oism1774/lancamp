@@ -335,6 +335,19 @@ func (c *camp) giveBack(ids []string) {
 	}
 }
 
+// failed: событие не запустилось. Остальным мирам ждать нечего, возвращаем их.
+func (c *camp) failed(w *campWorld) {
+	if w.Event == nil || len(w.Event.Paused) == 0 {
+		return
+	}
+	if err := c.halt(w.Panel); err != nil {
+		log.Println("event:", err)
+		return
+	}
+	c.giveBack(w.Event.Paused)
+	w.Event.Paused = nil
+}
+
 // eventOver: событие выключают - ждём, пока оно погаснет, и возвращаем остальные миры.
 func (c *camp) eventOver(w campWorld) {
 	if w.Event == nil || len(w.Event.Paused) == 0 {

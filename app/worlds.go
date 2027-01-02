@@ -26,6 +26,14 @@ type world struct {
 	Name   string    `json:"name"`
 	Server string    `json:"server"`
 	Must   []mustMod `json:"must,omitempty"`
+	Event  *event    `json:"event,omitempty"` // мир сделан под событие
+}
+
+type event struct {
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+	About string `json:"about"`
+	Icon  string `json:"icon"`
 }
 
 // Самый первый запуск без связи с лагерем.

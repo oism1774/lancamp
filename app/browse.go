@@ -77,6 +77,8 @@ func (a *app) browse(q url.Values) (map[string]any, error) {
 	case "shader":
 		facets = append(facets, []string{"categories:iris"})
 	case "resourcepack":
+	case "datapack": // датапак тоже отличается только загрузчиком
+		facets[1] = []string{"categories:datapack"}
 	case "plugin": // у Modrinth плагины отличаются от модов только загрузчиком
 		facets[1] = []string{"categories:paper", "categories:spigot", "categories:bukkit"}
 	default:
@@ -270,7 +272,7 @@ func project(kind, slug string) (map[string]any, error) {
 }
 
 func modrinthPage(kind, slug string) (string, error) {
-	if !slices.Contains([]string{"mod", "shader", "resourcepack", "plugin"}, kind) || !slugRe.MatchString(slug) {
+	if !slices.Contains([]string{"mod", "shader", "resourcepack", "plugin", "datapack"}, kind) || !slugRe.MatchString(slug) {
 		return "", errors.New("Modrinth doesn't have this page.")
 	}
 	return "https://modrinth.com/" + kind + "/" + url.PathEscape(slug), nil

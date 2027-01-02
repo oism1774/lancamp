@@ -186,6 +186,14 @@ func TestEvent(t *testing.T) {
 	if err := c.stage(w); err != nil || w.Stage != "wait" || f.state["main"] != "offline" || f.state["small"] != "running" || f.state["sky"] != "running" || !slices.Equal(w.Event.Paused, []string{"m"}) {
 		t.Fatal(err, w.Stage, f.state, w.Event.Paused)
 	}
+	// Не запустилось: основной мир сразу возвращается, а следующая попытка снова его выключит.
+	if c.failed(w); f.state["main"] != "running" || f.state["sky"] != "offline" || len(w.Event.Paused) != 0 {
+		t.Error("after a failure", f.state, w.Event.Paused)
+	}
+	w.Stage = "start"
+	if err := c.stage(w); err != nil || f.state["main"] != "offline" {
+		t.Error("second try", err, f.state)
+	}
 	w.Stage, w.Event.Born = "", true
 	c.change(func(l *[]space) error { _, now := findWorld(*l, "e"); *now = *w; return nil })
 	if b, _ := json.Marshal(w.Event.shown()); strings.Contains(string(b), "cdn/") || !strings.Contains(string(b), `"title":"Sky"`) {
@@ -252,6 +260,13 @@ func TestRealEvents(t *testing.T) {
 			if i < 4 && !slices.ContainsFunc(list, func(x *event) bool { return x.Project == e.Project }) {
 				list = append(list, e)
 			}
+		}
+	}
+	for _, slug := range []string{"manhunt_pack", "death_swap", "bingo-quest", "randomizer-complete-edition", "loot-randomizer"} { // быстрые кнопки в окне
+		if e, err := m.recipe(slug); err != nil {
+			t.Errorf("%s: %v", slug, err)
+		} else {
+			list = append(list, e)
 		}
 	}
 	data, _ := json.MarshalIndent(list, "", " ")
