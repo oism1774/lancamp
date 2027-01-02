@@ -186,6 +186,25 @@ def map_pictures(command):
 
 
 def learn(command):
+    import glob, gzip, re
+    def out(name, data):
+        b = base64.b64encode(gzip.compress(json.dumps(data, ensure_ascii=False).encode())).decode()
+        for i in range(0, len(b), 30000):
+            print("DATA", name, b[i:i + 30000], flush=True)
+    only("journeymap")
+    bad = play(command, "conf", create=True)
+    files = {}
+    for f in glob.glob(GAME + "/config/**/*", recursive=True) + glob.glob(GAME + "/journeymap/config/**/*", recursive=True) + [GAME + "/options.txt"]:
+        if os.path.isfile(f) and os.path.getsize(f) < 200000 and re.search("istant|journey|options|sodium", f):
+            files[f[len(GAME):]] = open(f, errors="replace").read()
+    files["log"] = open(HOME + "/conf.log", errors="replace").read()[-60000:]
+    cwb = get('https://api.modrinth.com/v2/project/cubes-without-borders/version?game_versions=["26.4.1"]&loaders=["fabric"]')
+    files["cwb"] = json.dumps([[v["version_number"], v["version_type"], v["dependencies"]] for v in cwb[:3]])
+    out("conf", files)
+    return {"conf": bad}
+
+
+def learn_old(command):
     import gzip, zipfile, glob
     def out(name, data):
         b = base64.b64encode(gzip.compress(json.dumps(data, ensure_ascii=False).encode())).decode()
